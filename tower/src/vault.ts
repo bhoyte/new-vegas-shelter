@@ -22,9 +22,14 @@ export interface Rules {
   respecBudget: number; // citizens re-allocate SPECIAL with this many points between campaigns
   statMax: number;
   mvpObjWeight: number; // MVP score = damage + this x objective actions (formula is open: wiki/vault-rep.md)
-  // Lever, off by default (host rule = pure "most present waiting viewers"): a tier whose
-  // longest-waiting present viewer has waited at least this long runs next. 0 = off.
-  agingMs: number;
+  // Lever, off by default (host rule = pure "most present waiting viewers"): a tier with enough
+  // present viewers that has not run in the last maxSkip viewer missions runs next (the one idle
+  // longest first). Stops a small top tier from never running. 0 = off. (A wall-clock "aging" lever
+  // was measured and rejected 2026-11-22: across streams every returning viewer has waited days.)
+  maxSkip: number;
+  // Lever, off by default: dwellers with no mission in this long (or none at all) are drafted before
+  // anyone who played more recently ("hasn't played this stream goes first"). 0 = off.
+  freshFirstMs: number;
 }
 export const RULES: Rules = {
   startVr: 1000,
@@ -38,7 +43,8 @@ export const RULES: Rules = {
   respecBudget: 40,
   statMax: 10,
   mvpObjWeight: 100,
-  agingMs: 0,
+  maxSkip: 0,
+  freshFirstMs: 0,
 };
 
 export const JOBS: Record<Stat, string> = { S: "Power", P: "Water", E: "Security", C: "Radio", I: "Medical", A: "Food", L: "Salvage" };
@@ -338,9 +344,11 @@ export class Vault {
   /** Present, active, not on a mission; longest wait first (since the last mission, or since enlisting). */
   waiting(now: number): Dweller[] {
     const since = (d: Dweller) => d.lastMissionAt ?? d.enlistedAt;
+    const ff = this.rules.freshFirstMs;
+    const fresh = (d: Dweller) => (ff > 0 && (d.lastMissionAt === null || now - d.lastMissionAt >= ff) ? 0 : 1);
     return this.active()
       .filter((d) => !d.onMission && this.present(d.user, now))
-      .sort((a, b) => since(a) - since(b) || a.id - b.id);
+      .sort((a, b) => fresh(a) - fresh(b) || since(a) - since(b) || a.id - b.id);
   }
   waitingByTier(now: number): Map<number, Dweller[]> {
     const m = new Map<number, Dweller[]>();
@@ -354,8 +362,8 @@ export class Vault {
 
   /**
    * Which tier runs next: the tier with the most present waiting viewers, if it has at least
-   * minViewers; ties go to the tier whose front viewer has waited longest. With the aging lever on,
-   * a tier whose front viewer has waited agingMs or more goes first (longest wait wins).
+   * minViewers; ties go to the tier whose front viewer has waited longest. With maxSkip on, a
+   * qualifying tier that has sat out the last maxSkip viewer missions goes first.
    * No tier qualifies: an AI-only mission at T1.
    */
   pickTier(now: number): { tier: number; aiOnly: boolean; why: string } {
@@ -363,9 +371,16 @@ export class Vault {
     const since = (d: Dweller) => d.lastMissionAt ?? d.enlistedAt;
     const ok = [...by.entries()].filter(([, ds]) => ds.length >= this.rules.minViewers);
     if (!ok.length) return { tier: 1, aiOnly: true, why: `no tier has ${this.rules.minViewers}+ present viewers` };
-    if (this.rules.agingMs > 0) {
-      const old = ok.filter(([, ds]) => now - since(ds[0]) >= this.rules.agingMs).sort((a, b) => since(a[1][0]) - since(b[1][0]));
-      if (old.length) return { tier: old[0][0], aiOnly: false, why: `T${old[0][0]} front viewer waited ${Math.round((now - since(old[0][1][0])) / 60_000)} min` };
+    if (this.rules.maxSkip > 0) {
+      const recent = (this.db.prepare("SELECT tier FROM missions WHERE ai_only = 0 AND status <> 'aborted' ORDER BY drafted_at DESC, id DESC LIMIT ?").all(this.rules.maxSkip) as any[]).map((r) => r.tier as number);
+      if (recent.length >= this.rules.maxSkip) {
+        const idle = ok.filter(([t]) => !recent.includes(t));
+        if (idle.length) {
+          const lastRun = (t: number) => ((this.db.prepare("SELECT MAX(drafted_at) AS at FROM missions WHERE ai_only = 0 AND tier = ?").get(t) as any)?.at as number | null) ?? -Infinity;
+          idle.sort((a, b) => lastRun(a[0]) - lastRun(b[0]) || b[1].length - a[1].length);
+          return { tier: idle[0][0], aiOnly: false, why: `T${idle[0][0]} sat out the last ${this.rules.maxSkip} missions` };
+        }
+      }
     }
     ok.sort((a, b) => b[1].length - a[1].length || since(a[1][0]) - since(b[1][0]));
     return { tier: ok[0][0], aiOnly: false, why: `T${ok[0][0]} has ${ok[0][1].length} waiting` };

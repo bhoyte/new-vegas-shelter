@@ -1,0 +1,36 @@
+T-02 SIMULATION  200 viewers per stream (pool 350), 3 h x 12 streams, 3 seeds (1,2,3)
+rules: VR +60 success / +20 failed / +20 MVP; tiers every 250; present = chatted in 15 min; tier needs 2+ viewers; max-skip off; fresh-first off; squad 6-8; a mission every 8-10 min
+
+PASS CONDITIONS (all seeds, all streams)
+  tiers never mixed .............. PASS  (0 mixed seats)
+  only present viewers drafted ... PASS  (0 absent, 0 double-booked)
+  VR moves as specified .......... PASS  (703 results checked against a shadow ledger: 0 VR, 0 MVP mismatches)
+  bot under its cap .............. PASS  (Twitch max 8/30 s, cap 8, Twitch limit 20; YouTube max 2/30 s, cap 2; longest 318 / 169 chars)
+  every present viewer drafted ... FAIL  (68 (47-77)% of enlisted viewers drafted at least once)
+
+PER STREAM  mean (min-max) over seeds and streams
+  attendees 200 (200-200) · enlisted 170 (160-181) · enlist peak 4 (1-21) in 60 s
+  missions 20 (19-20) · AI-only 0 (0-0) · seats 137 (128-147) · viewer seats 137 (128-147) (100 (100-100)% of seats)
+  missions by tier: T1 15.2 (2.0-20.0) · T2 4.3 (0.0-17.0) · T3 0.0 (0.0-0.0) · T4 0.0 (0.0-0.0) · T5 0.0 (0.0-0.0)
+  drafted at least once 116 (77-135) of 170 (160-181) enlisted · deaths 4.1 (0.0-12.0) · re-enlists 2.4 (0.0-8.0)
+  wait to first draft (min): median 9.1 · p90 47.6 · max 156.7
+  idle dwellers skipped as not present, per draft: 61.9 (10.1-79.8)
+  minutes present and waiting before the first draft (never drafted: in total), drafted / viewers:
+    <15     min: 2824/2926 (97%)
+    15-30   min: 729/1911 (38%)
+    30-60   min: 484/982 (49%)
+    60-120  min: 118/267 (44%)
+    120+    min: 7/37 (19%)
+  never drafted: 1961 viewer-streams; present-and-waiting median 21.0 min, max 178 min; by chat type lurker 644, chatty 369, casual 948
+  bot Twitch: 216 (189-244) messages for 223 (196-256) pieces (0 (0-0) went stale, older than 20 s); YouTube: 76 (57-105) messages for 78 (57-105) pieces (0 (0-1) stale)
+
+CAMPAIGN END  mean (min-max) over seeds
+  dwellers by tier: T1 133 (124-142) · T2 137 (134-142) · T3 23 (18-29) · T4 0 (0-0) · T5 0 (0-0)
+  missions by tier over the campaign: T1 183 (181-185) · T2 52 (51-53) · T3 0 (0-0) · T4 0 (0-0) · T5 0 (0-0)
+  top VR 1547 (1540-1560) · caps 8853 (8600-9240)
+  per stream (seed 1): #1 20m T1:20 cov 48% | #2 19m T1:19 cov 68% | #3 19m T1:19 cov 71% | #4 19m T1:19 cov 65% | #5 20m T1:20 cov 72% | #6 20m T1:20 cov 70% | #7 20m T1:20 cov 66% | #8 19m T1:12/2:7 cov 62% | #9 20m T1:11/2:9 cov 68% | #10 20m T1:12/2:8 cov 74% | #11 20m T1:4/2:16 cov 62% | #12 20m T1:9/2:11 cov 69%
+
+ASSUMPTIONS (crowd and outcomes; the show code has none of these)
+  arrivals: 30% in the first 5 min, the rest spread over the stream; 15% stay to the end, the rest ~50 min (exponential)
+  chat: lurker 30% (1 line / 40 min), casual 50% (1 line / 8 min), chatty 20% (1 line / 2 min); 85% enlist within 3 min of arriving; 20% on YouTube
+  outcomes: success 80%/75%/70%/65%/60% by tier; candidate death 2%/3%/5%/7%/9% per seat (x2.5 on failure); 70% of the dead re-enlist

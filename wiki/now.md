@@ -1,24 +1,38 @@
 # Now (`new-vegas-shelter`)
 
-## 2026-11-22 (afternoon): design simplified — missions are the show, the Vault is the lobby
-- Enlist with `!<stat>` (chosen stat 8-10, others 2-7); the stat sets the decorative job.
-- VR only from missions (start 1000, tiers every 250); packages by tier; tiers never mix; day labor fills seats.
-- Candidates (free) lose their dweller on death; citizens (members) are recovered, keep VR across campaigns, reset
-  SPECIAL between campaigns, collect bobbleheads. Launch is candidates only (subs need Affiliate, memberships need YPP).
-- Missions: squads of 6-8, 3-5 minutes, every ~8-10 minutes, one machine (4 objectives) + LLM-written templates
-  validated against a census; choice beats gated by squad stats, `jev` maps chat to an option.
-- Vault: separate room dioramas in one cell, one on air at a time; next room prepared during a 3rd-person close-up.
-- No Vault simulation, no caps spending, no shortages, no per-viewer XP.
-- Pages: [`vault-rep.md`](vault-rep.md), [`missions.md`](missions.md), [`vault-rooms.md`](vault-rooms.md);
-  roadmap re-ordered (missions before the 3D Vault); protocol draft updated.
+## 2026-11-22 (evening): git, T-01 passed, T-02 built and simulated
+- Git repo, local only (no remote). Two commits so far plus this session's wiki/sim commit.
+- **T-01 passed** ([`spikes/T-01-tower-copy.md`](spikes/T-01-tower-copy.md)): Tower in `tower/` on port 7078, copied
+  from cp2077-live and stripped of CP2077 rounds/catalog/program/camera/bench. Chat (Twitch EventSub, YouTube, mock
+  Twitch), OBS card, job runner, supervisor, stage link (v3 files; missing plugin folder = "not installed", nothing
+  written to the game). `node:sqlite` confirmed on Node 24.22.2. `bash tests/check.sh` passes; **typecheck skipped**
+  until the host OKs `npm install` (TypeScript + @types/node, dev only) in `tower/`.
+- Fixed a YouTube sign-in race in our copy; **the same bug makes cp2077-live's own YouTube test fail today**
+  (not touched there; 4-line fix in `tower/src/youtube.ts`, `finishing`).
+- **T-02 built** ([`spikes/T-02-vault-sim.md`](spikes/T-02-vault-sim.md)): `vault.ts` (SQLite), `desk.ts`, `sim.ts`,
+  14 unit tests. Simulation at 200 viewers: tiers never mixed, VR exact, only present viewers drafted, bot under its
+  cap: all pass. "Every present viewer drafted" fails (50%) and can't pass as written.
 
-## Open (ask when it matters)
-Exact tier thresholds and VR awards after the T-02 simulation; how membership is read on each platform; MVP formula.
+## Waiting on the host (T-02 decisions, numbers in the spike page)
+1. Replace the pass condition "every present viewer drafted" (impossible: late arrivals, ~46 seats/hour) with "nobody
+   present and waiting more than N min is left out".
+2. Switch on **fresh-first** (no mission in 4 h goes first: 50% -> 78% drafted at 200 viewers) and **max-skip 5**
+   (stops T3+ from never running). Both are in code, off by default, because they change the host's draft rules.
+3. Tier step: 250 reaches T5 at 50 viewers but tops out at T3 at 200 viewers over 12 streams; 150 opens all tiers.
+   Or: candidates top out at T3 by design and T4-T5 is for citizens.
+4. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
+5. OK for `npm install` in `tower/` (typecheck).
 
 ## Next physical step
-Claude Code session (see [`../HANDOFF.md`](../HANDOFF.md)): git init, T-01 (copy Tower), T-02 (enlist/VR/draft model +
-simulation). Stage track waits for the host's OK on the S-00 installs.
+Host reads the T-02 numbers and answers 1-5. Then: set the defaults, close T-02, and either S-00 (install list for
+the host's OK) or Tower-side prep for S-02 (`mission.load` / `mission.end` wiring, a stage simulator like cp2077's).
+
+## Open (ask when it matters)
+Exact VR awards; how membership is read on each platform; MVP formula (coded: damage + 100 x objective actions,
+survivors only, ties by kills then VR).
 
 ## Earlier
+- 2026-11-22 afternoon: design simplified: missions are the show, the Vault is the lobby (see vault-rep, missions,
+  vault-rooms).
 - 2026-11-22 morning: ADRs accepted; FNV install checked (Steam 1.4.0.525, clean, not LAA, no xNVSE/GECK).
 - 2026-11-21: repo bootstrapped from the brief review; decomp checks in [`engine-facts.md`](engine-facts.md).

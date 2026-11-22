@@ -17,6 +17,9 @@
 | **Template** | Mission data written by an LLM offline, validated against the census, approved by the host. |
 | **Choice beat** | A pause with 2-4 options gated by the squad's best stats; `jev` maps free text to an unlocked option. |
 | **Present** | Chatted in the last 15 minutes; only present viewers are drafted. |
+| **Fresh-first** | Draft lever (off until the host decides): a dweller with no mission in 4 h goes before anyone who played more recently. |
+| **Max-skip** | Tier-choice lever (off until the host decides): a tier with 2+ present viewers that sat out the last N missions runs next. |
+| **Desk** | `tower/src/desk.ts`: chat lines in, Vault changes, bot lines out; the show and the simulation share it. |
 | **Bobblehead** | Citizen-only rare loot: +1 to one stat, max 10. |
 | **Caps** | Vault-wide progress counter from missions; upgrades happen automatically. |
 | **Census** | List of the game's own records (cells, markers, NPCs, items) that templates and packages may use. |

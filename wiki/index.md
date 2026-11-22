@@ -23,7 +23,9 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`ADR-004`](decisions/ADR-004-engine-ladder.md) — ACCEPTED (gives way to discovered truths): data first, hooks last.
 
 ## Spikes (`spikes/`)
-None started. T-01 and T-02 next.
+- [`T-01`](spikes/T-01-tower-copy.md) — Tower copied to `tower/` on port 7078. PASSED 2026-11-22.
+- [`T-02`](spikes/T-02-vault-sim.md) — Vault model + 200-viewer simulation; numbers in, host decisions pending.
+  Raw outputs in [`spikes/T-02-runs/`](spikes/T-02-runs/).
 
 ## Lineage
 - `../cp2077-live` — the first show: Tower, stage protocol v2, director, chat queue, broadcast program, soak method.

@@ -112,7 +112,7 @@ test("draft order: after a mission you go to the back; new enlistees count from 
   assert.deepEqual(v.waiting(8 * MIN).map((d) => d.user), ["tw:b", "tw:a", "tw:c"]);
 });
 
-test("tier choice: most waiting, ties to the longest wait, needs 2; aging lever", () => {
+test("tier choice: most waiting, ties to the longest wait, needs 2; max-skip guard", () => {
   const v = fresh();
   const add = (u: string, vr: number, at: number) => { v.enlist(u, u, "S", at); setVr(v, u, vr); v.noteChat(u, u, 30 * MIN); };
   add("tw:a", 1000, 20 * MIN); add("tw:b", 1000, 20 * MIN);
@@ -120,14 +120,39 @@ test("tier choice: most waiting, ties to the longest wait, needs 2; aging lever"
   assert.equal(v.pickTier(30 * MIN).tier, 2, "2 v 2: T2's front viewer has waited longer");
   add("tw:e", 1000, 21 * MIN);
   assert.equal(v.pickTier(30 * MIN).tier, 1, "3 v 2: T1");
-  const aging = new Vault(":memory:", { ...RULES, agingMs: 20 * MIN }, 0);
-  const add2 = (u: string, vr: number, at: number) => { aging.enlist(u, u, "S", at); setVr(aging, u, vr); aging.noteChat(u, u, 30 * MIN); };
-  for (let i = 0; i < 5; i++) add2("tw:t1_" + i, 1000, 20 * MIN);
-  add2("tw:x", 1600, 5 * MIN); add2("tw:y", 1600, 6 * MIN);
-  const pick = aging.pickTier(30 * MIN);
-  assert.equal(pick.tier, 3, "the T3 pair has waited 25 min, past the 20 min aging limit");
-  assert.match(pick.why, /waited 25 min/);
+  // max-skip: T1 always has more waiting, but T3 may sit out at most 3 missions
+  const g = new Vault(":memory:", { ...RULES, maxSkip: 3 }, 0);
+  const add2 = (u: string, vr: number) => { g.enlist(u, u, "S", 0); setVr(g, u, vr); };
+  for (let i = 0; i < 20; i++) add2("tw:t1_" + i, 1000);
+  add2("tw:x", 1600); add2("tw:y", 1600);
+  const tiers: number[] = [];
+  for (let k = 0; k < 8; k++) {
+    const now = (k + 1) * 10 * MIN;
+    for (const d of g.active()) g.noteChat(d.user, d.handle, now);
+    const m = g.draft({ now, size: 2 });
+    tiers.push(m.tier);
+    g.apply({ mission_id: m.id, result: "failed", squad: m.squad.map((s) => ({ user: s.user, alive: true })) }, now + MIN);
+  }
+  assert.deepEqual(tiers, [1, 1, 1, 3, 1, 1, 1, 3], "T3 runs once every 4 missions");
+  assert.match(g.pickTier(90 * MIN).why, /T1 has|sat out/);
   assert.equal(fresh().pickTier(0).aiOnly, true, "empty vault: AI-only");
+});
+
+test("fresh-first lever: viewers who haven't played recently go before those who have", () => {
+  const v = new Vault(":memory:", { ...RULES, freshFirstMs: 4 * 60 * MIN }, 0);
+  v.enlist("tw:old", "@Old", "S", 0);
+  const m = v.draft({ now: MIN, size: 1, tier: 1 });
+  v.apply({ mission_id: m.id, result: "success", squad: survive(["tw:old"]) }, 2 * MIN);
+  v.enlist("tw:new", "@New", "S", 60 * MIN); // enlisted long after tw:old's mission
+  for (const u of ["tw:old", "tw:new"]) v.noteChat(u, u, 61 * MIN);
+  assert.deepEqual(v.waiting(61 * MIN).map((d) => d.user), ["tw:new", "tw:old"], "fresh-first");
+  const host = fresh();
+  host.enlist("tw:old", "@Old", "S", 0);
+  const m2 = host.draft({ now: MIN, size: 1, tier: 1 });
+  host.apply({ mission_id: m2.id, result: "success", squad: survive(["tw:old"]) }, 2 * MIN);
+  host.enlist("tw:new", "@New", "S", 60 * MIN);
+  for (const u of ["tw:old", "tw:new"]) host.noteChat(u, u, 61 * MIN);
+  assert.deepEqual(host.waiting(61 * MIN).map((d) => d.user), ["tw:old", "tw:new"], "host rule: longest since last mission");
 });
 
 test("results: +60 success, +20 failure, +20 MVP, ledger adds up, tier-up flagged", () => {

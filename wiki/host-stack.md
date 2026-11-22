@@ -12,7 +12,8 @@ Pin every version; never update the stack in a show week.
 - **Content:** `FalloutNV.esm`, `Update.bsa`, all four story DLCs (Dead Money, Honest Hearts, Old World Blues,
   Lonesome Road), Gun Runners' Arsenal, Caravan/Classic/Mercenary/Tribal packs. `Data/Music/Fallout1and2` exists.
 - **Not present:** `nvse_loader.exe`, `Data/NVSE/`, `GECK.exe`. No mod manager seen yet.
-- **Node.js 24** is on this PC already (used by `cp2077-live`).
+- **Node.js 24.22.2** is on this PC (used by `cp2077-live`); `node:sqlite` works (SQLite 3.53.4). **No TypeScript
+  compiler** is installed (neither globally nor in cp2077-live's Tower): `npm install` in `tower/` needs the host's OK.
 
 ## To install (S-00), versions to pin when installed
 | Piece | Why | Version | Notes |

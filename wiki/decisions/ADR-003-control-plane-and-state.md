@@ -28,7 +28,8 @@ Copy `cp2077-live/tower` into this repo as the starting point. Keep: `chat.ts` r
 CP2077 is live).
 
 ### State
-- SQLite via Node's built-in `node:sqlite` (Tower stays dependency-free). Confirm it loads on the PC's Node in S-01.
+- SQLite via Node's built-in `node:sqlite` (Tower stays dependency-free). Confirmed 2026-11-22 (T-01): loads on the
+  PC's Node 24.22.2 without a flag (SQLite 3.53.4); `tower/data/vault.db`, WAL mode.
 - Every show boots one **broadcast save** (Vault cell, player parked, clean inventory, no tracked quest) and Tower
   sends `vault.hydrate`. The game is **never saved** during a show. Crash = reload + hydrate.
 - Season reset, member status, Community Chest, caps: database operations, logged.
