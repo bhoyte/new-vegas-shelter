@@ -4,7 +4,9 @@
 never mixed, VR moves as specified, bot under its cap; host reviews the printed numbers.
 
 **Status:** four of five conditions pass on every run. "Every present viewer drafted" **cannot pass as written**
-(see Finding 1); the host decides what replaces it, and whether to switch on two levers that move it a lot.
+(see Finding 1); the host decides what replaces it. **2026-11-22: host turned on fresh-first (4 h) and max-skip (5)
+as the defaults**; reruns under the new defaults are `T-02-runs/11-14` (identical to the lever arms above, as
+expected: 78% drafted at 200 viewers, 98% at 50; 12 T3 missions in the 200-viewer campaign).
 
 ## What runs
 - `tower/src/vault.ts`: SQLite (`node:sqlite`): dwellers, VR ledger, missions, campaigns, viewers. Enlist, card,
@@ -67,6 +69,11 @@ YouTube at its cap of 2, longest line 278 chars. Peak enlist burst: 16 in one mi
    dweller fights while they're away); a "you're up soon, say anything" ping is the obvious lever if the host wants it.
 6. **Bot:** fine at every size. Enlist cards batch 6 to a message; on a burst the rest collapse into "+N more" (the
    overlay shows every card).
+
+7. **Newcomers wait behind regulars (found after adopting fresh-first).** Across streams, a returning regular's
+   wait counts from their last mission days ago, so every returning regular goes ahead of a viewer who enlisted
+   today. One 200-viewer campaign seed: 55 viewer-streams sat present 60+ min without a seat (47 T1, 8 T2), all
+   newcomers or late enlistees. Next lever to measure: order fresh dwellers by their first chat of this stream.
 
 ## Rejected levers (don't retry)
 - **Wall-clock aging** (a tier whose front viewer waited 45 min runs next): T2 missions fell 51 -> 31 and T3 still

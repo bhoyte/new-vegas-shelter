@@ -395,7 +395,7 @@ if (isMain) {
   const streams = Number(opt("streams", "1"));
   const base: Omit<SimOpts, "seed"> = {
     viewers, hours: Number(opt("hours", "3")), streams, pool: Number(opt("pool", String(Math.round(viewers * 1.75)))),
-    maxSkip: Number(opt("max-skip", "0")), freshMin: Number(opt("fresh-first", "0")), tierStep: Number(opt("tier-step", String(RULES.tierStep))), minViewers: Number(opt("min-viewers", "2")), squad: range(opt("squad", "6-8")), every: range(opt("every", "8-10")),
+    maxSkip: Number(opt("max-skip", String(RULES.maxSkip))), freshMin: Number(opt("fresh-first", String(RULES.freshFirstMs / MIN))), tierStep: Number(opt("tier-step", String(RULES.tierStep))), minViewers: Number(opt("min-viewers", "2")), squad: range(opt("squad", "6-8")), every: range(opt("every", "8-10")),
   };
   const seeds = Number(opt("seeds", "5"));
   const seed0 = Number(opt("seed", "1"));

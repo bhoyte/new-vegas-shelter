@@ -13,11 +13,17 @@
   14 unit tests. Simulation at 200 viewers: tiers never mixed, VR exact, only present viewers drafted, bot under its
   cap: all pass. "Every present viewer drafted" fails (50%) and can't pass as written.
 
+## Host decisions 2026-11-22
+- **Fresh-first (4 h) and max-skip (5) are now the defaults** (`RULES` in `tower/src/vault.ts`; vault-rep.md
+  section 4 updated). Reruns: 78% of enlisted viewers drafted at 200 viewers (was 50%), 98% at 50.
+- Found right after: across streams, returning regulars (last played days ago) go ahead of today's newcomers; in a
+  200-viewer campaign ~50 newcomers per seed sat 60+ min without a seat. Next lever to measure: order fresh dwellers
+  by their first chat this stream ([`spikes/T-02`](spikes/T-02-vault-sim.md), finding 7).
+
 ## Waiting on the host (T-02 decisions, numbers in the spike page)
 1. Replace the pass condition "every present viewer drafted" (impossible: late arrivals, ~46 seats/hour) with "nobody
    present and waiting more than N min is left out".
-2. Switch on **fresh-first** (no mission in 4 h goes first: 50% -> 78% drafted at 200 viewers) and **max-skip 5**
-   (stops T3+ from never running). Both are in code, off by default, because they change the host's draft rules.
+2. Whether to measure (and then adopt) the newcomer lever above.
 3. Tier step: 250 reaches T5 at 50 viewers but tops out at T3 at 200 viewers over 12 streams; 150 opens all tiers.
    Or: candidates top out at T3 by design and T4-T5 is for citizens.
 4. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.

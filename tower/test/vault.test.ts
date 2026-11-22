@@ -101,8 +101,8 @@ test("draft: only present viewers of one tier, longest wait first, day labor fil
   assert.equal(m3.squad.filter((s) => !s.dayLabor).length, 0);
 });
 
-test("draft order: after a mission you go to the back; new enlistees count from enlist time", () => {
-  const v = fresh();
+test("draft order (fresh-first off): after a mission you go to the back; new enlistees count from enlist time", () => {
+  const v = fresh({ freshFirstMs: 0 });
   v.enlist("tw:a", "@A", "S", 0);
   v.enlist("tw:b", "@B", "S", 1 * MIN);
   const m = v.draft({ now: 2 * MIN, size: 1, tier: 1 });
@@ -113,7 +113,7 @@ test("draft order: after a mission you go to the back; new enlistees count from 
 });
 
 test("tier choice: most waiting, ties to the longest wait, needs 2; max-skip guard", () => {
-  const v = fresh();
+  const v = fresh({ maxSkip: 0 });
   const add = (u: string, vr: number, at: number) => { v.enlist(u, u, "S", at); setVr(v, u, vr); v.noteChat(u, u, 30 * MIN); };
   add("tw:a", 1000, 20 * MIN); add("tw:b", 1000, 20 * MIN);
   add("tw:c", 1300, 5 * MIN); add("tw:d", 1300, 25 * MIN);
@@ -138,7 +138,9 @@ test("tier choice: most waiting, ties to the longest wait, needs 2; max-skip gua
   assert.equal(fresh().pickTier(0).aiOnly, true, "empty vault: AI-only");
 });
 
-test("fresh-first lever: viewers who haven't played recently go before those who have", () => {
+test("fresh-first (default on): viewers who haven't played in 4 h go before those who have", () => {
+  assert.equal(RULES.freshFirstMs, 4 * 60 * MIN);
+  assert.equal(RULES.maxSkip, 5);
   const v = new Vault(":memory:", { ...RULES, freshFirstMs: 4 * 60 * MIN }, 0);
   v.enlist("tw:old", "@Old", "S", 0);
   const m = v.draft({ now: MIN, size: 1, tier: 1 });
@@ -146,7 +148,7 @@ test("fresh-first lever: viewers who haven't played recently go before those who
   v.enlist("tw:new", "@New", "S", 60 * MIN); // enlisted long after tw:old's mission
   for (const u of ["tw:old", "tw:new"]) v.noteChat(u, u, 61 * MIN);
   assert.deepEqual(v.waiting(61 * MIN).map((d) => d.user), ["tw:new", "tw:old"], "fresh-first");
-  const host = fresh();
+  const host = fresh({ freshFirstMs: 0 });
   host.enlist("tw:old", "@Old", "S", 0);
   const m2 = host.draft({ now: MIN, size: 1, tier: 1 });
   host.apply({ mission_id: m2.id, result: "success", squad: survive(["tw:old"]) }, 2 * MIN);

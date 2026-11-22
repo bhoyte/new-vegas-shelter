@@ -22,13 +22,14 @@ export interface Rules {
   respecBudget: number; // citizens re-allocate SPECIAL with this many points between campaigns
   statMax: number;
   mvpObjWeight: number; // MVP score = damage + this x objective actions (formula is open: wiki/vault-rep.md)
-  // Lever, off by default (host rule = pure "most present waiting viewers"): a tier with enough
-  // present viewers that has not run in the last maxSkip viewer missions runs next (the one idle
-  // longest first). Stops a small top tier from never running. 0 = off. (A wall-clock "aging" lever
+  // Starvation guard (host, 2026-11-22: on, 5): a tier with enough present viewers that has not run
+  // in the last maxSkip viewer missions runs next (the one idle longest first). Without it a small
+  // top tier never runs (T-02 simulation). 0 = off (pure "most present waiting viewers"). (A wall-clock "aging" lever
   // was measured and rejected 2026-11-22: across streams every returning viewer has waited days.)
   maxSkip: number;
-  // Lever, off by default: dwellers with no mission in this long (or none at all) are drafted before
-  // anyone who played more recently ("hasn't played this stream goes first"). 0 = off.
+  // Fresh-first (host, 2026-11-22: on, 4 h): dwellers with no mission in this long (or none at all)
+  // are drafted before anyone who played more recently ("hasn't played this stream goes first").
+  // At 200 viewers it takes coverage from 50% to 78% (T-02). 0 = off (pure longest wait).
   freshFirstMs: number;
 }
 export const RULES: Rules = {
@@ -43,8 +44,8 @@ export const RULES: Rules = {
   respecBudget: 40,
   statMax: 10,
   mvpObjWeight: 100,
-  maxSkip: 0,
-  freshFirstMs: 0,
+  maxSkip: 5,
+  freshFirstMs: 4 * 60 * 60_000,
 };
 
 export const JOBS: Record<Stat, string> = { S: "Power", P: "Water", E: "Security", C: "Radio", I: "Medical", A: "Food", L: "Salvage" };

@@ -69,13 +69,17 @@ Stat inflation is fine: tiers never mix, and each tier's missions are tuned for 
 candidates only. Membership status comes from Twitch EventSub / YouTube member data once available.
 
 ## Measured (T-02 simulation, 2026-11-22; [`spikes/T-02-vault-sim.md`](spikes/T-02-vault-sim.md))
-The rules below run as written in `tower/src/vault.ts`. What the simulation showed, for the host to decide on:
+The rules below run as written in `tower/src/vault.ts`. What the simulation showed:
 - **Capacity:** ~46 seats an hour (squad 6-8, a mission every 8-10 min). At 200 viewers half of those who enlist
-  never get a seat in that stream (median wait 37 min); at 50 viewers 94% do.
-- **Draft order:** "longest wait since the last mission" lets stayers go again before newcomers. Lever in code, off:
-  `freshFirstMs` (no mission in 4 h goes first): 50% -> 78% at 200 viewers.
+  never get a seat in that stream (median wait 37 min) under the original rules; at 50 viewers 94% do.
+- **Draft order:** "longest wait since the last mission" lets stayers go again before newcomers. **Fresh-first
+  adopted 2026-11-22** (host): 50% -> 78% at 200 viewers, 94% -> 98% at 50.
 - **Tier choice:** "most present waiting viewers" means a small top tier never runs (0 T3 missions in a 12-stream
-  campaign at 200 viewers). Lever in code, off: `maxSkip` (a tier that sat out the last 5 missions goes next).
+  campaign at 200 viewers). **Max-skip 5 adopted 2026-11-22** (host): 12 T3 missions over that campaign.
+- **Open, found after adopting fresh-first:** across streams, a regular who last played two days ago counts as
+  "waiting since then" and goes ahead of a newcomer who enlisted today. In a 200-viewer campaign ~50 viewers per
+  seed sat present 60+ min in a stream without a seat, almost all T1/T2 newcomers. Candidate lever: order fresh
+  dwellers by when they first chatted *this stream*. Not measured yet.
 - **Tier step:** at 200 viewers a regular gets ~1 mission a stream; 250 VR per tier tops out at T3 over 12 streams;
   150 opens all five. At 50 viewers 250 reaches T5.
 - **Presence:** ~11 watching-but-quiet viewers are skipped per draft at 200 viewers (working as designed).
@@ -85,10 +89,13 @@ The rules below run as written in `tower/src/vault.ts`. What the simulation show
 - A mission has a tier and a squad size of **6-8**. Only dwellers of **that tier** go. High and low never mix.
 - **Present:** a viewer must have chatted in the last 15 minutes to be drafted, so nobody's dweller fights while they're
   away. (It earns nothing; it only avoids empty seats.)
-- **Order inside a tier:** longest wait since their last mission (new enlistees count from enlist time).
+- **Order inside a tier:** anyone with no mission in the last **4 hours** (in practice: hasn't played this stream)
+  goes first; then longest wait since their last mission (new enlistees count from enlist time). (Fresh-first, host
+  2026-11-22; it was pure longest-wait before.)
 - **Day labor:** AI house NPCs fill empty seats; they rank below candidates and never vote, and never earn VR or MVP.
 - **Which tier runs next:** the tier with the most present, waiting viewers, but a tier needs **at least 2 viewers** to
-  run (otherwise the mission stars AI).
+  run (otherwise the mission stars AI). **Except:** a tier with 2+ present viewers that sat out the last **5** missions
+  runs next (max-skip, host 2026-11-22), so a small top tier still gets missions.
 - Cadence: a mission every ~8-10 minutes, each 3-5 minutes of play (see [`missions.md`](missions.md)).
 
 ## 5. Caps
