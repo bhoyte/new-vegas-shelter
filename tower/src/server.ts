@@ -1,0 +1,546 @@
+// Tower (new-vegas-shelter): the show's control plane (ADR-003). Owns the database (vault.ts),
+// chat (chathub.ts + desk.ts), OBS, the job runner and the stage link; serves the control window
+// (public/index.html), the stream overlay (public/overlay.html) and an agent-friendly HTTP API.
+//
+//   node src/server.ts [--port 7078] [--stage-dir <path>] [--data <dir>] [--open] [--lan]
+//
+// Started from cp2077-live/tower/src/server.ts (2026-11-22): kept args, feed, SSE, brief, chat /
+// OBS / ops routes, supervisor restart and self-update; dropped the CP2077 rounds, catalog,
+// program, camera and bench. Port 7078 so both Towers can run at once.
+
+import * as http from "node:http";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { randomBytes } from "node:crypto";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { StageLink, DEFAULT_MOD_DIR, type StageEvent } from "./stage-link.ts";
+import { Recorder } from "./recorder.ts";
+import { Ops } from "./ops.ts";
+import { ObsLink } from "./obs.ts";
+import { ChatHub, type ChatMode } from "./chathub.ts";
+import { Vault, RULES, PACKAGES, JOBS, type MissionEnd, type Special } from "./vault.ts";
+import { Desk, HOW_TO } from "./desk.ts";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..");
+const REPO = path.resolve(ROOT, "..");
+
+// ---- args -------------------------------------------------------------------------------------
+const argv = process.argv.slice(2);
+const opt = (k: string, d: string) => {
+  const i = argv.indexOf("--" + k);
+  return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : d;
+};
+const has = (k: string) => argv.includes("--" + k);
+const PORT = Number(opt("port", "7078"));
+const STAGE_DIR = opt("stage-dir", process.env.VAULTSTAGE_DIR ?? DEFAULT_MOD_DIR);
+const DATA_DIR = path.resolve(opt("data", path.join(ROOT, "data")));
+const LAN = has("lan");
+const TOKEN = LAN ? randomBytes(9).toString("base64url") : null;
+const SUPERVISED = process.env.TOWER_SUPERVISED === "1";
+const RESTART_CODE = 75;
+const TOWER_STARTED = new Date().toISOString();
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+// ---- feed, alerts, SSE --------------------------------------------------------------------------
+const FEED_MAX = 800;
+let feedSeq = 0;
+const feed: { seq: number; at: number; e: StageEvent | Record<string, unknown> }[] = [];
+const alerts: { at: number; level: "info" | "warn" | "error"; text: string }[] = [];
+const clients = new Set<http.ServerResponse>();
+function broadcast(type: string, data: unknown) {
+  const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const c of clients) c.write(msg);
+}
+function pushFeed(e: StageEvent | Record<string, unknown>) {
+  feed.push({ seq: ++feedSeq, at: Date.now(), e });
+  if (feed.length > FEED_MAX) feed.shift();
+  if (e.ev !== "hb") broadcast("event", e);
+}
+function alert(level: "info" | "warn" | "error", text: string) {
+  alerts.push({ at: Date.now(), level, text });
+  if (alerts.length > 50) alerts.shift();
+  pushFeed({ ev: "tower.alert", level, text });
+  broadcast("alert", { level, text });
+  console.log(`[${level}] ${text}`);
+}
+
+// ---- core objects -------------------------------------------------------------------------------
+const link = new StageLink(STAGE_DIR);
+const rec = new Recorder(DATA_DIR);
+const ops = new Ops(REPO);
+ops.onChange = () => broadcast("ops", opsSummary());
+const obs = new ObsLink(DATA_DIR, (lvl, t) => alert(lvl, t));
+const vault = new Vault(path.join(DATA_DIR, "vault.db"));
+const vaultFeed = (e: Record<string, unknown>) => { pushFeed(e); rec.onEvent(e); };
+// chat is assigned right below; the desk only speaks after a chat line or a mission, by which time it exists
+// eslint-disable-next-line prefer-const
+let chat: ChatHub;
+const desk = new Desk({ vault, say: (p, g, x, k, u) => chat.sayTo(p, g, x, k, u), feed: vaultFeed });
+chat = new ChatHub({ dataDir: DATA_DIR, port: PORT, onLine: (m) => desk.onChat(m, Date.now()), alert, feed: pushFeed });
+
+// ---- persisted prefs and autostart ----------------------------------------------------------------
+const PREFS = { openOnStage: true, squadSize: 8 };
+const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
+try { Object.assign(PREFS, JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")).prefs ?? {}); } catch { /* first run */ }
+function saveSettings() {
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ prefs: PREFS }, null, 1));
+}
+const STARTUP_FILE = process.env.APPDATA
+  ? path.join(process.env.APPDATA, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "nv-shelter-tower.cmd")
+  : null;
+const autostartEnabled = () => !!STARTUP_FILE && fs.existsSync(STARTUP_FILE);
+function setAutostart(on: boolean) {
+  if (!STARTUP_FILE) throw new Error("autostart is only available on Windows");
+  if (on) {
+    const launcher = path.join(REPO, "START-TOWER.cmd");
+    fs.writeFileSync(STARTUP_FILE, `@echo off\r\nrem Starts Tower at login (new-vegas-shelter). Remove this file or untick it in Tower > Ops to stop.\r\nstart "NV Tower" /min "${launcher}" /autostart\r\n`);
+  } else if (fs.existsSync(STARTUP_FILE)) fs.unlinkSync(STARTUP_FILE);
+}
+function opsSummary() {
+  const jobs = ops.list(40);
+  return { mode: ops.mode, supervised: SUPERVISED, autostart: autostartEnabled(), openOnStage: PREFS.openOnStage, running: jobs.filter((j) => j.status === "running").length, jobs };
+}
+
+// ---- stage events -------------------------------------------------------------------------------
+const stageState = () => (link.lastHb?.state as string | undefined) ?? (link.installed ? "UNKNOWN" : "NOT_INSTALLED");
+link.on("event", (e: StageEvent) => {
+  pushFeed(e);
+  rec.onEvent(e);
+  if (e.ev === "mission.end") {
+    try {
+      desk.applyEnd(e as unknown as MissionEnd, Date.now());
+    } catch (err) {
+      alert("warn", `mission.end not applied: ${(err as Error).message}`);
+    }
+  }
+});
+link.on("stage.lost", () => {
+  alert("warn", "stage lost (no heartbeat for 3 s)");
+  if (obs.cfg.auto && obs.status === "connected") obs.cardOn("the game stopped answering").catch((e) => alert("warn", "OBS: " + String(e.message ?? e)));
+});
+link.on("stage.found", (e: StageEvent) => {
+  alert("info", `stage connected (state ${e.state})`);
+  // pop the control window open when the game connects and nobody is watching Tower (host pref)
+  if (PREFS.openOnStage && clients.size === 0 && Date.now() - lastWindowOpen > 60_000) openWindow(localUrl());
+  if (obs.cardUp && obs.cfg.auto && e.state === "VAULT") obs.cardOff("the stage is back in the Vault").catch((er) => alert("warn", "OBS: " + String(er.message ?? er)));
+});
+link.on("stage.restarted", () => alert("warn", "stage restarted (new game session)"));
+link.on("warn", (t: string) => alert("warn", t));
+
+// ---- views ------------------------------------------------------------------------------------
+function snapshot() {
+  const now = Date.now();
+  return {
+    tower: { started: TOWER_STARTED, port: PORT, supervised: SUPERVISED },
+    stage: { installed: link.installed, alive: link.stageAlive, state: stageState(), dir: STAGE_DIR, hb: link.lastHb },
+    vault: vault.summary(now),
+    waiting: vault.waiting(now).slice(0, 40).map((d) => ({ handle: d.handle, tier: d.tier, job: d.job, vr: d.vr, waitedS: Math.round((now - (d.lastMissionAt ?? d.enlistedAt)) / 1000) })),
+    missions: vault.missions(8),
+    chat: chat.summary(false),
+    desk: desk.stats,
+    obs: obs.view(),
+    ops: { mode: ops.mode, running: ops.list(40).filter((j) => j.status === "running").length },
+    alerts: alerts.slice(-12),
+    noteTarget: rec.noteTarget(),
+  };
+}
+/** Public-safe view for the stream overlay (no ids, no errors). */
+function overlayView() {
+  const now = Date.now();
+  const s = vault.summary(now);
+  const last = vault.missions(1)[0];
+  let v = 0;
+  try { v = Math.round(fs.statSync(path.join(ROOT, "public", "overlay.html")).mtimeMs); } catch { /* missing */ }
+  return {
+    v, tower: TOWER_STARTED,
+    on: chat.active(),
+    howTo: HOW_TO,
+    caps: s.caps,
+    dwellers: s.dwellers,
+    tiers: s.byTier.map((t) => ({ tier: t.tier, package: t.package, dwellers: t.dwellers, waiting: t.waiting })),
+    jobs: s.jobs,
+    recent: desk.recent.slice(-5).map((r) => ({ handle: r.handle, text: r.text, ageS: Math.round((now - r.at) / 1000) })),
+    mission: last ? { id: last.id, tier: last.tier, status: last.status, result: last.result, squad: last.squad.map((x) => ({ name: x.name, dayLabor: x.dayLabor })) } : null,
+  };
+}
+function brief(): string {
+  const s = snapshot();
+  const L: string[] = [];
+  L.push(`TOWER BRIEF (new-vegas-shelter) ${new Date().toLocaleString()}`);
+  L.push(`stage: ${s.stage.installed ? (s.stage.alive ? "connected" : "LOST") : "NOT INSTALLED (no VaultStage folder yet)"} state=${s.stage.state}`);
+  L.push(`chat: twitch=${s.chat.mode} youtube=${s.chat.youtube.enabled ? "on" : "off"} lines=${s.chat.stats.lines} enlisted=${s.desk.enlisted} bot sent=${s.chat.bot.sent} dropped=${s.chat.bot.dropped} budget=${s.chat.bot.budgetLeft}`);
+  L.push(`vault: campaign ${s.vault.campaign}, ${s.vault.dwellers} dwellers, caps ${s.vault.caps}; tiers ${s.vault.byTier.map((t) => `T${t.tier} ${t.dwellers}/${t.waiting}w`).join(" ")}; next: ${s.vault.next.aiOnly ? "AI-only" : "T" + s.vault.next.tier} (${s.vault.next.why})`);
+  for (const m of s.missions.slice(0, 3)) L.push(`mission ${m.id} T${m.tier} ${m.status}${m.result ? " " + m.result : ""} squad=${m.squad.map((x) => x.name).join(",")}${m.mvp ? " mvp=" + m.mvp : ""}`);
+  L.push(`obs: ${s.obs.status}${s.obs.cardUp ? " CARD UP" : ""}  ops: ${s.ops.mode}, ${s.ops.running} running`);
+  for (const a of s.alerts.slice(-5)) L.push(`alert ${new Date(a.at).toLocaleTimeString()} [${a.level}] ${a.text}`);
+  return L.join("\n") + "\n";
+}
+setInterval(() => { if (clients.size) broadcast("state", snapshot()); }, 1000);
+
+// ---- HTTP ---------------------------------------------------------------------------------------
+const API_DOC = {
+  about: "Tower API (new-vegas-shelter). POST bodies are JSON; send header x-actor: <name>. Start with GET /api/brief.",
+  read: {
+    "GET /api/brief": "plain-text situation report",
+    "GET /api/state": "JSON snapshot: stage, vault by tier, waiting list, recent missions, chat, OBS, alerts",
+    "GET /api/events?since=<seq>&wait=25": "event feed (long-poll)",
+    "GET /api/stream": "Server-Sent Events: state (1 Hz), event, alert, ops",
+    "GET /api/vault": "vault summary: campaign, caps, tiers, jobs, which tier runs next and why",
+    "GET /api/vault/dweller?user=tw:<id>": "one viewer's dweller, card and VR ledger",
+    "GET /api/vault/missions?limit=20": "missions, newest first",
+    "GET /api/vault/mission/<id>": "one mission from the database plus its recorded event log",
+    "GET /api/vault/rules": "the current rules (VR awards, tiers, presence, packages, jobs)",
+    "GET /api/chat": "chat transports, bot budget, mock crowd",
+    "GET /api/overlay": "what the stream overlay shows (GET /overlay is the OBS browser source)",
+    "GET /api/ops": "job runner status",
+  },
+  act: {
+    "POST /api/vault/draft": "{tier?, size? (1-8, default 8), template?} draft the next squad (tier by the rules when omitted)",
+    "POST /api/vault/result": "a mission.end: {mission_id, result: success|failed|wiped, squad: [{user, kills, dmg, obj_actions, alive}], caps?, bobbleheads?: [{user, stat}]}",
+    "POST /api/vault/abort": "{mission} the mission never ran: release the squad, no VR change",
+    "POST /api/vault/member": "{user, on} member status (citizen)",
+    "POST /api/vault/respec": "{user, special: {S,P,E,C,I,A,L}} a citizen's between-campaign re-allocation (40 points, 1-10 each)",
+    "POST /api/vault/rollover": "{confirm: true} end the campaign: candidates retire, citizens keep VR and re-roll SPECIAL",
+    "POST /api/chat/mode": "{mode: off|mock|twitch} (loopback only, like all /api/chat/*)",
+    "POST /api/chat/say": "{text, viewer?: n, dupe?, yt?} one chat line as a test viewer",
+    "POST /api/chat/sim": "mock only: {op: burst, n, secs} | {op: chaos} | {op: steady, perMin, pool} | {op: stop}",
+    "POST /api/chat/fault": "mock only: {op: reconnect|drop|silence|revoke, ms?} and/or {keepalive: secs}",
+    "POST /api/chat/twitch": "{op: connect, clientId, channel} | {op: refresh} | {op: forget}",
+    "POST /api/chat/youtube": "{op: connect, clientId, clientSecret, video?} | {op: on|off} | {op: video, video} | {op: forget}",
+    "POST /api/obs": "{op: setup, url?, password?, card?, auto?} | {op: card} | {op: back} | {op: refresh} | {op: forget} (loopback only)",
+    "POST /api/note": "{text, mission?: auto|<id>}",
+    "POST /api/stage": "{cmd, args} raw stage command (wiki/stage-protocol.md)",
+    "POST /api/ops/jobs": "{name, script} queue a PowerShell job (this PC only); also .agent/queue/<name>.ps1",
+    "POST /api/ops/stop": "{name}",
+    "POST /api/ops/restart": "restart Tower (needs START-TOWER.cmd)",
+    "POST /api/ops/prefs": "{autostart?, openOnStage?}",
+  },
+};
+
+function send(res: http.ServerResponse, code: number, body: unknown, type = "application/json") {
+  const data = typeof body === "string" ? body : JSON.stringify(body, null, 1);
+  res.writeHead(code, { "content-type": type + "; charset=utf-8", "cache-control": "no-store" });
+  res.end(data);
+}
+function readBody(req: http.IncomingMessage): Promise<any> {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > 512 * 1024) reject(new Error("body too large"));
+      else chunks.push(c);
+    });
+    req.on("end", () => {
+      const s = Buffer.concat(chunks).toString("utf8").trim();
+      if (!s) return resolve({});
+      try { resolve(JSON.parse(s)); } catch { reject(new Error("invalid JSON")); }
+    });
+  });
+}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const isLoopback = (req: http.IncomingMessage) => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "");
+
+let fakeViewer = 0;
+async function chatAction(p: string, body: any): Promise<Record<string, unknown>> {
+  const needMock = () => {
+    if (!chat.mock) throw new Error("only in chat mode mock");
+    return chat.mock;
+  };
+  switch (p) {
+    case "/api/chat/mode":
+      return { result: await chat.setMode(String(body?.mode ?? "") as ChatMode) };
+    case "/api/chat/say": {
+      const n = body?.viewer !== undefined ? Number(body.viewer) : fakeViewer++;
+      const text = String(body?.text ?? "!luck");
+      if (body?.yt) {
+        const name = String(body?.name ?? "YtViewer" + n);
+        chat.onChat({ message_id: "yt-local-" + Date.now() + "-" + n, broadcaster_user_id: "yt", chatter_user_id: "yt:local" + n, chatter_user_login: name.slice(0, 22) + "_yt", chatter_user_name: name, message: { text }, platform: "yt" });
+        return { delivered: 1, direct: true, youtube: true };
+      }
+      if (chat.mock) return { delivered: chat.mock.chat(chat.mock.sim.user(n), text, !!body?.dupe) };
+      chat.onChat({ message_id: "local-" + Date.now() + "-" + n, broadcaster_user_id: "local", chatter_user_id: String(900000000 + n), chatter_user_login: "viewer" + n, chatter_user_name: "Viewer" + n, message: { text } });
+      return { delivered: 1, direct: true };
+    }
+    case "/api/chat/sim": {
+      const sim = needMock().sim;
+      const op = String(body?.op ?? "");
+      if (op === "burst") return { result: sim.burst(Number(body?.n ?? 50), Number(body?.secs ?? 10), Number(body?.from ?? 0)) };
+      if (op === "chaos") return { result: sim.chaos(Number(body?.from ?? 300)) };
+      if (op === "steady") return { result: sim.steady(Number(body?.perMin ?? 12), Number(body?.pool ?? 60), Number(body?.from ?? 500)) };
+      if (op === "stop") { sim.stop(); return { result: "crowd stopped" }; }
+      throw new Error("op: burst | chaos | steady | stop");
+    }
+    case "/api/chat/fault": {
+      const m = needMock();
+      if (body?.keepalive) m.keepaliveSecs = Math.max(2, Math.min(60, Number(body.keepalive)));
+      return { result: body?.op ? m.fault(String(body.op), Number(body?.ms ?? 0)) : `keepalive ${m.keepaliveSecs} s` };
+    }
+    case "/api/chat/twitch": {
+      const op = String(body?.op ?? "");
+      if (op === "connect") return { twitch: await chat.auth.start(String(body?.clientId ?? ""), String(body?.channel ?? "")) };
+      if (op === "refresh") return { refreshed: await chat.auth.refresh(), twitch: chat.auth.status() };
+      if (op === "forget") { if (chat.mode === "twitch") await chat.setMode("off"); chat.auth.forget(); return { twitch: chat.auth.status() }; }
+      throw new Error("op: connect | refresh | forget");
+    }
+    case "/api/chat/youtube": {
+      const op = String(body?.op ?? "");
+      if (op === "connect") return { youtube: await chat.yt.connect(String(body?.clientId ?? ""), String(body?.clientSecret ?? ""), String(body?.video ?? "")) };
+      if (op === "on" || op === "off") return { result: chat.setYouTube(op === "on"), youtube: chat.yt.view() };
+      if (op === "video") { chat.yt.setVideo(String(body?.video ?? "")); return { youtube: chat.yt.view() }; }
+      if (op === "forget") { chat.setYouTube(false); chat.yt.forget(); return { youtube: chat.yt.view() }; }
+      throw new Error("op: connect | on | off | video | forget");
+    }
+  }
+  throw new Error("unknown chat action");
+}
+
+async function vaultAction(p: string, body: any, by: string): Promise<unknown> {
+  const now = Date.now();
+  switch (p) {
+    case "/api/vault/draft": {
+      const size = body?.size !== undefined ? Number(body.size) : PREFS.squadSize;
+      const m = desk.draftNext(now, size, { tier: body?.tier !== undefined ? Number(body.tier) : undefined, template: body?.template ?? null });
+      return { mission: m };
+    }
+    case "/api/vault/result":
+      return { applied: desk.applyEnd(body as MissionEnd, now) };
+    case "/api/vault/abort": {
+      const ok = vault.abort(String(body?.mission ?? ""), now);
+      if (ok) vaultFeed({ ev: "vault.abort", mission: String(body?.mission), by });
+      return { aborted: ok };
+    }
+    case "/api/vault/member":
+      vault.setMember(String(body?.user ?? ""), !!body?.on);
+      return { dweller: vault.dweller(String(body?.user ?? "")) };
+    case "/api/vault/respec":
+      return { dweller: vault.respec(String(body?.user ?? ""), body?.special as Special) };
+    case "/api/vault/rollover":
+      if (body?.confirm !== true) throw new Error("ends the campaign for everyone: send {confirm: true}");
+      { const r = vault.rollover(now); alert("warn", `campaign rollover by ${by}: ${r.retired} retired, ${r.kept} citizens kept, campaign ${r.campaign}`); return r; }
+  }
+  throw new Error("unknown vault action");
+}
+
+async function route(req: http.IncomingMessage, res: http.ServerResponse) {
+  const url = new URL(req.url ?? "/", "http://x");
+  const p = url.pathname;
+  if (TOKEN && p.startsWith("/api")) {
+    const t = url.searchParams.get("t") ?? req.headers["x-tower-token"];
+    if (t !== TOKEN) return send(res, 401, { error: "token required" });
+  }
+
+  if (req.method === "GET") {
+    if (p === "/" || p === "/index.html") return send(res, 200, fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8"), "text/html");
+    if (p === "/overlay") return send(res, 200, fs.readFileSync(path.join(ROOT, "public", "overlay.html"), "utf8"), "text/html");
+    if (p === "/api") return send(res, 200, API_DOC);
+    if (p === "/api/brief") return send(res, 200, brief(), "text/plain");
+    if (p === "/api/state") return send(res, 200, snapshot());
+    if (p === "/api/overlay") return send(res, 200, overlayView());
+    if (p === "/api/chat") return send(res, 200, chat.summary(true));
+    if (p === "/api/ops") return send(res, 200, opsSummary());
+    if (p === "/api/ops/log") return send(res, 200, ops.tail(String(url.searchParams.get("name") ?? ""), Number(url.searchParams.get("bytes") ?? 64000)), "text/plain");
+    if (p === "/api/vault") return send(res, 200, vault.summary(Date.now()));
+    if (p === "/api/vault/rules") return send(res, 200, { rules: RULES, packages: PACKAGES, jobs: JOBS });
+    if (p === "/api/vault/missions") return send(res, 200, vault.missions(Number(url.searchParams.get("limit") ?? 20)));
+    if (p.startsWith("/api/vault/mission/")) {
+      const id = decodeURIComponent(p.slice("/api/vault/mission/".length));
+      const m = vault.mission(id);
+      return m ? send(res, 200, { ...m, log: rec.mission(id) }) : send(res, 404, { error: "no such mission" });
+    }
+    if (p === "/api/vault/dweller") {
+      const user = String(url.searchParams.get("user") ?? "");
+      const d = vault.dweller(user);
+      return send(res, d ? 200 : 404, d ? { dweller: d, card: vault.card(d), present: vault.present(user, Date.now()), ledger: vault.ledger(user) } : { error: "no active dweller", ledger: vault.ledger(user) });
+    }
+    if (p === "/api/events") {
+      const since = Number(url.searchParams.get("since") ?? 0);
+      const wait = Math.min(55, Number(url.searchParams.get("wait") ?? 0));
+      const deadline = Date.now() + wait * 1000;
+      while (wait && Date.now() < deadline && !feed.some((x) => x.seq > since)) await sleep(250);
+      return send(res, 200, { last: feedSeq, events: feed.filter((x) => x.seq > since) });
+    }
+    if (p === "/api/stream") {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+      res.write(`event: state\ndata: ${JSON.stringify(snapshot())}\n\n`);
+      res.write(`event: backlog\ndata: ${JSON.stringify(feed.slice(-200))}\n\n`);
+      clients.add(res);
+      req.on("close", () => clients.delete(res));
+      return;
+    }
+    return send(res, 404, { error: "not found" });
+  }
+
+  if (req.method !== "POST") return send(res, 405, { error: "method not allowed" });
+  let body: any;
+  try { body = await readBody(req); } catch (err) { return send(res, 400, { error: String((err as Error).message) }); }
+  const by = String(body?.by ?? req.headers["x-actor"] ?? "host");
+  const loopback = isLoopback(req);
+
+  if (p.startsWith("/mock/twitch/")) {
+    const r = loopback && chat.mock ? chat.mock.helix("POST", p, body) : null;
+    return r ? send(res, r.status, r.body) : send(res, 404, { error: "mock Twitch is off (chat mode mock turns it on)" });
+  }
+  if (p === "/api/obs") {
+    if (!loopback) return send(res, 403, { error: "OBS controls are only allowed from this PC" });
+    try {
+      const op = String(body?.op ?? "");
+      let result: unknown = null;
+      if (op === "setup") result = obs.setup({ url: body?.url, password: body?.password, card: body?.card, auto: body?.auto });
+      else if (op === "card") result = await obs.cardOn("by " + by);
+      else if (op === "back") result = await obs.cardOff("by " + by);
+      else if (op === "refresh") { await obs.refresh(); result = obs.view(); }
+      else if (op === "forget") { obs.forget(); result = "forgotten"; }
+      else throw new Error("op: setup | card | back | refresh | forget");
+      pushFeed({ ev: "tower.action", path: p, op, by });
+      return send(res, 200, { ok: true, result, obs: obs.view() });
+    } catch (err) {
+      return send(res, 400, { error: String((err as Error).message) });
+    }
+  }
+  if (p.startsWith("/api/chat/")) {
+    if (!loopback) return send(res, 403, { error: "chat controls are only allowed from this PC" });
+    try {
+      const r = await chatAction(p, body);
+      pushFeed({ ev: "tower.action", path: p, by });
+      return send(res, 200, { ok: true, ...r });
+    } catch (err) {
+      return send(res, 400, { error: String((err as Error).message) });
+    }
+  }
+  if (p.startsWith("/api/vault/")) {
+    try {
+      const r = await vaultAction(p, body, by);
+      pushFeed({ ev: "tower.action", path: p, by });
+      return send(res, 200, { ok: true, ...(r as object) });
+    } catch (err) {
+      return send(res, 400, { error: String((err as Error).message) });
+    }
+  }
+  if (p.startsWith("/api/ops/")) {
+    if (!loopback) return send(res, 403, { error: "ops actions are only allowed from this PC" });
+    try {
+      switch (p) {
+        case "/api/ops/jobs": {
+          if (!body?.script) return send(res, 400, { error: "script required" });
+          const name = ops.submit(String(body.name ?? "job"), String(body.script), body.kind === "sh" ? "sh" : "ps1");
+          pushFeed({ ev: "tower.action", path: p, by, job: name });
+          return send(res, 200, { ok: true, name, mode: ops.mode });
+        }
+        case "/api/ops/stop":
+          ops.requestStop(String(body?.name ?? ""));
+          return send(res, 200, { ok: true });
+        case "/api/ops/prefs":
+          if (body?.autostart !== undefined) setAutostart(!!body.autostart);
+          if (body?.openOnStage !== undefined) PREFS.openOnStage = !!body.openOnStage;
+          saveSettings();
+          broadcast("ops", opsSummary());
+          return send(res, 200, { ok: true, ...opsSummary() });
+        case "/api/ops/restart":
+          if (!SUPERVISED) return send(res, 409, { ok: false, error: "Tower was not started by START-TOWER.cmd, so it cannot restart itself" });
+          alert("warn", `Tower restarting (requested by ${by})`);
+          send(res, 200, { ok: true, restarting: true });
+          setTimeout(() => shutdown(RESTART_CODE), 400);
+          return;
+      }
+    } catch (err) {
+      return send(res, 500, { ok: false, error: (err as Error).message });
+    }
+    return send(res, 404, { error: "not found" });
+  }
+  pushFeed({ ev: "tower.action", path: p, by });
+  try {
+    switch (p) {
+      case "/api/note":
+        return send(res, 200, { ok: true, note: rec.note(String(body?.text ?? "").slice(0, 2000), by, String(body?.mission ?? "auto")) });
+      case "/api/stage":
+        return send(res, 200, await link.send(String(body?.cmd), body?.args ?? {}));
+    }
+  } catch (err) {
+    return send(res, 409, { ok: false, error: (err as Error).message });
+  }
+  return send(res, 404, { error: "not found" });
+}
+
+// ---- start --------------------------------------------------------------------------------------
+link.start();
+ops.start();
+let lastWindowOpen = 0;
+
+const server = http.createServer((req, res) => {
+  route(req, res).catch((err) => {
+    try { send(res, 500, { error: String(err) }); } catch { /* response already started */ }
+  });
+});
+server.on("upgrade", (req, sock) => {
+  if (!chat.mock?.handleUpgrade(req, sock)) sock.destroy();
+});
+server.on("error", (err: NodeJS.ErrnoException) => {
+  if (err.code === "EADDRINUSE") console.error(`port ${PORT} is busy: is Tower already running? Open http://localhost:${PORT}`);
+  else console.error(err);
+  process.exit(1);
+});
+server.listen(PORT, LAN ? "0.0.0.0" : "127.0.0.1", () => {
+  const url = localUrl();
+  console.log(`Tower (new-vegas-shelter) on ${url}${SUPERVISED ? " (supervised)" : ""}`);
+  console.log(`job runner:   ${ops.mode} (${path.join(REPO, ".agent")})`);
+  console.log(`stage folder: ${STAGE_DIR}${link.installed ? "" : " (not installed yet)"}`);
+  console.log(`data folder:  ${DATA_DIR}`);
+  if (LAN) console.log(`LAN mode: open http://<this-pc-ip>:${PORT}/?t=${TOKEN} on your phone`);
+  if (has("open")) openWindow(url);
+});
+
+function localUrl() {
+  return `http://localhost:${PORT}/${TOKEN ? `?t=${TOKEN}` : ""}`;
+}
+function shutdown(code: number) {
+  ops.stop();
+  chat.close();
+  link.stop();
+  server.close();
+  vault.close();
+  setTimeout(() => process.exit(code), 200);
+}
+function openWindow(url: string) {
+  lastWindowOpen = Date.now();
+  if (process.platform === "win32") {
+    const line = `start "" msedge --app=${url} --window-size=1500,950`;
+    spawn("cmd.exe", ["/d", "/s", "/c", `"${line}"`], { detached: true, stdio: "ignore", windowsHide: true, windowsVerbatimArguments: true }).unref();
+  } else {
+    console.log("open this URL in a browser:", url);
+  }
+}
+process.on("unhandledRejection", (err) => console.error("unhandled rejection (kept running):", err));
+process.on("SIGINT", () => shutdown(0));
+
+// ---- self-update: restart when Tower's own code changes (supervised only) -------------------------
+// Waits 3 s after the last change and until no mission is out, so an update never cuts a mission.
+if (SUPERVISED) {
+  const srcDir = path.join(ROOT, "src");
+  const signature = () => {
+    try {
+      return fs.readdirSync(srcDir).filter((f) => f.endsWith(".ts")).sort()
+        .map((f) => { const st = fs.statSync(path.join(srcDir, f)); return `${f}:${st.size}:${st.mtimeMs}`; }).join("|");
+    } catch { return ""; }
+  };
+  let lastSig = signature();
+  let changedAt = 0;
+  let announced = false;
+  setInterval(() => {
+    const sig = signature();
+    if (sig && sig !== lastSig) { lastSig = sig; changedAt = Date.now(); }
+  }, 2000);
+  setInterval(() => {
+    if (!changedAt || Date.now() - changedAt < 3000) return;
+    if (vault.missions(5).some((m) => m.status === "drafted")) {
+      if (!announced) alert("info", "Tower update received: will restart after the current mission");
+      announced = true;
+      return;
+    }
+    changedAt = 0;
+    alert("warn", "Tower code changed: restarting to load it");
+    shutdown(RESTART_CODE);
+  }, 1000);
+}

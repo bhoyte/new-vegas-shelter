@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Stream overlay (new-vegas-shelter): add as an OBS Browser Source, http://localhost:7078/overlay
+     (1920x1080, transparent). How to enlist, fresh enlist cards, the Vault by tier, the current
+     squad. Until S-07 lands this is the Vault on screen (roadmap Milestone A). Hidden while chat is off.
+     Reload logic carried over from cp2077-live: the page reloads itself when it or Tower changes. -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>new-vegas-shelter overlay</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: "Monofonto", "Consolas", monospace; color: #ffc93c; text-shadow: 0 0 6px rgba(255, 180, 40, .45); }
+  .box { position: absolute; background: rgba(10, 14, 8, 0.82); border: 2px solid #ffb72c; padding: 10px 16px; display: none; }
+  #how { left: 28px; bottom: 28px; width: 420px; font-size: 18px; }
+  #how b { color: #fff3c4; }
+  #vault { right: 28px; bottom: 28px; width: 330px; font-size: 18px; }
+  #squad { right: 28px; top: 28px; width: 330px; font-size: 18px; }
+  h3 { margin: 0 0 6px; font-size: 15px; letter-spacing: 3px; }
+  .row { display: flex; justify-content: space-between; line-height: 1.35; }
+  .muted { color: #b08a35; }
+  #toasts { position: absolute; left: 28px; bottom: 190px; width: 460px; }
+  .toast { background: rgba(10, 14, 8, 0.8); border-left: 3px solid #ffb72c; padding: 4px 10px; margin-top: 4px; font-size: 17px; animation: in .25s ease-out; }
+  @keyframes in { from { transform: translateX(-20px); opacity: 0 } to { transform: none; opacity: 1 } }
+</style>
+</head>
+<body>
+<div id="toasts"></div>
+<div id="how" class="box"><h3>JOIN THE VAULT</h3>Type one SPECIAL stat:<br><b>!str !per !end !cha !int !agi !lck</b><br><span class="muted">It sets your job and rolls 8-10.</span></div>
+<div id="vault" class="box"></div>
+<div id="squad" class="box"></div>
+<script>
+const t = new URLSearchParams(location.search).get("t");
+const url = "/api/overlay" + (t ? "?t=" + encodeURIComponent(t) : "");
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function setHtml(id, html) { const el = document.getElementById(id); if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; } }
+async function tick() {
+  let d;
+  try { d = await (await fetch(url, { cache: "no-store" })).json(); } catch { return; }
+  const stamp = d.v + "|" + d.tower;
+  if (window.__stamp && window.__stamp !== stamp) { location.reload(); return; }
+  window.__stamp = stamp;
+  for (const id of ["how", "vault", "squad"]) document.getElementById(id).style.display = d.on ? "block" : "none";
+  if (!d.on) { setHtml("toasts", ""); return; }
+  setHtml("vault", `<h3>VAULT · ${d.dwellers} DWELLERS · ${d.caps} CAPS</h3>` + d.tiers.filter((x) => x.dwellers).map((x) => `<div class="row"><span>T${x.tier} ${esc(x.package)}</span><span>${x.dwellers} <span class="muted">(${x.waiting} ready)</span></span></div>`).join(""));
+  const m = d.mission;
+  document.getElementById("squad").style.display = d.on && m && m.status === "drafted" ? "block" : "none";
+  if (m) setHtml("squad", `<h3>ON MISSION · T${m.tier}</h3>` + m.squad.map((x) => `<div class="row"><span class="${x.dayLabor ? "muted" : ""}">${esc(x.name)}</span></div>`).join(""));
+  setHtml("toasts", d.recent.filter((r) => r.ageS < 8).slice(-3).map((r) => `<div class="toast"><b>${esc(r.handle)}</b> ${esc(r.text)}</div>`).join(""));
+}
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>

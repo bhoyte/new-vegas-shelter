@@ -1,0 +1,20 @@
+{
+  "name": "cp2077-live-tower",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Tower: show control plane for cp2077-live (ADR-004). R1 = stage CLI over the DuelSpike file bridge.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "stage": "node src/cli.ts",
+    "watch": "node src/cli.ts watch",
+    "round": "node src/cli.ts round",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
