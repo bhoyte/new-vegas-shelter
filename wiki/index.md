@@ -1,0 +1,31 @@
+# Wiki Index (`new-vegas-shelter`)
+
+The wiki is a notebook, not marching orders. Discovered truths win; update the page when they do.
+
+## Working memory
+- [`now.md`](now.md) — current state and the next physical step.
+- [`../HANDOFF.md`](../HANDOFF.md) — handoff to Claude Code.
+- [`vault-rep.md`](vault-rep.md) — enlisting, Vault Rep, tiers, packages, candidates vs citizens, the draft, caps.
+- [`missions.md`](missions.md) — the mission machine, objectives, stat-gated choice beats, template schema, LLM templates.
+- [`vault-rooms.md`](vault-rooms.md) — the Vault lobby: room dioramas, one on air at a time, the shot cycle.
+- [`roadmap.md`](roadmap.md) — spikes with pass conditions; missions first, then the Vault lobby.
+- [`engine-facts.md`](engine-facts.md) — brief's engine claims checked against `fnv_decomp`, with addresses.
+- [`stage-protocol.md`](stage-protocol.md) — Tower ↔ VaultStage protocol v3 (draft).
+- [`host-stack.md`](host-stack.md) — install facts and the stack to pin.
+- [`review-2026-11-21-brief.md`](review-2026-11-21-brief.md) — review of the original brief (history; the design has moved on).
+- [`dialogue.md`](dialogue.md) — superseded by choice beats in missions.md.
+- [`glossary.md`](glossary.md) — terms.
+
+## Decisions
+- [`ADR-001`](decisions/ADR-001-show-format-and-core-loop.md) — ACCEPTED (revised): missions are the show, the Vault is the lobby.
+- [`ADR-002`](decisions/ADR-002-models-and-viewer-text.md) — ACCEPTED (revised): `jev` classifies, LLM writes templates offline, code measures.
+- [`ADR-003`](decisions/ADR-003-control-plane-and-state.md) — ACCEPTED (flexible): reuse Tower; SQLite source of truth; broadcast save + hydrate.
+- [`ADR-004`](decisions/ADR-004-engine-ladder.md) — ACCEPTED (gives way to discovered truths): data first, hooks last.
+
+## Spikes (`spikes/`)
+None started. T-01 and T-02 next.
+
+## Lineage
+- `../cp2077-live` — the first show: Tower, stage protocol v2, director, chat queue, broadcast program, soak method.
+- `kts-zombie` — individual unit ownership, pre-commitment.
+- `momusdigital/fnv_decomp` — reference decompilation of FalloutNV.exe 1.4.0.525 (Steam).

@@ -1,0 +1,11 @@
+# Tower runtime data: chat tokens (twitch.json, youtube.json), OBS password, database, recordings
+tower/data/
+tower/node_modules/
+node_modules/
+# Host job runner traffic
+.agent/queue/
+.agent/out/
+.agent/done/
+.agent/tower-ops.json
+.agent/tmp-old/
+*.log

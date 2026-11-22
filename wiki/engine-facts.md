@@ -1,0 +1,32 @@
+# Engine facts (FalloutNV.exe 1.4.0.525), checked against `fnv_decomp`
+
+Checked 2026-11-21 against `momusdigital/fnv_decomp` `main` (70,611 of 70,611 in-scope functions match byte for byte).
+The decomp's names are partly machine-proposed and its README says they "can be wrong", so each fact below says what
+was actually seen. **A fact is only "proven" once a probe in the running game confirms it** (move it to the Proven
+column then).
+
+How to look things up: `build/units.json` maps every original address to its decorated name and source unit;
+`include/<Class>.h` has recovered layouts with offsets; `src/generated/global_object_initializers*.cpp` names the game
+settings (with PDB string evidence).
+
+| Brief says | What the decomp shows | Consequence | Proven in game |
+| :--- | :--- | :--- | :--- |
+| "Breaking the 20-NPC freeze cap: hook `ProcessLists::Update`" | The 20 is a **game setting**: `iAINumberActorsComplexScene`, default `20` (`g_011cde2c`, PDB: `AiFormulas.obj`). `ProcessLists` (global at `0x011e0e80`) keeps `Actor* m_apActorCache[50]` at `+0x88` with the count at `+0x150`; a function in `src/fallout/ai/processlists.cpp` sorts it and trims the count down to that setting. | No hook. Override the GMST in the ESP (or `SetGameSetting`) and **measure** (S-03). The array is 50 long, so 50 is a hard ceiling without a real patch. What the cache gates (which actors get full AI work) is the spike's first question: "freeze" is unverified. | |
+| `NiCamera::m_kViewFrustum.m_bOrtho = true` | `NiFrustum` has `union { bool ortho; bool m_bOrthographic; }` (`include/NiFrustum.h:13`). | Field exists. Ortho stays experimental: shadows, LOD fades and portal culling were built for perspective. | |
+| `APP_CULLED (0x0001)` on roof meshes | `NiAVObject`: `enum { APP_CULLED = 1 }` (`include/NiAVObject.h:209`). | Confirmed. Only needed for vanilla interiors; our own Vault puts ceilings on an enable-parent layer instead. | |
+| `RoomMarker` occlusion portals | `BSMultiBoundRoom`, `BSPortal`, `BSPortalGraph`, `ExtraRoom`, `ExtraPortal` all present. | Native. **Risk:** room/portal culling is decided from the camera position. A telephoto camera 3,500 units outside the rooms may see rooms culled. Test in S-02 before building the Vault around portals. | |
+| Toggle a `DISABLED` flag on `NavMesh` triangles | `NavMeshTriangle` flags seen: edge bits 0-2, `0x10` (no large creature), `0x40`, `0x200` (water), `0x0FBE0000` (cover). No "disabled" bit. | Don't plan on it. Gate unbuilt wings with a locked door or an enable-parented barrier (native AI respects those), confirm in a probe. | |
+| `HitData` / bone targeting for called shots | `HitData` is only forward-declared (`class HitData;` in `Actor.h`, `BaseProcess.h`, `Projectile.h`, `VATSCommand.h`); no recovered layout. | v1 called shots don't need it: roll the hit in code, then apply the outcome with vanilla actor values (`PerceptionCondition` head, `LeftMobilityCondition` legs, `RightAttackCondition` arm, ...) and a drop for disarms. | |
+| `GlobalTimeMultiplier = 0.10f` | `GameTimerRecord::SetGlobalTimeMultiplier(float, bool)`, plus `QGlobalTimeMultiplier` / cache / restore. Console `sgtm` uses the same path. | Exists. Soak-test it (CP2077's time dilation crashed the render thread). Audio pitch drops with it. | |
+| Lip-sync from PCM amplitude via `BSFaceGenAnimationData` | Has `SetPhonemeValue(int, float)`, `SetExpressionValue`, `SetCustomMorphValue`, `UpdateMorphs`. | Possible, but invisible from an isometric camera at 3,500 units. Deferred. | |
+| `TESObjectTRIG` quest triggers | No such class. Triggers are references with a `BGSPrimitive` (box/plane/sphere). | Wording fix: disable trigger *references* (primitives). | |
+| Engine-native slow-mo kill shots | `BGSCameraShot` records carry `m_fTimeMultiplier` (VATS/kill cams). | Research lead for "Hitchcock" beats using the game's own camera shots. | |
+| `ProcessLists` threading | Has `RecursiveSpinLock m_kActorListLock` and `kUpdateLock`, `ActorTaskManager` (AI linear task threads). | Confirms the brief's rule: touch actors only from the main thread (xNVSE `MainGameLoop` callback). | |
+
+## Version pin
+
+- The decomp is the **Steam** release **1.4.0.525**. Its README: the Steam file as installed has its code encrypted on
+  disk, so matching needs a plain copy (`build/image_check.json` holds SHA-256 probes per code range).
+- xNVSE and the 4GB patcher also target 1.4.0.525. GOG/Epic copies: check before anything else (S-00).
+- The decomp contributors' own work is CC0; that never covers the game itself. Use it as a reference for addresses
+  and layouts, and never ship code copied from it into a public plugin without thinking about that line.

@@ -1,0 +1,83 @@
+# Vault Rep, citizenship and the draft
+
+Host design, revised 2026-11-22 (replaces the earlier "VR from Vault work" version). **Starting values, not law:**
+every number is a first guess to tune with a mock crowd, then real shows.
+
+## In one paragraph
+Type a stat, get a dweller. It waits in the Vault (a showcase, its job is decoration) until Tower calls it up for a
+mission at its Vault Rep tier. Missions earn VR; VR unlocks better gear packages and harder missions. Free viewers are
+**candidates**: if their dweller dies, it's gone. Paid members are **citizens**: they're recovered, their VR carries
+over between campaigns, they reset SPECIAL between campaigns and collect bobbleheads.
+
+## 1. Enlisting: `!<stat>`
+- Commands: `!strength` `!perception` `!endurance` `!charisma` `!intelligence` `!agility` `!luck`, plus
+  `!str !per !end !cha !int !agi !lck`. No `jev` needed: it's a plain command.
+- The chosen stat rolls **8-10**; the other six roll **2-7**. The stat also sets the dweller's Vault job:
+
+  | Stat | Job (room) |
+  | :--- | :--- |
+  | S | Power |
+  | P | Water |
+  | E | Security |
+  | C | Radio |
+  | I | Medical |
+  | A | Food |
+  | L | Salvage |
+
+- Reply (batched bot line + overlay card): `@name: Vault Candidate, Power. S9 P4 E6 C3 I5 A7 L2. VR 1000.`
+- One dweller per viewer. Typing a stat command again shows your card. A candidate re-enlists only after its dweller
+  dies; a citizen resets between campaigns.
+
+## 2. Vault Rep
+- New dweller: **1000 VR**.
+- VR changes **only through missions** (Vault work is ornamental):
+
+  | Result | VR |
+  | :--- | :--- |
+  | Objective completed, survived | +60 |
+  | Objective failed, survived | +20 |
+  | Squad MVP (most damage + objective actions, computed in code) | +20 extra |
+  | Candidate killed | dweller and VR are gone |
+  | Citizen downed and recovered | +0 |
+
+- **Tiers** every 250 VR (about 4-5 successful missions per tier):
+
+  | Tier | VR | Package (gear the Vault trusts you with) |
+  | :--- | :--- | :--- |
+  | T1 | 1000-1249 | Volunteer (pistol, jumpsuit, 1 stimpak) |
+  | T2 | 1250-1499 | Scavenger (varmint rifle, leather armour, 2 stimpaks) |
+  | T3 | 1500-1749 | Guard (service rifle, security armour, 3 stimpaks) |
+  | T4 | 1750-1999 | Regulator (carbine or shotgun, metal armour, grenade) |
+  | T5 | 2000+ | Ranger / Vault Elite (combat armour, best weapons) |
+
+  Item names come only from a census of the game's own records (`FalloutNV.esm` + DLC ESMs).
+- **Candidates:** VR lasts the whole campaign (across streams), so a free viewer can climb by running frequent low-tier
+  missions. Wiped at campaign end.
+- **Citizens:** VR carries over between campaigns, so they reach the top tiers and run the dramatic missions often.
+
+## 3. Citizens (paid members) vs candidates (free)
+| | Candidate | Citizen |
+| :--- | :--- | :--- |
+| Dweller | Lost on death ("recovery not authorized") | Recovered by a Mr. Handy medic team |
+| VR | Campaign only | Carries over |
+| SPECIAL | Rolled at enlist, fixed | Re-allocated between campaigns (40-point budget, max 10) |
+| Bobbleheads | No | Rare mission loot: +1 to that stat, max 10 |
+| Later | | Content pack: voice, personality profile, traits |
+
+Stat inflation is fine: tiers never mix, and each tier's missions are tuned for that tier.
+**Reality check:** Twitch subs need Affiliate and YouTube memberships need the Partner Program, so launch is
+candidates only. Membership status comes from Twitch EventSub / YouTube member data once available.
+
+## 4. The draft (automatic)
+- A mission has a tier and a squad size of **6-8**. Only dwellers of **that tier** go. High and low never mix.
+- **Present:** a viewer must have chatted in the last 15 minutes to be drafted, so nobody's dweller fights while they're
+  away. (It earns nothing; it only avoids empty seats.)
+- **Order inside a tier:** longest wait since their last mission (new enlistees count from enlist time).
+- **Day labor:** AI house NPCs fill empty seats; they rank below candidates and never vote.
+- **Which tier runs next:** the tier with the most present, waiting viewers, but a tier needs **at least 2 viewers** to
+  run (otherwise the mission stars AI).
+- Cadence: a mission every ~8-10 minutes, each 3-5 minutes of play (see [`missions.md`](missions.md)).
+
+## 5. Caps
+Caps come from missions and only show how advanced the Vault is. Upgrades happen automatically at thresholds (room
+decor tiers switch on). Nobody spends caps; nothing fills up; no power or water simulation.
