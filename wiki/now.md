@@ -37,7 +37,7 @@
   compiler on this PC (Visual Studio folders empty, stale PATH entry); VC++ x86 runtime present; mandatory ASLR off.
 
 - **S-00 started:** game folder backed up and hashed (`tools/fnv-manifest.ps1`); **xNVSE 6.4.9 installed** in the
-  game root (exactly 9 files added). 4GB Patcher 1.5 downloaded by the host, not run yet; game not booted yet.
+  game root (exactly 9 files added). **4GB Patcher 1.5 run** (exe large-address-aware, original kept). Game not booted yet.
 
 ## Waiting on the host
 1. **Rest of S-00** (and download the six Nexus files: 4GB Patcher, JIP LN, Stewie Tweaks, NVTF, Crash Logger,
