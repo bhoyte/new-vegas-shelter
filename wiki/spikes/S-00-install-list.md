@@ -21,7 +21,7 @@ written down when the host downloads (the pages wouldn't load for me).
 
 | # | Piece | Why we need it | Official source | Seen | Goes to | Who downloads |
 | ---: | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | **FNV 4GB Patcher** (Roy Batty) | Large-address-aware exe (2 GB -> 4 GB); the patched `FalloutNV.exe` loads xNVSE itself, so Steam launches work | [Nexus 62552](https://www.nexusmods.com/newvegas/mods/62552) | record at download | game root; run `FNVpatch.exe` once | host |
+| 1 | **FNV 4GB Patcher** (Roy Batty) | Large-address-aware exe (2 GB -> 4 GB); the patched `FalloutNV.exe` loads xNVSE itself, so Steam launches work | [Nexus 62552](https://www.nexusmods.com/newvegas/mods/62552) | **1.5**, main file "4GB Patcher" (18 Apr 2021, 102 KB; not the Linux file, not the older "FNV 4GB Patch" 1.4) | game root; run `FNVpatch.exe` once | host |
 | 2 | **xNVSE** | Plugin host for `VaultStage`; script commands | [GitHub xNVSE/NVSE releases](https://github.com/xNVSE/NVSE/releases) (mirror: [Nexus 67883](https://www.nexusmods.com/newvegas/mods/67883)) | **6.4.9**, `nvse_6_4_9.7z` | game root (never `Data/`, never a mod manager: README) | me, on OK |
 | 3 | **JIP LN NVSE Plugin** (+ its settings INI) | Ladder rung 2: the big script-command library | [Nexus 58277](https://www.nexusmods.com/newvegas/mods/58277) (GitHub repo has no releases) | record at download | `Data/NVSE/Plugins` | host |
 | 4 | **JohnnyGuitar NVSE** | Script commands (ladder rung 2) | [GitHub carxt/JohnnyGuitarNVSE releases](https://github.com/carxt/JohnnyGuitarNVSE/releases) (mirror: [Nexus 66927](https://www.nexusmods.com/newvegas/mods/66927)) | **5.28** (needs xNVSE 6.4.4+ since 5.21) | `Data/NVSE/Plugins` | me, on OK |
