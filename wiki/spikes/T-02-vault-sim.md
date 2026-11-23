@@ -74,7 +74,8 @@ YouTube at its cap of 2, longest line 278 chars. Peak enlist burst: 16 in one mi
    wait counts from their last mission days ago, so every returning regular goes ahead of a viewer who enlisted
    today. One 200-viewer campaign seed: 55 viewer-streams sat present 60+ min without a seat (47 T1, 8 T2), all
    newcomers or late enlistees.
-   **Measured 2026-11-22: session wait** (`sessionGapMs`, off until the host decides): a viewer's wait counts from
+   **Measured and adopted 2026-11-22: session wait** (`sessionGapMs`, 2 h, on by default since; reruns
+   `T-02-runs/21-22` are identical to the measured arm): a viewer's wait counts from
    the later of their last mission and their first chat after a 2 h silence, so a regular back after two days
    queues from when they showed up today. 12-stream campaign, streams 2+ only (stream 1 has no returning viewers):
 

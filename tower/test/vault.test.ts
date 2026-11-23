@@ -141,6 +141,7 @@ test("tier choice: most waiting, ties to the longest wait, needs 2; max-skip gua
 test("fresh-first (default on): viewers who haven't played in 4 h go before those who have", () => {
   assert.equal(RULES.freshFirstMs, 4 * 60 * MIN);
   assert.equal(RULES.maxSkip, 5);
+  assert.equal(RULES.sessionGapMs, 2 * 60 * MIN);
   const v = new Vault(":memory:", { ...RULES, freshFirstMs: 4 * 60 * MIN }, 0);
   v.enlist("tw:old", "@Old", "S", 0);
   const m = v.draft({ now: MIN, size: 1, tier: 1 });

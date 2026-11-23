@@ -31,9 +31,10 @@ export interface Rules {
   // are drafted before anyone who played more recently ("hasn't played this stream goes first").
   // At 200 viewers it takes coverage from 50% to 78% (T-02). 0 = off (pure longest wait).
   freshFirstMs: number;
-  // Session wait (lever, measured 2026-11-22): a viewer's wait counts from the later of their last
+  // Session wait (host, 2026-11-22: on, 2 h): a viewer's wait counts from the later of their last
   // mission and the start of their current chat session (first line after this long without one).
-  // Stops a regular who last played days ago from going ahead of today's newcomers. 0 = off.
+  // Stops a regular who last played days ago from going ahead of today's newcomers: at 200 viewers,
+  // newcomers drafted 44% -> 78% (T-02, finding 7). 0 = off.
   sessionGapMs: number;
 }
 export const RULES: Rules = {
@@ -50,7 +51,7 @@ export const RULES: Rules = {
   mvpObjWeight: 100,
   maxSkip: 5,
   freshFirstMs: 4 * 60 * 60_000,
-  sessionGapMs: 0,
+  sessionGapMs: 2 * 60 * 60_000,
 };
 
 export const JOBS: Record<Stat, string> = { S: "Power", P: "Water", E: "Security", C: "Radio", I: "Medical", A: "Food", L: "Salvage" };

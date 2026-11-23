@@ -19,7 +19,7 @@
 | **Present** | Chatted in the last 15 minutes; only present viewers are drafted. |
 | **Fresh-first** | Draft rule (on since 2026-11-22): a dweller with no mission in 4 h goes before anyone who played more recently. |
 | **Max-skip** | Tier-choice rule (on since 2026-11-22, N = 5): a tier with 2+ present viewers that sat out the last N missions runs next. |
-| **Session wait** | Draft lever (off until the host decides): a viewer's wait counts from their first chat after 2 h of silence, not from a mission days ago. |
+| **Session wait** | Draft rule (on since 2026-11-22): a viewer's wait counts from their first chat after 2 h of silence, not from a mission days ago. |
 | **Desk** | `tower/src/desk.ts`: chat lines in, Vault changes, bot lines out; the show and the simulation share it. |
 | **Bobblehead** | Citizen-only rare loot: +1 to one stat, max 10. |
 | **Caps** | Vault-wide progress counter from missions; upgrades happen automatically. |

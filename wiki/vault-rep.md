@@ -76,11 +76,10 @@ The rules below run as written in `tower/src/vault.ts`. What the simulation show
   adopted 2026-11-22** (host): 50% -> 78% at 200 viewers, 94% -> 98% at 50.
 - **Tier choice:** "most present waiting viewers" means a small top tier never runs (0 T3 missions in a 12-stream
   campaign at 200 viewers). **Max-skip 5 adopted 2026-11-22** (host): 12 T3 missions over that campaign.
-- **Open, found after adopting fresh-first:** across streams, a regular who last played two days ago counts as
-  "waiting since then" and goes ahead of a newcomer who enlisted today. Lever in code, off: `sessionGapMs` (wait
-  counts from the first chat after 2 h of silence). Measured at 200 viewers (streams 2+): newcomers drafted 44% ->
-  78%, returning 72% -> 68%, people present 60+ min without a seat 4.1 -> 0.2 per stream. No effect at 50 viewers.
-  Host to decide.
+- **Newcomers vs regulars:** with fresh-first alone, a regular who last played two days ago counted as "waiting
+  since then" and went ahead of a newcomer who enlisted today. **Session wait adopted 2026-11-22** (host): wait
+  counts from the first chat after 2 h of silence. At 200 viewers (streams 2+): newcomers drafted 44% -> 78%,
+  returning 72% -> 68%, people present 60+ min without a seat 4.1 -> 0.2 per stream. No effect at 50 viewers.
 - **Tier step:** at 200 viewers a regular gets ~1 mission a stream; 250 VR per tier tops out at T3 over 12 streams;
   150 opens all five. At 50 viewers 250 reaches T5.
 - **Presence:** ~11 watching-but-quiet viewers are skipped per draft at 200 viewers (working as designed).
@@ -91,8 +90,9 @@ The rules below run as written in `tower/src/vault.ts`. What the simulation show
 - **Present:** a viewer must have chatted in the last 15 minutes to be drafted, so nobody's dweller fights while they're
   away. (It earns nothing; it only avoids empty seats.)
 - **Order inside a tier:** anyone with no mission in the last **4 hours** (in practice: hasn't played this stream)
-  goes first; then longest wait since their last mission (new enlistees count from enlist time). (Fresh-first, host
-  2026-11-22; it was pure longest-wait before.)
+  goes first; then longest wait, counted from the later of their last mission (or enlisting) and the start of
+  their current chat session (first line after 2 h of silence). (Fresh-first and session wait, host 2026-11-22;
+  it was pure longest-wait since the last mission before.)
 - **Day labor:** AI house NPCs fill empty seats; they rank below candidates and never vote, and never earn VR or MVP.
 - **Which tier runs next:** the tier with the most present, waiting viewers, but a tier needs **at least 2 viewers** to
   run (otherwise the mission stars AI). **Except:** a tier with 2+ present viewers that sat out the last **5** missions
