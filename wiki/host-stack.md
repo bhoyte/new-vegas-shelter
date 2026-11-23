@@ -52,6 +52,11 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
   SHA-256 `518c87f58a6c4d9826e9ef8fbb7f4213882fa70822675610d45aea2464502a57`. `FalloutNV_backup.exe` = the original
   (`3a87f92f...104d`). Manifest diff: exe changed, backup added, nothing else. `FNVpatch.exe` removed from the root after.
   The patcher waits for a key at the end: feed it stdin when scripting it.
+- **First boot 2026-11-22 (host, from Steam): main menu, clean quit.** Proof is in the game root logs:
+  `nvse_steam_loader.log` (Steam launch hooked; exe 1.4.0.525; "Preloading plugins ... Failed to find any plugins!",
+  correct with none installed; "returned from winmain (0)") and `nvse.log` ("NVSE runtime: initialize (version =
+  6.4.9 ...)", "init complete"). The xNVSE loader also raises the default heap to 500 MB. Check these two logs after
+  every boot from now on.
 - Backup and manifests: `tools/fnv-manifest.ps1` (`.agent/out/manifest-*.csv`, `.agent/out/s00-backup-*`, git-ignored).
   Note: Windows' Documents is redirected to OneDrive here; the game uses `%USERPROFILE%\Documents\My Games\FalloutNV`.
 

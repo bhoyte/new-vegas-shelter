@@ -2,7 +2,7 @@
 
 **Progress:** backup + manifest done (`01-before-xnvse`: 465 files, 9.9 GB; original exe hash matches). **#2 xNVSE
 6.4.9 installed** (9 files added, nothing changed; pinned in `host-stack.md`). **#1 4GB Patcher 1.5 run** (exe now
-large-address-aware; original kept as `FalloutNV_backup.exe`). Not booted yet: next is the host's first boot from Steam.
+large-address-aware; original kept as `FalloutNV_backup.exe`). **First boot from Steam OK:** main menu, clean quit, xNVSE 6.4.9 initialised (`nvse.log`, `nvse_steam_loader.log` in the game root). Next: plugins 3-8 once the host has the Nexus files.
 
 Nothing here is downloaded or installed yet, and the game folder is untouched (`Data/NVSE` doesn't exist). The host
 OKs the list; then the host downloads the Nexus files (Nexus needs a login and refuses automated access: every Nexus
@@ -83,4 +83,4 @@ update the stack in a show week.
 ## Open
 - Nexus versions for 1, 3, 6, 7, 8, 10: write them down at download.
 - GECK Extender's launch method and whether the GECK also needs its own 4 GB patch: read its Nexus page at download.
-- Whether xNVSE 6.4.9's log is `nvse.log` in the root: confirm at first boot.
+- ~~xNVSE's log location~~: confirmed, `nvse.log` and `nvse_steam_loader.log` in the game root.
