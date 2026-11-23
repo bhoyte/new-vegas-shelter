@@ -72,7 +72,10 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
 
   **Wrong call, corrected:** I skipped the NVTF INI assuming defaults. NVTF refuses to run without it ("NVTF.ini not
   found. New Vegas Tick Fix cannot be used without it"), and that stopped the second boot (loader log ends at the NVTF
-  preload; Crash Logger: no crash). Needs Nexus 66537's "NVTF - INI" file. The JIP settings INI stays skipped. The Stewie
+  preload; Crash Logger: no crash). **Fixed 2026-11-22:** "NVTF - INI" **1.06** (Nexus 66537, file
+  `NVTF - INI-66537-1-06-1751295478.7z`, SHA-256 `7b1a4977...bd2a`) -> `Data\NVSE\Plugins\NVTF.ini`, preset unchanged
+  (manifest `08 -> 09`: that one file). Note for soak tests: it ships `iReplaceTextureCreationLocks = 2`, which its own
+  comment says "can (rarely) cause crashes"; first lever to try (set 1) if S-02 autopilot runs crash. The JIP settings INI stays skipped. The Stewie
   INI is from Dec 2025, older than Tweaks 10.05: keys added since run at their defaults.
 - **GECK - New Vegas Edition** installed by the host from Steam Tools (`Geck.exe`, `GECKReadme.txt`, `GECKicon.ico`,
   `ssce5432.dll` in the game root; Steam's `Geck.exe` is 1.4.0.518, 12,949,504 B). **GECK Extender installed
