@@ -32,15 +32,20 @@
   30-min number at 200 viewers / in campaigns is tracked, with the opening-rush levers untested
   ([`spikes/T-02`](spikes/T-02-vault-sim.md)).
 
+- **S-00 install list drafted** ([`spikes/S-00-install-list.md`](spikes/S-00-install-list.md)): 10 pieces for the
+  game, 4 for the build side, sources checked on official pages; nothing downloaded or installed. Found: no C++
+  compiler on this PC (Visual Studio folders empty, stale PATH entry); VC++ x86 runtime present; mandatory ASLR off.
+
 ## Waiting on the host
-1. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
-2. OK for `npm install` in `tower/` (typecheck).
+1. **OK the S-00 list** (and download the six Nexus files: 4GB Patcher, JIP LN, Stewie Tweaks, NVTF, Crash Logger,
+   GECK Extender; install the GECK from Steam Tools). I then fetch the GitHub pieces and queue the install job.
+2. OK the build tools (VS 2022 Build Tools, xNVSE source, fnv_decomp sparse clone) and `npm install` in `tower/`.
+3. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
 
 ## Next physical step
-Stage 0 Tower work is done (T-01, T-02). Next, either S-00 (propose exact downloads from official pages for the host's
-OK: 4GB patcher, xNVSE, JIP LN, JohnnyGuitar, ShowOff, lStewieAl's Tweaks, NVTF, crash logger, GECK + Extender) or
-Tower-side prep for S-02 (`mission.load` / `mission.end` wiring and a stage simulator like cp2077's). Game-side work
-waits for the host's OK.
+Host OKs S-00 and downloads the Nexus files; then the install job (backup + manifest first, verify after each step),
+first boot from Steam, pin versions. Meanwhile, Tower-side prep for S-02 (`mission.load` / `mission.end` wiring, a
+stage simulator) needs no game.
 
 ## Open (ask when it matters)
 Exact VR awards; how membership is read on each platform; MVP formula (coded: damage + 100 x objective actions,

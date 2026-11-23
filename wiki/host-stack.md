@@ -16,6 +16,11 @@ Pin every version; never update the stack in a show week.
   compiler** is installed (neither globally nor in cp2077-live's Tower): `npm install` in `tower/` needs the host's OK.
 
 ## To install (S-00), versions to pin when installed
+**Proposed list with sources, order and procedure: [`spikes/S-00-install-list.md`](spikes/S-00-install-list.md)**
+(2026-11-22, waiting for the host's OK). Seen then: xNVSE 6.4.9, JohnnyGuitar 5.28, ShowOff 1.84 (GitHub); Nexus-only
+versions get recorded at download. Crash logger = Yvile's Crash Logger (Nexus 82540). Manual install, no MO2 (its
+virtual file system would hide the stage bridge files from Tower). Build tools for S-01: no MSVC on this PC yet.
+
 | Piece | Why | Version | Notes |
 | :--- | :--- | :--- | :--- |
 | FNV 4GB Patcher | Large-address-aware exe; loads xNVSE | | Keeps a `FalloutNV_backup.exe` |
