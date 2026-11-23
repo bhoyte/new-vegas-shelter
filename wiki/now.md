@@ -16,6 +16,8 @@
 ## Host decisions 2026-11-22
 - **Fresh-first (4 h) and max-skip (5) are now the defaults** (`RULES` in `tower/src/vault.ts`; vault-rep.md
   section 4 updated). Reruns: 78% of enlisted viewers drafted at 200 viewers (was 50%), 98% at 50.
+- **Tier step stays 250.** At 200+ viewers candidates will mostly top out around T3 in a campaign; at 50 viewers
+  they reach T5. Revisit with real audience numbers.
 - Found right after: across streams, returning regulars (last played days ago) go ahead of today's newcomers.
   **Measured the fix ("session wait") and the host turned it on (2 h gap):** at 200 viewers, streams 2+, newcomers drafted 44% -> 78%, returning
   72% -> 68%, present 60+ min without a seat 4.1 -> 0.2 per stream; no effect at 50 viewers
@@ -24,13 +26,11 @@
 ## Waiting on the host (T-02 decisions, numbers in the spike page)
 1. Replace the pass condition "every present viewer drafted" (impossible: late arrivals, ~46 seats/hour) with "nobody
    present and waiting more than N min is left out".
-2. Tier step: 250 reaches T5 at 50 viewers but tops out at T3 at 200 viewers over 12 streams; 150 opens all tiers.
-   Or: candidates top out at T3 by design and T4-T5 is for citizens.
-3. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
-4. OK for `npm install` in `tower/` (typecheck).
+2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
+3. OK for `npm install` in `tower/` (typecheck).
 
 ## Next physical step
-Host answers 1-4 above. Then close T-02 (draft defaults are set: fresh-first 4 h, max-skip 5, session wait 2 h), and either S-00 (install list for
+Host answers 1-3 above. Then close T-02 (draft defaults are set: fresh-first 4 h, max-skip 5, session wait 2 h), and either S-00 (install list for
 the host's OK) or Tower-side prep for S-02 (`mission.load` / `mission.end` wiring, a stage simulator like cp2077's).
 
 ## Open (ask when it matters)

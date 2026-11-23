@@ -63,7 +63,7 @@ YouTube at its cap of 2, longest line 278 chars. Peak enlist burst: 16 in one mi
 4. **Tiers every 250 are too far apart at 200 viewers for a 12-stream campaign.** A regular gets about one mission a
    stream, so ~4-5 streams per tier: nobody reaches T4. At 50 viewers the same 250 reaches T5. Either the step
    scales with the audience, or candidates are meant to top out at T3 and T4-T5 is citizen territory (VR carries
-   over). Host call.
+   over). **Host kept 250 (2026-11-22).**
 5. **Presence bites lurkers.** At 200 viewers ~11 watching viewers per draft are skipped because they haven't
    chatted in 15 min; 30-40% of the never-drafted are lurkers. That is the rule working as designed (nobody's
    dweller fights while they're away); a "you're up soon, say anything" ping is the obvious lever if the host wants it.

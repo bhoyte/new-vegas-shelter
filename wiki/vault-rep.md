@@ -81,7 +81,8 @@ The rules below run as written in `tower/src/vault.ts`. What the simulation show
   counts from the first chat after 2 h of silence. At 200 viewers (streams 2+): newcomers drafted 44% -> 78%,
   returning 72% -> 68%, people present 60+ min without a seat 4.1 -> 0.2 per stream. No effect at 50 viewers.
 - **Tier step:** at 200 viewers a regular gets ~1 mission a stream; 250 VR per tier tops out at T3 over 12 streams;
-  150 opens all five. At 50 viewers 250 reaches T5.
+  150 opens all five. At 50 viewers 250 reaches T5. **Kept at 250** (host, 2026-11-22). Revisit with real audience
+  numbers: at 200+ viewers candidates will mostly top out around T3 in a campaign.
 - **Presence:** ~11 watching-but-quiet viewers are skipped per draft at 200 viewers (working as designed).
 - Lapsed membership at rollover is coded as "retired like a candidate" (unconfirmed).
 
