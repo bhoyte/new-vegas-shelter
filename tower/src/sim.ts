@@ -21,6 +21,8 @@ const has = (k: string) => argv.includes("--" + k);
 const range = (s: string): [number, number] => { const [a, b] = s.split("-").map(Number); return [a, b ?? a]; };
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+/** T-02 pass condition (host, 2026-11-22): nobody present and waiting this long (minutes) goes without a seat. */
+export const LEFT_OUT_MIN = 30;
 
 // ---- assumptions ----------------------------------------------------------------------------------
 export const CROWD = {
@@ -136,7 +138,7 @@ interface StreamStats {
   drafted: number; // distinct viewers drafted at least once
   coverage: { bucket: string; viewers: number; drafted: number }[];
   firstWaitMin: number[]; // enlist (or stream arrival for returning dwellers) -> first draft, per drafted viewer
-  neverDrafted: { presentMin: number; tier: number; type: string }[];
+  neverDrafted: { presentMin: number; tier: number; type: string; user: string; arriveMin: number; sessionMin: number | null; waitStartMin: number | null; enlistedMin: number | null }[];
   newcomers: number; // enlisted during this stream
   newDrafted: number;
   returning: number; // had a dweller from an earlier stream
@@ -315,7 +317,8 @@ export function run(o: SimOpts): RunResult {
     }
     for (const u of enlistedThisStream) if (!firstDraft.has(u)) {
       const d = vault.dweller(u);
-      st.neverDrafted.push({ presentMin: presentMin.get(u) ?? 0, tier: d ? d.tier : 0, type: byUser.get(u)?.type ?? "?" });
+      const rel = (x: number | null | undefined) => (x === null || x === undefined ? null : Math.round((x - t0) / MIN));
+      st.neverDrafted.push({ presentMin: presentMin.get(u) ?? 0, tier: d ? d.tier : 0, type: byUser.get(u)?.type ?? "?", user: u, arriveMin: rel(arrive.get(u))!, sessionMin: rel(vault.sessionStart(u)), waitStartMin: d ? rel(vault.waitStart(d)) : null, enlistedMin: d ? rel(d.enlistedAt) : null });
       if ((presentMin.get(u) ?? 0) >= 60) st.longUndrafted++;
     }
     // enlist burst: most enlists in any 60 s (from the ledger's 'enlisted' rows this stream)
@@ -360,9 +363,11 @@ function report(runs: RunResult[]) {
   out.push(`  only present viewers drafted ... ${c.notPresent === 0 && c.doubleBooked === 0 ? "PASS" : "FAIL"}  (${c.notPresent} absent, ${c.doubleBooked} double-booked)`);
   out.push(`  VR moves as specified .......... ${c.vrMismatch === 0 && c.mvpMismatch === 0 ? "PASS" : "FAIL"}  (${c.applied} results checked against a shadow ledger: ${c.vrMismatch} VR, ${c.mvpMismatch} MVP mismatches)`);
   out.push(`  bot under its cap .............. ${twMax <= 8 && ytMax <= 2 && twLong <= 500 && ytLong <= 200 ? "PASS" : "FAIL"}  (Twitch max ${twMax}/30 s, cap 8, Twitch limit 20; YouTube max ${ytMax}/30 s, cap 2; longest ${twLong} / ${ytLong} chars)`);
+  // Host, 2026-11-22: replaces "every present viewer drafted" (impossible: late arrivals, fixed seats).
   const cov = all.map((s) => (s.enlisted ? s.drafted / s.enlisted : 1));
-  const everyone = all.every((s) => s.drafted === s.enlisted);
-  out.push(`  every present viewer drafted ... ${everyone ? "PASS" : "FAIL"}  (${spread(cov.map((x) => 100 * x), 0)}% of enlisted viewers drafted at least once)`);
+  const left = all.flatMap((s) => s.neverDrafted).filter((x) => x.presentMin >= LEFT_OUT_MIN);
+  const worst = Math.max(0, ...all.flatMap((s) => s.neverDrafted).map((x) => x.presentMin));
+  out.push(`  nobody present ${LEFT_OUT_MIN}+ min left out ${left.length === 0 ? "PASS" : "FAIL"}  (${left.length} viewer-streams over the line; longest present-and-waiting without a seat ${worst} min; ${spread(cov.map((x) => 100 * x), 0)}% of enlisted viewers drafted at least once)`);
   out.push("");
   out.push("PER STREAM  mean (min-max) over seeds" + (one ? "" : " and streams"));
   out.push(`  attendees ${S((s) => s.attendees)} · enlisted ${S((s) => s.enlisted)} · enlist peak ${S((s) => s.enlistBurstPeak)} in 60 s`);

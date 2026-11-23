@@ -91,7 +91,34 @@ YouTube at its cap of 2, longest line 278 chars. Peak enlist burst: 16 in one mi
    enough seats and it makes no difference beyond noise. One stream: identical to the defaults (sanity check).
    Runs: `T-02-runs/15-20`.
 
+## The 30-minute condition (host, 2026-11-22)
+"Every present viewer drafted" is replaced by **nobody present and waiting 30+ min is left without a seat**
+(`LEFT_OUT_MIN` in `sim.ts`; reported, not a build failure, since it depends on the crowd model). Current defaults:
+
+| Run | Result | Over the line | Longest present-and-waiting without a seat |
+| :--- | :--- | ---: | ---: |
+| 50 viewers, one stream (5 seeds) | PASS | 0 | 17 min |
+| 100 viewers, one stream (5 seeds) | PASS | 0 | 25 min |
+| 200 viewers, one stream (5 seeds) | FAIL | 7 of ~855 viewer-streams | 34 min |
+| 200 viewers, one stream, squad 8 + every 6-8 | FAIL (by a hair) | 1 | 30 min |
+| 200 viewers, 12-stream campaign (5 seeds) | FAIL | 409 of ~10,200 (~7 per stream) | 145 min |
+| 200 viewers, campaign, squad 8 + every 6-8 | FAIL | 207 | 122 min |
+| 50 viewers, 12-stream campaign (3 seeds) | FAIL | 33 of ~1,500 | 131 min |
+| 50 viewers, campaign, a tier runs with 1 viewer | FAIL (worse) | 49 | 78 min |
+
+Traced, not bugs (`neverDrafted` now carries arrival, session start and wait start):
+- **Opening rush.** In a campaign returning viewers have a dweller the moment they show up, so ~60 people want a
+  seat in the first 5 minutes and seats come 7 at a time every ~9 min. Of 105 over-the-line cases in one 200-viewer
+  seed, 79 were T1, 45 had arrived in the first 10 minutes, and they were queued in arrival order; they left after
+  30-45 min of waiting. First-come order works; the seats aren't there.
+- **Small tiers and lurkers.** The 60+ min cases are T2+ lurkers: present only now and then, in a tier that gets
+  about one mission in five. At 50 viewers the long waits are spread over all tiers, T5 included.
+- Untested levers for the opening rush: bigger or back-to-back missions in the first 20 minutes; a shorter cadence
+  once S-02 measures real mission length.
+
 ## Rejected levers (don't retry)
+- **A tier runs with 1 viewer** (`--min-viewers 1`): 50-viewer campaign got worse (33 -> 49 over the line); the
+  lone-viewer missions spend mission slots on one seat.
 - **Wall-clock aging** (a tier whose front viewer waited 45 min runs next): T2 missions fell 51 -> 31 and T3 still
   never ran. Across streams every returning viewer has "waited" two days, so it can't tell tiers apart. Replaced by
   max-skip (counts missions, not minutes).

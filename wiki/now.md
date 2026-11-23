@@ -23,9 +23,14 @@
   72% -> 68%, present 60+ min without a seat 4.1 -> 0.2 per stream; no effect at 50 viewers
   ([`spikes/T-02`](spikes/T-02-vault-sim.md), finding 7).
 
+- **T-02 pass condition is now "nobody present and waiting 30+ min is left without a seat".** Passes for one stream
+  at 50 and 100 viewers; misses at 200 (longest 34 min) and in 12-stream campaigns at both 50 and 200 viewers.
+  Traced: the opening rush (returning viewers all want a seat in the first minutes) and lurkers in small tiers.
+  Not bugs. More seats halve the campaign misses; a tier running with 1 viewer makes them worse (rejected).
+
 ## Waiting on the host (T-02 decisions, numbers in the spike page)
-1. Replace the pass condition "every present viewer drafted" (impossible: late arrivals, ~46 seats/hour) with "nobody
-   present and waiting more than N min is left out".
+1. Close T-02 at launch scale (one stream, <=100 viewers passes) and track the 30-min number from here, or work the
+   opening-rush levers first.
 2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
 3. OK for `npm install` in `tower/` (typecheck).
 
