@@ -73,7 +73,22 @@ YouTube at its cap of 2, longest line 278 chars. Peak enlist burst: 16 in one mi
 7. **Newcomers wait behind regulars (found after adopting fresh-first).** Across streams, a returning regular's
    wait counts from their last mission days ago, so every returning regular goes ahead of a viewer who enlisted
    today. One 200-viewer campaign seed: 55 viewer-streams sat present 60+ min without a seat (47 T1, 8 T2), all
-   newcomers or late enlistees. Next lever to measure: order fresh dwellers by their first chat of this stream.
+   newcomers or late enlistees.
+   **Measured 2026-11-22: session wait** (`sessionGapMs`, off until the host decides): a viewer's wait counts from
+   the later of their last mission and their first chat after a 2 h silence, so a regular back after two days
+   queues from when they showed up today. 12-stream campaign, streams 2+ only (stream 1 has no returning viewers):
+
+   | Arm | Newcomers drafted | Returning drafted | 60+ min present without a seat | T3 missions / campaign | Top VR |
+   | :--- | :--- | :--- | :--- | :--- | ---: |
+   | 200 viewers, defaults (5 seeds) | 44% of 703 | 72% of 8645 | 224 in 55 viewer-streams (4.1 per stream) | 12 | 1816 |
+   | 200 viewers, + session wait (5 seeds) | **78%** of 698 | 68% of 8717 | **11** (0.2 per stream) | 10 | 1768 |
+   | 50 viewers, defaults (3 seeds) | 91% of 143 | 80% of 1248 | 7 | 48 | 2127 |
+   | 50 viewers, + session wait (3 seeds) | 88% of 146 | 81% of 1228 | 4 | 44 | 2120 |
+
+   Overall coverage doesn't move (70% either way at 200): seats are fixed, the lever only changes who gets them.
+   Newcomers gain 34 points, returning viewers give up 4, and tier climbing slows a little. At 50 viewers there are
+   enough seats and it makes no difference beyond noise. One stream: identical to the defaults (sanity check).
+   Runs: `T-02-runs/15-20`.
 
 ## Rejected levers (don't retry)
 - **Wall-clock aging** (a tier whose front viewer waited 45 min runs next): T2 missions fell 51 -> 31 and T3 still

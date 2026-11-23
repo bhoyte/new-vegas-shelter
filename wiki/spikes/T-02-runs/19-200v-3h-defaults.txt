@@ -1,0 +1,32 @@
+T-02 SIMULATION  200 viewers, 3 h, 5 seeds (1,2,3,4,5)
+rules: VR +60 success / +20 failed / +20 MVP; tiers every 250; present = chatted in 15 min; tier needs 2+ viewers; max-skip 5; fresh-first 240 min; session wait off; squad 6-8; a mission every 8-10 min
+
+PASS CONDITIONS (all seeds, all streams)
+  tiers never mixed .............. PASS  (0 mixed seats)
+  only present viewers drafted ... PASS  (0 absent, 0 double-booked)
+  VR moves as specified .......... PASS  (97 results checked against a shadow ledger: 0 VR, 0 MVP mismatches)
+  bot under its cap .............. PASS  (Twitch max 7/30 s, cap 8, Twitch limit 20; YouTube max 2/30 s, cap 2; longest 278 / 137 chars)
+  every present viewer drafted ... FAIL  (78 (76-80)% of enlisted viewers drafted at least once)
+
+PER STREAM  mean (min-max) over seeds
+  attendees 200 (200-200) · enlisted 171 (169-180) · enlist peak 16 (14-21) in 60 s
+  missions 19 (19-20) · AI-only 0 (0-0) · seats 137 (132-142) · viewer seats 137 (132-142) (100 (100-100)% of seats)
+  missions by tier: T1 19.4 (19.0-20.0) · T2 0.0 (0.0-0.0) · T3 0.0 (0.0-0.0) · T4 0.0 (0.0-0.0) · T5 0.0 (0.0-0.0)
+  drafted at least once 134 (130-136) of 171 (169-180) enlisted · deaths 4.0 (2.0-6.0) · re-enlists 2.2 (1.0-3.0)
+  newcomers (enlisted this stream) drafted 78% of 171 (169-180); returning dwellers drafted - of 0 (0-0)
+  present and waiting 60+ min without a seat: 0.0 (0.0-0.0) per stream
+  wait to first draft (min): median 16.0 · p90 37.4 · max 135.0
+  idle dwellers skipped as not present, per draft: 10.7 (8.8-11.6)
+  minutes present and waiting before the first draft (never drafted: in total), drafted / viewers:
+    <15     min: 312/328 (95%)
+    15-30   min: 291/457 (64%)
+    30-60   min: 65/72 (90%)
+    60-120  min: 0/0
+    120+    min: 0/0
+  never drafted: 189 viewer-streams; present-and-waiting median 15.0 min, max 34 min; by chat type casual 78, lurker 82, chatty 29
+  bot Twitch: 219 (206-229) messages for 226 (214-235) pieces (0 (0-0) went stale, older than 20 s); YouTube: 78 (61-91) messages for 79 (61-92) pieces (0 (0-0) stale)
+
+ASSUMPTIONS (crowd and outcomes; the show code has none of these)
+  arrivals: 30% in the first 5 min, the rest spread over the stream; 15% stay to the end, the rest ~50 min (exponential)
+  chat: lurker 30% (1 line / 40 min), casual 50% (1 line / 8 min), chatty 20% (1 line / 2 min); 85% enlist within 3 min of arriving; 20% on YouTube
+  outcomes: success 80%/75%/70%/65%/60% by tier; candidate death 2%/3%/5%/7%/9% per seat (x2.5 on failure); 70% of the dead re-enlist

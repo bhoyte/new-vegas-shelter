@@ -297,3 +297,20 @@ test("desk: chat line to card, spam guard, draft and result lines per platform",
   assert.equal(said[0][2], "Mission complete (T1). MVP @Ann · @Ann +80");
   assert.equal(said[1][2], "Mission complete (T1). Lost: @Bo (type a stat to enlist again)");
 });
+
+test("session wait (lever): a regular back after days waits from today's first line, not from their last mission", () => {
+  const DAY = 24 * 60 * MIN;
+  for (const [gap, want] of [[0, ["tw:reg", "tw:new"]], [120 * MIN, ["tw:new", "tw:reg"]]] as const) {
+    const v = new Vault(":memory:", { ...RULES, sessionGapMs: gap }, 0);
+    v.enlist("tw:reg", "@Reg", "S", 0);
+    const m = v.draft({ now: MIN, size: 1, tier: 1 });
+    v.apply({ mission_id: m.id, result: "success", squad: survive(["tw:reg"]) }, 2 * MIN);
+    const t = 2 * DAY;
+    v.enlist("tw:new", "@New", "S", t); // the newcomer types first today
+    v.noteChat("tw:reg", "@Reg", t + 5 * MIN); // the regular shows up 5 min later
+    assert.equal(v.sessionStart("tw:reg"), t + 5 * MIN, "a 2-day gap starts a new session");
+    assert.deepEqual(v.waiting(t + 6 * MIN).map((d) => d.user), want, `gap ${gap}`);
+    v.noteChat("tw:reg", "@Reg", t + 30 * MIN);
+    assert.equal(v.sessionStart("tw:reg"), t + 5 * MIN, "chatting inside the gap keeps the session");
+  }
+});

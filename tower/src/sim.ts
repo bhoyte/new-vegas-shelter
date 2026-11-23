@@ -3,7 +3,7 @@
 // roadmap's pass conditions independently and prints the numbers for the host.
 //
 //   node src/sim.ts [--viewers 200] [--hours 3] [--seeds 5] [--seed 1] [--streams 1] [--pool N]
-//                   [--max-skip <missions>] [--fresh-first <min>] [--tier-step 250] [--min-viewers 2] [--squad 6-8] [--every 8-10]
+//                   [--max-skip <missions>] [--fresh-first <min>] [--session-gap <min>] [--tier-step 250] [--min-viewers 2] [--squad 6-8] [--every 8-10]
 //                   [--quiet] [--json]
 //
 // The crowd model is assumptions, printed with the results (CROWD below). Change them here, not in
@@ -123,7 +123,7 @@ function makePool(n: number, rnd: () => number): Viewer[] {
 }
 
 // ---- one run ----------------------------------------------------------------------------------------
-export interface SimOpts { viewers: number; hours: number; seed: number; streams: number; pool: number; maxSkip: number; freshMin: number; tierStep: number; minViewers: number; squad: [number, number]; every: [number, number] }
+export interface SimOpts { viewers: number; hours: number; seed: number; streams: number; pool: number; maxSkip: number; freshMin: number; sessionGapMin: number; tierStep: number; minViewers: number; squad: [number, number]; every: [number, number] }
 interface StreamStats {
   stream: number;
   attendees: number;
@@ -137,6 +137,11 @@ interface StreamStats {
   coverage: { bucket: string; viewers: number; drafted: number }[];
   firstWaitMin: number[]; // enlist (or stream arrival for returning dwellers) -> first draft, per drafted viewer
   neverDrafted: { presentMin: number; tier: number; type: string }[];
+  newcomers: number; // enlisted during this stream
+  newDrafted: number;
+  returning: number; // had a dweller from an earlier stream
+  retDrafted: number;
+  longUndrafted: number; // present and waiting 60+ min, never drafted this stream
   deaths: number;
   reEnlists: number;
   presenceBlockedAvg: number; // average idle dwellers not present at draft time (gone quiet)
@@ -153,7 +158,7 @@ export interface RunResult {
 
 export function run(o: SimOpts): RunResult {
   const rnd = mulberry(o.seed);
-  const rules: Rules = { ...RULES, tierStep: o.tierStep, maxSkip: o.maxSkip, freshFirstMs: o.freshMin * MIN, minViewers: o.minViewers };
+  const rules: Rules = { ...RULES, tierStep: o.tierStep, maxSkip: o.maxSkip, freshFirstMs: o.freshMin * MIN, sessionGapMs: o.sessionGapMin * MIN, minViewers: o.minViewers };
   const vault = new Vault(":memory:", rules, 0);
   const pool = makePool(o.streams > 1 ? o.pool : o.viewers, rnd);
   const byUser = new Map(pool.map((v) => [v.user, v]));
@@ -213,17 +218,19 @@ export function run(o: SimOpts): RunResult {
     const enlistedThisStream = new Set<string>();
     const firstDraft = new Map<string, number>();
     const waitFrom = new Map<string, number>();
+    const newcomers = new Set<string>(), returning = new Set<string>();
     for (let t = t0; t < tEnd; t += MIN) q.push(t + 30_000, () => {
       for (const v of attendees) {
         const d = vault.dweller(v.user);
         if (!d) continue;
         enlistedThisStream.add(v.user);
+        if (!newcomers.has(v.user) && !returning.has(v.user)) (d.enlistedAt >= t0 ? newcomers : returning).add(v.user);
         if (!waitFrom.has(v.user)) waitFrom.set(v.user, Math.max(d.enlistedAt, arrive.get(v.user)!));
         if (!d.onMission && vault.present(v.user, now) && !firstDraft.has(v.user)) presentMin.set(v.user, (presentMin.get(v.user) ?? 0) + 1);
       }
     });
     // missions
-    const st: StreamStats = { stream: s + 1, attendees: attendees.length, enlisted: 0, missions: 0, aiOnly: 0, byTier: [0, 0, 0, 0, 0], seats: 0, viewerSeats: 0, drafted: 0, coverage: [], firstWaitMin: [], neverDrafted: [], deaths: 0, reEnlists: 0, presenceBlockedAvg: 0, bot: { tw: null as any, yt: null as any }, enlistBurstPeak: 0 };
+    const st: StreamStats = { stream: s + 1, attendees: attendees.length, enlisted: 0, missions: 0, aiOnly: 0, byTier: [0, 0, 0, 0, 0], seats: 0, viewerSeats: 0, drafted: 0, coverage: [], firstWaitMin: [], neverDrafted: [], deaths: 0, reEnlists: 0, presenceBlockedAvg: 0, bot: { tw: null as any, yt: null as any }, enlistBurstPeak: 0, newcomers: 0, newDrafted: 0, returning: 0, retDrafted: 0, longUndrafted: 0 };
     let blocked = 0;
     const draftOne = () => {
       if (now >= tEnd - 5 * MIN) return;
@@ -295,6 +302,10 @@ export function run(o: SimOpts): RunResult {
     // a mission still out at the end of the stream finished inside the loop (results are queued)
     st.enlisted = enlistedThisStream.size;
     st.drafted = firstDraft.size;
+    st.newcomers = newcomers.size;
+    st.newDrafted = [...newcomers].filter((u) => firstDraft.has(u)).length;
+    st.returning = returning.size;
+    st.retDrafted = [...returning].filter((u) => firstDraft.has(u)).length;
     st.presenceBlockedAvg = st.missions ? blocked / st.missions : 0;
     const buckets: [string, number, number][] = [["<15", 0, 15], ["15-30", 15, 30], ["30-60", 30, 60], ["60-120", 60, 120], ["120+", 120, Infinity]];
     for (const [label, lo, hi] of buckets) {
@@ -305,6 +316,7 @@ export function run(o: SimOpts): RunResult {
     for (const u of enlistedThisStream) if (!firstDraft.has(u)) {
       const d = vault.dweller(u);
       st.neverDrafted.push({ presentMin: presentMin.get(u) ?? 0, tier: d ? d.tier : 0, type: byUser.get(u)?.type ?? "?" });
+      if ((presentMin.get(u) ?? 0) >= 60) st.longUndrafted++;
     }
     // enlist burst: most enlists in any 60 s (from the ledger's 'enlisted' rows this stream)
     const ens = (vault.db.prepare("SELECT at FROM ledger WHERE reason = 'enlisted' AND at >= ? AND at < ? ORDER BY at").all(t0, tEnd) as any[]).map((r) => r.at as number);
@@ -336,7 +348,7 @@ function report(runs: RunResult[]) {
   const out: string[] = [];
   const one = o.streams === 1;
   out.push(`T-02 SIMULATION  ${o.viewers} viewers${one ? "" : ` per stream (pool ${o.pool})`}, ${o.hours} h${one ? "" : ` x ${o.streams} streams`}, ${runs.length} seeds (${runs.map((r) => r.opts.seed).join(",")})`);
-  out.push(`rules: VR +${RULES.award.success} success / +${RULES.award.failed} failed / +${RULES.award.mvp} MVP; tiers every ${o.tierStep}; present = chatted in ${RULES.presenceMs / MIN} min; tier needs ${o.minViewers}+ viewers; max-skip ${o.maxSkip || "off"}; fresh-first ${o.freshMin ? o.freshMin + " min" : "off"}; squad ${o.squad.join("-")}; a mission every ${o.every.join("-")} min`);
+  out.push(`rules: VR +${RULES.award.success} success / +${RULES.award.failed} failed / +${RULES.award.mvp} MVP; tiers every ${o.tierStep}; present = chatted in ${RULES.presenceMs / MIN} min; tier needs ${o.minViewers}+ viewers; max-skip ${o.maxSkip || "off"}; fresh-first ${o.freshMin ? o.freshMin + " min" : "off"}; session wait ${o.sessionGapMin ? "gap " + o.sessionGapMin + " min" : "off"}; squad ${o.squad.join("-")}; a mission every ${o.every.join("-")} min`);
   const all = runs.flatMap((r) => r.streams);
   const S = (f: (s: StreamStats) => number, d = 0) => spread(all.map(f), d);
   out.push("");
@@ -357,6 +369,16 @@ function report(runs: RunResult[]) {
   out.push(`  missions ${S((s) => s.missions)} · AI-only ${S((s) => s.aiOnly)} · seats ${S((s) => s.seats)} · viewer seats ${S((s) => s.viewerSeats)} (${S((s) => (100 * s.viewerSeats) / Math.max(1, s.seats))}% of seats)`);
   out.push(`  missions by tier: ${[0, 1, 2, 3, 4].map((i) => `T${i + 1} ${S((s) => s.byTier[i], 1)}`).join(" · ")}`);
   out.push(`  drafted at least once ${S((s) => s.drafted)} of ${S((s) => s.enlisted)} enlisted · deaths ${S((s) => s.deaths, 1)} · re-enlists ${S((s) => s.reEnlists, 1)}`);
+  const sumN = (f: (s: StreamStats) => number) => all.reduce((a, s) => a + f(s), 0);
+  const share = (d: number, n: number) => (n ? `${((100 * d) / n).toFixed(0)}%` : "-");
+  out.push(`  newcomers (enlisted this stream) drafted ${share(sumN((s) => s.newDrafted), sumN((s) => s.newcomers))} of ${S((s) => s.newcomers)}; returning dwellers drafted ${share(sumN((s) => s.retDrafted), sumN((s) => s.returning))} of ${S((s) => s.returning)}`);
+  if (!one) {
+    const later = all.filter((s) => s.stream > 1);
+    const n = later.reduce((x, s) => x + s.newcomers, 0), d = later.reduce((x, s) => x + s.newDrafted, 0);
+    const rn = later.reduce((x, s) => x + s.returning, 0), rd = later.reduce((x, s) => x + s.retDrafted, 0);
+    out.push(`  streams 2+ only: newcomers drafted ${share(d, n)} of ${n} · returning drafted ${share(rd, rn)} of ${rn} · 60+ min without a seat ${later.reduce((x, s) => x + s.longUndrafted, 0)} in ${later.length} viewer-streams`);
+  }
+  out.push(`  present and waiting 60+ min without a seat: ${S((s) => s.longUndrafted, 1)} per stream`);
   const waits = all.flatMap((s) => s.firstWaitMin);
   out.push(`  wait to first draft (min): median ${f1(pct(waits, 0.5))} · p90 ${f1(pct(waits, 0.9))} · max ${f1(Math.max(...waits))}`);
   out.push(`  idle dwellers skipped as not present, per draft: ${S((s) => s.presenceBlockedAvg, 1)}`);
@@ -395,7 +417,7 @@ if (isMain) {
   const streams = Number(opt("streams", "1"));
   const base: Omit<SimOpts, "seed"> = {
     viewers, hours: Number(opt("hours", "3")), streams, pool: Number(opt("pool", String(Math.round(viewers * 1.75)))),
-    maxSkip: Number(opt("max-skip", String(RULES.maxSkip))), freshMin: Number(opt("fresh-first", String(RULES.freshFirstMs / MIN))), tierStep: Number(opt("tier-step", String(RULES.tierStep))), minViewers: Number(opt("min-viewers", "2")), squad: range(opt("squad", "6-8")), every: range(opt("every", "8-10")),
+    maxSkip: Number(opt("max-skip", String(RULES.maxSkip))), freshMin: Number(opt("fresh-first", String(RULES.freshFirstMs / MIN))), sessionGapMin: Number(opt("session-gap", String(RULES.sessionGapMs / MIN))), tierStep: Number(opt("tier-step", String(RULES.tierStep))), minViewers: Number(opt("min-viewers", "2")), squad: range(opt("squad", "6-8")), every: range(opt("every", "8-10")),
   };
   const seeds = Number(opt("seeds", "5"));
   const seed0 = Number(opt("seed", "1"));

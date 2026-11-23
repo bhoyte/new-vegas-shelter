@@ -77,9 +77,10 @@ The rules below run as written in `tower/src/vault.ts`. What the simulation show
 - **Tier choice:** "most present waiting viewers" means a small top tier never runs (0 T3 missions in a 12-stream
   campaign at 200 viewers). **Max-skip 5 adopted 2026-11-22** (host): 12 T3 missions over that campaign.
 - **Open, found after adopting fresh-first:** across streams, a regular who last played two days ago counts as
-  "waiting since then" and goes ahead of a newcomer who enlisted today. In a 200-viewer campaign ~50 viewers per
-  seed sat present 60+ min in a stream without a seat, almost all T1/T2 newcomers. Candidate lever: order fresh
-  dwellers by when they first chatted *this stream*. Not measured yet.
+  "waiting since then" and goes ahead of a newcomer who enlisted today. Lever in code, off: `sessionGapMs` (wait
+  counts from the first chat after 2 h of silence). Measured at 200 viewers (streams 2+): newcomers drafted 44% ->
+  78%, returning 72% -> 68%, people present 60+ min without a seat 4.1 -> 0.2 per stream. No effect at 50 viewers.
+  Host to decide.
 - **Tier step:** at 200 viewers a regular gets ~1 mission a stream; 250 VR per tier tops out at T3 over 12 streams;
   150 opens all five. At 50 viewers 250 reaches T5.
 - **Presence:** ~11 watching-but-quiet viewers are skipped per draft at 200 viewers (working as designed).

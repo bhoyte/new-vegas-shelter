@@ -31,6 +31,10 @@ export interface Rules {
   // are drafted before anyone who played more recently ("hasn't played this stream goes first").
   // At 200 viewers it takes coverage from 50% to 78% (T-02). 0 = off (pure longest wait).
   freshFirstMs: number;
+  // Session wait (lever, measured 2026-11-22): a viewer's wait counts from the later of their last
+  // mission and the start of their current chat session (first line after this long without one).
+  // Stops a regular who last played days ago from going ahead of today's newcomers. 0 = off.
+  sessionGapMs: number;
 }
 export const RULES: Rules = {
   startVr: 1000,
@@ -46,6 +50,7 @@ export const RULES: Rules = {
   mvpObjWeight: 100,
   maxSkip: 5,
   freshFirstMs: 4 * 60 * 60_000,
+  sessionGapMs: 0,
 };
 
 export const JOBS: Record<Stat, string> = { S: "Power", P: "Water", E: "Security", C: "Radio", I: "Medical", A: "Food", L: "Salvage" };
@@ -138,7 +143,7 @@ export interface Applied {
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS campaigns (id INTEGER PRIMARY KEY, started_at INTEGER NOT NULL, ended_at INTEGER);
-CREATE TABLE IF NOT EXISTS viewers (user TEXT PRIMARY KEY, handle TEXT NOT NULL, member INTEGER NOT NULL DEFAULT 0, last_chat INTEGER);
+CREATE TABLE IF NOT EXISTS viewers (user TEXT PRIMARY KEY, handle TEXT NOT NULL, member INTEGER NOT NULL DEFAULT 0, last_chat INTEGER, session_start INTEGER);
 CREATE TABLE IF NOT EXISTS dwellers (
   id INTEGER PRIMARY KEY, user TEXT NOT NULL, handle TEXT NOT NULL, name TEXT NOT NULL,
   kind TEXT NOT NULL, status TEXT NOT NULL, stat TEXT NOT NULL,
@@ -173,6 +178,7 @@ export class Vault {
   readonly rules: Rules;
   private presence = new Map<string, number>(); // user -> last chat (ms); authoritative while running
   private presenceSaved = new Map<string, number>();
+  private session = new Map<string, number>(); // user -> first chat of the current session (ms)
   private laborSeq = 0;
 
   /** file: a path, or ":memory:" for tests and the simulation. */
@@ -184,9 +190,12 @@ export class Vault {
     if (!this.db.prepare("SELECT id FROM campaigns WHERE ended_at IS NULL").get()) {
       this.db.prepare("INSERT INTO campaigns (started_at) VALUES (?)").run(now);
     }
-    for (const row of this.db.prepare("SELECT user, last_chat FROM viewers WHERE last_chat IS NOT NULL").all() as any[]) {
+    // databases from before session_start existed
+    if (!(this.db.prepare("SELECT 1 FROM pragma_table_info('viewers') WHERE name = 'session_start'").get())) this.db.exec("ALTER TABLE viewers ADD COLUMN session_start INTEGER");
+    for (const row of this.db.prepare("SELECT user, last_chat, session_start FROM viewers WHERE last_chat IS NOT NULL").all() as any[]) {
       this.presence.set(row.user, row.last_chat);
       this.presenceSaved.set(row.user, row.last_chat);
+      if (row.session_start !== null) this.session.set(row.user, row.session_start);
     }
     // A mission drafted before a restart never reported back: nobody's turn is used up.
     for (const m of this.db.prepare("SELECT id FROM missions WHERE status = 'drafted'").all() as any[]) this.abort(m.id, now);
@@ -251,12 +260,26 @@ export class Vault {
   // ---- presence ----
   /** Every chat line (command or not). Saved to the database at most once a minute per viewer. */
   noteChat(user: string, handle: string, now: number) {
+    const last = this.presence.get(user);
+    const gap = this.rules.sessionGapMs > 0 ? this.rules.sessionGapMs : 2 * 3_600_000;
+    const newSession = last === undefined || now - last >= gap;
+    if (newSession) this.session.set(user, now);
     this.presence.set(user, now);
     const saved = this.presenceSaved.get(user);
-    if (saved === undefined || now - saved >= 60_000) {
+    if (newSession || saved === undefined || now - saved >= 60_000) {
       this.presenceSaved.set(user, now);
-      this.db.prepare("INSERT INTO viewers (user, handle, last_chat) VALUES (?, ?, ?) ON CONFLICT(user) DO UPDATE SET handle = excluded.handle, last_chat = excluded.last_chat").run(user, handle, now);
+      this.db.prepare("INSERT INTO viewers (user, handle, last_chat, session_start) VALUES (?, ?, ?, ?) ON CONFLICT(user) DO UPDATE SET handle = excluded.handle, last_chat = excluded.last_chat, session_start = excluded.session_start")
+        .run(user, handle, now, this.session.get(user) ?? now);
     }
+  }
+  /** First chat of the viewer's current session (a gap of sessionGapMs, default 2 h, starts a new one). */
+  sessionStart(user: string): number | null {
+    return this.session.get(user) ?? null;
+  }
+  /** When this dweller's wait started: last mission (or enlisting); with sessionGapMs on, never before this session began. */
+  waitStart(d: Dweller): number {
+    const since = d.lastMissionAt ?? d.enlistedAt;
+    return this.rules.sessionGapMs > 0 ? Math.max(since, this.session.get(d.user) ?? since) : since;
   }
   lastChat(user: string): number | null {
     return this.presence.get(user) ?? null;
@@ -344,7 +367,7 @@ export class Vault {
   // ---- the draft ----
   /** Present, active, not on a mission; longest wait first (since the last mission, or since enlisting). */
   waiting(now: number): Dweller[] {
-    const since = (d: Dweller) => d.lastMissionAt ?? d.enlistedAt;
+    const since = (d: Dweller) => this.waitStart(d);
     const ff = this.rules.freshFirstMs;
     const fresh = (d: Dweller) => (ff > 0 && (d.lastMissionAt === null || now - d.lastMissionAt >= ff) ? 0 : 1);
     return this.active()
@@ -369,7 +392,7 @@ export class Vault {
    */
   pickTier(now: number): { tier: number; aiOnly: boolean; why: string } {
     const by = this.waitingByTier(now);
-    const since = (d: Dweller) => d.lastMissionAt ?? d.enlistedAt;
+    const since = (d: Dweller) => this.waitStart(d);
     const ok = [...by.entries()].filter(([, ds]) => ds.length >= this.rules.minViewers);
     if (!ok.length) return { tier: 1, aiOnly: true, why: `no tier has ${this.rules.minViewers}+ present viewers` };
     if (this.rules.maxSkip > 0) {
