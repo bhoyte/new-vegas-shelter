@@ -24,7 +24,7 @@ virtual file system would hide the stage bridge files from Tower). Build tools f
 | Piece | Why | Version | Notes |
 | :--- | :--- | :--- | :--- |
 | FNV 4GB Patcher | Large-address-aware exe; loads xNVSE | | Keeps a `FalloutNV_backup.exe` |
-| xNVSE | Plugin host for `VaultStage` | | |
+| xNVSE | Plugin host for `VaultStage` | **6.4.9** (installed 2026-11-22) | |
 | JIP LN NVSE | Script commands (engine ladder rung 2) | | |
 | JohnnyGuitar NVSE | Script commands | | |
 | ShowOff xNVSE | Script commands | | |
@@ -36,6 +36,18 @@ virtual file system would hide the stage bridge files from Tower). Build tools f
 | VaultShelter.esp | Our data | | `Data/` |
 
 Download only from each project's official page (GitHub releases / Nexus). Get the host's go-ahead before installing.
+
+## Installed (pinned)
+- **xNVSE 6.4.9**, 2026-11-22, from `github.com/xNVSE/NVSE/releases/download/6.4.9/nvse_6_4_9.7z` (5,326,524 B,
+  SHA-256 `81fb0638f87b2c822270e37cf2ca118d39e2425f13028f9173b172c5fdb2eb88`, matches GitHub's digest). Copied into
+  the game root; manifest diff = exactly 9 new files (4 DLL/EXE, 4 PDB, `Data\NVSE\nvse_config.ini`), nothing changed:
+  - `nvse_1_4.dll` 1392128 B, SHA-256 `e82c5d348bac255a8ff4cf477df2e48149304b18f02b42b2a835c3cba71f3dfb`
+  - `nvse_editor_1_4.dll` 762880 B, SHA-256 `4191776b53536b8a9a3b0e3b5cb3826e9843d322af7519da123cff5c94d6864a`
+  - `nvse_loader.exe` 155136 B, SHA-256 `da4204a0e940693a553ce0636a0ac7eb91eb1db149289684676093e01cc9a5eb`
+  - `nvse_steam_loader.dll` 42496 B, SHA-256 `aee398e4f249923a5ae9e6efb60c98cf402e34426860dbed6e79d7cd7c9c62b0`
+  - `Data\NVSE\nvse_config.ini` 3119 B, SHA-256 `42316c21a8885f0f820da73d5679d9de3d811c090d2a61e97ea3a3abdac9dd6c`
+- Backup and manifests: `tools/fnv-manifest.ps1` (`.agent/out/manifest-*.csv`, `.agent/out/s00-backup-*`, git-ignored).
+  Note: Windows' Documents is redirected to OneDrive here; the game uses `%USERPROFILE%\Documents\My Games\FalloutNV`.
 
 ## Broadcast save checklist
 Player in the Vault cell at the focal marker, invisible, god mode, AI ignores the player, no tracked quest, no

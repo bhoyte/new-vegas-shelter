@@ -1,4 +1,8 @@
-# S-00 Host stack: install list (PROPOSED 2026-11-22, waiting for the host's OK)
+# S-00 Host stack: install list (IN PROGRESS 2026-11-22)
+
+**Progress:** backup + manifest done (`01-before-xnvse`: 465 files, 9.9 GB; original exe hash matches). **#2 xNVSE
+6.4.9 installed** (9 files added, nothing changed; pinned in `host-stack.md`). #1 4GB Patcher 1.5 downloaded by the
+host, **not run yet**. Not booted yet.
 
 Nothing here is downloaded or installed yet, and the game folder is untouched (`Data/NVSE` doesn't exist). The host
 OKs the list; then the host downloads the Nexus files (Nexus needs a login and refuses automated access: every Nexus

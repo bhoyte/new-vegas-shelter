@@ -36,8 +36,11 @@
   game, 4 for the build side, sources checked on official pages; nothing downloaded or installed. Found: no C++
   compiler on this PC (Visual Studio folders empty, stale PATH entry); VC++ x86 runtime present; mandatory ASLR off.
 
+- **S-00 started:** game folder backed up and hashed (`tools/fnv-manifest.ps1`); **xNVSE 6.4.9 installed** in the
+  game root (exactly 9 files added). 4GB Patcher 1.5 downloaded by the host, not run yet; game not booted yet.
+
 ## Waiting on the host
-1. **OK the S-00 list** (and download the six Nexus files: 4GB Patcher, JIP LN, Stewie Tweaks, NVTF, Crash Logger,
+1. **Rest of S-00** (and download the six Nexus files: 4GB Patcher, JIP LN, Stewie Tweaks, NVTF, Crash Logger,
    GECK Extender; install the GECK from Steam Tools). I then fetch the GitHub pieces and queue the install job.
 2. OK the build tools (VS 2022 Build Tools, xNVSE source, fnv_decomp sparse clone) and `npm install` in `tower/`.
 3. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
