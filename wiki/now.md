@@ -28,15 +28,19 @@
   Traced: the opening rush (returning viewers all want a seat in the first minutes) and lurkers in small tiers.
   Not bugs. More seats halve the campaign misses; a tier running with 1 viewer makes them worse (rejected).
 
-## Waiting on the host (T-02 decisions, numbers in the spike page)
-1. Close T-02 at launch scale (one stream, <=100 viewers passes) and track the 30-min number from here, or work the
-   opening-rush levers first.
-2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
-3. OK for `npm install` in `tower/` (typecheck).
+- **T-02 closed (passed at launch scale)** by the host: one stream at <=100 viewers meets every condition. The
+  30-min number at 200 viewers / in campaigns is tracked, with the opening-rush levers untested
+  ([`spikes/T-02`](spikes/T-02-vault-sim.md)).
+
+## Waiting on the host
+1. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
+2. OK for `npm install` in `tower/` (typecheck).
 
 ## Next physical step
-Host answers 1-3 above. Then close T-02 (draft defaults are set: fresh-first 4 h, max-skip 5, session wait 2 h), and either S-00 (install list for
-the host's OK) or Tower-side prep for S-02 (`mission.load` / `mission.end` wiring, a stage simulator like cp2077's).
+Stage 0 Tower work is done (T-01, T-02). Next, either S-00 (propose exact downloads from official pages for the host's
+OK: 4GB patcher, xNVSE, JIP LN, JohnnyGuitar, ShowOff, lStewieAl's Tweaks, NVTF, crash logger, GECK + Extender) or
+Tower-side prep for S-02 (`mission.load` / `mission.end` wiring and a stage simulator like cp2077's). Game-side work
+waits for the host's OK.
 
 ## Open (ask when it matters)
 Exact VR awards; how membership is read on each platform; MVP formula (coded: damage + 100 x objective actions,

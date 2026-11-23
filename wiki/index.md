@@ -24,7 +24,8 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 
 ## Spikes (`spikes/`)
 - [`T-01`](spikes/T-01-tower-copy.md) — Tower copied to `tower/` on port 7078. PASSED 2026-11-22.
-- [`T-02`](spikes/T-02-vault-sim.md) — Vault model + 200-viewer simulation; numbers in, host decisions pending.
+- [`T-02`](spikes/T-02-vault-sim.md) — Vault model + 200-viewer simulation. PASSED at launch scale 2026-11-22;
+  the 30-min "left out" number is tracked as the audience grows.
   Raw outputs in [`spikes/T-02-runs/`](spikes/T-02-runs/).
 
 ## Lineage

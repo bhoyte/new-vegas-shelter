@@ -1,4 +1,10 @@
-# T-02 Enlist, VR, draft: built; simulated; waiting on the host (2026-11-22)
+# T-02 Enlist, VR, draft: PASSED at launch scale (2026-11-22)
+
+**Closed by the host 2026-11-22** at launch scale: for one stream at 50 and 100 viewers every condition passes
+(tiers never mixed, only present viewers drafted, VR exact, bot under its cap, nobody present 30+ min left without
+a seat). At 200 viewers and across campaigns the 30-min condition misses (opening rush, small tiers with lurkers):
+**tracked from here**, rerun `node src/sim.ts` when the audience grows or S-02 measures real mission length.
+Draft defaults: fresh-first 4 h, max-skip 5, session wait 2 h; tiers every 250.
 
 **Proven when** (roadmap): 200 mock viewers over 3 simulated hours: every present viewer drafted at least once, tiers
 never mixed, VR moves as specified, bot under its cap; host reviews the printed numbers.
