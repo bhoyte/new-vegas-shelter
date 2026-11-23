@@ -89,6 +89,11 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
   Tweaks 1005, NVTF 1061, ShowOffNVSE 184, ZeGaryHax (GECK Extender) 0. `ShowOffNVSE.log`: "Loaded successfully
   (In-Game)". `CrashLogger.log`: header only (no crash). xNVSE registers `GetJIPLNVersion` / `GetNVSEVersionFull`
   (console checks for later).
+- **GECK opened 2026-11-22 (host, Steam Tools, `FalloutNV.esm`), closed cleanly.** `EditorWarnings.log` starts
+  "Geck Extender Base Address", D3D9 device created. `nvse_editor.log`: xNVSE editor 6.4.9; loaded correctly: JIP LN,
+  JohnnyGuitar, Stewie Tweaks, ShowOff, ZeGaryHax (GECK Extender). CrashLogger and NVTF "reported as incompatible
+  during query" in the editor: expected, they are game-only. GECK-side logs: `nvse_editor.log`, `EditorWarnings.log`,
+  `logs/JohnnyGuitarNVSE.log` in the game root.
 - Backup and manifests: `tools/fnv-manifest.ps1` (`.agent/out/manifest-*.csv`, `.agent/out/s00-backup-*`, git-ignored).
   Note: Windows' Documents is redirected to OneDrive here; the game uses `%USERPROFILE%\Documents\My Games\FalloutNV`.
 
