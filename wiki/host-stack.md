@@ -57,6 +57,24 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
   correct with none installed; "returned from winmain (0)") and `nvse.log` ("NVSE runtime: initialize (version =
   6.4.9 ...)", "init complete"). The xNVSE loader also raises the default heap to 500 MB. Check these two logs after
   every boot from now on.
+- **Plugins, 2026-11-22** (copied into `Data\`, no overwrites; manifest `04 -> 05`: 86 files added, all under `Data\`,
+  nothing changed). Archive SHA-256 in brackets.
+
+  | Piece | Version | Source file | Files |
+  | :--- | :--- | :--- | :--- |
+  | JIP LN NVSE | **57.30** (Nexus, 25 May 2024; needs xNVSE 6.3.4+) | `JIP LN NVSE Plugin-58277-57-30-1716662080.7z` [`729bfc14...2184`] | `jip_nvse.dll`, `.pdb`, `textinput/texteditmenu.xml` |
+  | JohnnyGuitar NVSE | **5.28** (GitHub, 2026-05-30) | `JohnnyGuitarNVSE-5.28.zip` [`5ab249af...30bc`, = GitHub digest] | `johnnyguitar.dll`, `.pdb`, `JohnnyGuitar.ini` |
+  | ShowOff xNVSE | **1.84** (GitHub, 2026-03-28) | `ShowOffNVSE-1.84.zip` [`cbf42c1b...fdc5`, = GitHub digest] | `ShowOffNVSE.dll`, `.pdb` (no ShowOff INI) |
+  | lStewieAl's Tweaks | **10.05** (Nexus, 19 Oct 2026) | `Stewie Tweaks 66347 10.05 ...ohyF293b.zip` [`5142302c...37da2da`] | `nvse_stewie_tweaks.dll`, `.pdb`, readme, `Tweaks/MenuConfig/AllTweaks.json`, `Menus/` + `Textures/` (all new loose files) |
+  | Stewie Tweaks INI | VNV INI (ModdingLinked release 2025-12-13) | `Stewie_Tweaks-VNV_INI.7z` [`c0a2ec3e...d927`, = GitHub digest] | `nvse_stewie_tweaks.ini` |
+  | New Vegas Tick Fix | **10.61** (Nexus, 26 Aug 2025) | `NVTF-66537-10-61-1756195258.7z` [`61463f4a...8281`] | `NVTF.dll`, `.pdb` (no NVTF INI: defaults) |
+  | Yvile's Crash Logger | **5.17a** (Nexus, 20 Mar 2026) | `Crash Logger-82540-5-17a-1773992631.zip` [`3bc420b3...9eb79`] | `CrashLogger.dll`, `.pdb` |
+
+  Not installed: the JIP settings INI and the NVTF INI (optional; defaults until a spike needs a setting). The Stewie
+  INI is from Dec 2025, older than Tweaks 10.05: keys added since run at their defaults.
+- **GECK - New Vegas Edition** installed by the host from Steam Tools (`Geck.exe`, `GECKReadme.txt`, `GECKicon.ico`,
+  `ssce5432.dll` in the game root). **GECK Extender 0.53** (Nexus, 22 Sep 2026): plugin archive downloaded
+  (`ZeGaryHax.dll`), **not installed yet**: it needs its separate "config and exe" file.
 - Backup and manifests: `tools/fnv-manifest.ps1` (`.agent/out/manifest-*.csv`, `.agent/out/s00-backup-*`, git-ignored).
   Note: Windows' Documents is redirected to OneDrive here; the game uses `%USERPROFILE%\Documents\My Games\FalloutNV`.
 
