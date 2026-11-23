@@ -67,14 +67,20 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
   | ShowOff xNVSE | **1.84** (GitHub, 2026-03-28) | `ShowOffNVSE-1.84.zip` [`cbf42c1b...fdc5`, = GitHub digest] | `ShowOffNVSE.dll`, `.pdb` (no ShowOff INI) |
   | lStewieAl's Tweaks | **10.05** (Nexus, 19 Oct 2026) | `Stewie Tweaks 66347 10.05 ...ohyF293b.zip` [`5142302c...37da2da`] | `nvse_stewie_tweaks.dll`, `.pdb`, readme, `Tweaks/MenuConfig/AllTweaks.json`, `Menus/` + `Textures/` (all new loose files) |
   | Stewie Tweaks INI | VNV INI (ModdingLinked release 2025-12-13) | `Stewie_Tweaks-VNV_INI.7z` [`c0a2ec3e...d927`, = GitHub digest] | `nvse_stewie_tweaks.ini` |
-  | New Vegas Tick Fix | **10.61** (Nexus, 26 Aug 2025) | `NVTF-66537-10-61-1756195258.7z` [`61463f4a...8281`] | `NVTF.dll`, `.pdb` (no NVTF INI: defaults) |
+  | New Vegas Tick Fix | **10.61** (Nexus, 26 Aug 2025) | `NVTF-66537-10-61-1756195258.7z` [`61463f4a...8281`] | `NVTF.dll`, `.pdb`; **needs `NVTF.ini`** (see below) |
   | Yvile's Crash Logger | **5.17a** (Nexus, 20 Mar 2026) | `Crash Logger-82540-5-17a-1773992631.zip` [`3bc420b3...9eb79`] | `CrashLogger.dll`, `.pdb` |
 
-  Not installed: the JIP settings INI and the NVTF INI (optional; defaults until a spike needs a setting). The Stewie
+  **Wrong call, corrected:** I skipped the NVTF INI assuming defaults. NVTF refuses to run without it ("NVTF.ini not
+  found. New Vegas Tick Fix cannot be used without it"), and that stopped the second boot (loader log ends at the NVTF
+  preload; Crash Logger: no crash). Needs Nexus 66537's "NVTF - INI" file. The JIP settings INI stays skipped. The Stewie
   INI is from Dec 2025, older than Tweaks 10.05: keys added since run at their defaults.
 - **GECK - New Vegas Edition** installed by the host from Steam Tools (`Geck.exe`, `GECKReadme.txt`, `GECKicon.ico`,
-  `ssce5432.dll` in the game root). **GECK Extender 0.53** (Nexus, 22 Sep 2026): plugin archive downloaded
-  (`ZeGaryHax.dll`), **not installed yet**: it needs its separate "config and exe" file.
+  `ssce5432.dll` in the game root; Steam's `Geck.exe` is 1.4.0.518, 12,949,504 B). **GECK Extender installed
+  2026-11-22**, three Nexus 64888 files: plugin **0.53** (`ZeGaryHax.dll` + `.pdb`, archive `2ec2f9d8...d698`), exe
+  **0.52** (`GECK.exe` 12,948,992 B, replaces Steam's `Geck.exe`; archive `6f6112bb...bdc9`), config **0.46**
+  (`geckextender.ini`, `GeckExtender/NavMeshIgnore/config.ini`; archive `d442352a...6a33`). Steam's original exe is
+  backed up in `.agent/out/s00-backup-geck/`. Manifest `06 -> 07`: 4 files added, `Geck.exe` changed, nothing else.
+  Not opened yet.
 - Backup and manifests: `tools/fnv-manifest.ps1` (`.agent/out/manifest-*.csv`, `.agent/out/s00-backup-*`, git-ignored).
   Note: Windows' Documents is redirected to OneDrive here; the game uses `%USERPROFILE%\Documents\My Games\FalloutNV`.
 
