@@ -40,7 +40,8 @@
   game root (exactly 9 files added). **4GB Patcher 1.5 run** (exe large-address-aware, original kept). **First boot from Steam OK**: xNVSE 6.4.9
   initialised (logs in the game root). **Plugins installed** (JIP LN 57.30, JohnnyGuitar 5.28, ShowOff 1.84,
   Stewie Tweaks 10.05 + VNV INI, NVTF 10.61, Crash Logger 5.17a); GECK from Steam + GECK Extender. **Second boot
-  stopped: NVTF requires `NVTF.ini`** (I'd wrongly skipped it as optional). INI 1.06 now installed; next: the host boots again.
+  stopped: NVTF requires `NVTF.ini`** (I'd wrongly skipped it as optional). INI 1.06 now installed. **Third boot: all 7 plugins
+  loaded correctly at their pinned versions, no crash.** Left for S-00: open the GECK once, make the broadcast save.
 
 ## Waiting on the host
 1. **Rest of S-00** (and download the six Nexus files: 4GB Patcher, JIP LN, Stewie Tweaks, NVTF, Crash Logger,
