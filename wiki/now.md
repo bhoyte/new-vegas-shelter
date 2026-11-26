@@ -47,12 +47,12 @@
 
 ## Waiting on the host
 1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
-2. OK the build tools (VS 2022 Build Tools, xNVSE source, fnv_decomp sparse clone) and `npm install` in `tower/`.
-3. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
+2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
 
 ## Next physical step
-S-01 (`VaultStage` plugin: file bridge + heartbeat) needs the build tools first (VS 2022 Build Tools, xNVSE source,
-fnv_decomp sparse clone: host's OK). Tower-side prep for S-02 (`mission.load` / `mission.end` wiring, a stage
+**Build tools installed 2026-11-26** (MSVC 14.44 x86, CMake 3.31, SDK 10.0.26100; xNVSE 6.4.9 source and fnv_decomp
+in `ref/`; TypeScript in `tower/`, typecheck on). Next: S-01, the `VaultStage` plugin (file bridge + heartbeat, IO
+thread + `MainGameLoop` drain), built from `ref/xNVSE/nvse_plugin_example`. Tower-side prep for S-02 (`mission.load` / `mission.end` wiring, a stage
 simulator) needs nothing new.
 
 ## Open (ask when it matters)

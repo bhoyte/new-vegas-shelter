@@ -1,4 +1,4 @@
-# S-00 Host stack: PASSED 2026-11-26 (game stack; build tools in part C still to do)
+# S-00 Host stack: PASSED 2026-11-26 (game stack and build tools, see `host-stack.md`)
 
 **Progress:** backup + manifest done (`01-before-xnvse`: 465 files, 9.9 GB; original exe hash matches). **#2 xNVSE
 6.4.9 installed** (9 files added, nothing changed; pinned in `host-stack.md`). **#1 4GB Patcher 1.5 run** (exe now

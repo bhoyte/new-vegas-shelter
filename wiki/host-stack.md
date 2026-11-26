@@ -108,6 +108,19 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
 - Backup and manifests: `tools/fnv-manifest.ps1` (`.agent/out/manifest-*.csv`, `.agent/out/s00-backup-*`, git-ignored).
   Note: Windows' Documents is redirected to OneDrive here; the game uses `%USERPROFILE%\Documents\My Games\FalloutNV`.
 
+## Build side (installed 2026-11-26, for S-01)
+- **Visual Studio 2022 Build Tools 17.14.45** (winget `Microsoft.VisualStudio.2022.BuildTools`, installer hash verified
+  by winget), workload `VCTools` + recommended: `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools`.
+  **MSVC 14.44.35207** (v143) with x86 compiler, **CMake 3.31.6-msvc6** + Ninja (bundled), **Windows SDK 10.0.26100.0**.
+  Smoke test: CMake + Ninja under `vcvars32.bat` built a DLL whose header reads `14C machine (x86)`. (vcvars prints a
+  harmless "vswhere.exe is not recognized".) The old MSVC 14.36 entry in PATH is stale (folder gone).
+- **Reference sources in `ref/`** (git-ignored, read-only): `ref/xNVSE` = xNVSE at tag **6.4.9** (shallow; plugin API in
+  `nvse/`, template in `nvse_plugin_example/`); `ref/fnv_decomp` = `momusdigital/fnv_decomp` at **`2b07cb3`**, sparse:
+  `include/` (2,052 headers), `build/units.json` (27 MB), README, LICENSE. (Git Bash rewrites `/include/`-style sparse
+  patterns into Windows paths: use `MSYS_NO_PATHCONV=1`.)
+- **Tower dev deps:** TypeScript **5.9.3** + @types/node (`tower/package-lock.json`); `tests/check.sh` now typechecks
+  `src/` and `test/`.
+
 ## Broadcast save checklist
 Player in the Vault cell at the focal marker, invisible, god mode, AI ignores the player, no tracked quest, no
 companions, clean inventory, HUD off, time and weather set, autosaves off. Never overwritten during a show.
