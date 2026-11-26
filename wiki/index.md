@@ -26,6 +26,7 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`T-01`](spikes/T-01-tower-copy.md) — Tower copied to `tower/` on port 7078. PASSED 2026-11-22.
 - [`S-00`](spikes/S-00-install-list.md) — game stack installed, pinned and booted to the baseline save. PASSED 2026-11-26.
   Build tools installed too (MSVC x86, CMake, xNVSE source, fnv_decomp in `ref/`).
+- [`S-01`](spikes/S-01-stage-bridge.md) — VaultStage plugin: file bridge, heartbeat, handshake. PASSED 2026-11-26 (OBS card: mock only).
 - [`T-02`](spikes/T-02-vault-sim.md) — Vault model + 200-viewer simulation. PASSED at launch scale 2026-11-22;
   the 30-min "left out" number is tracked as the audience grows.
   Raw outputs in [`spikes/T-02-runs/`](spikes/T-02-runs/).

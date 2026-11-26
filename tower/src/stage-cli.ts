@@ -68,8 +68,9 @@ async function main() {
         console.log(`stage up (boot ${hb.boot}); now kill the game (Task Manager > End task on FalloutNV.exe)`);
         let lastHbAt = Date.now();
         link.on("hb", () => { lastHbAt = Date.now(); });
-        await new Promise<void>((r) => link.once("stage.lost", () => r()));
-        console.log(`stage declared lost ${((Date.now() - lastHbAt) / 1000).toFixed(2)} s after its last heartbeat (S-01: TECH_DIFF card within 3 s)`);
+            let bye: string | null = null;
+        await new Promise<void>((r) => link.once("stage.lost", (x: { bye: string | null }) => { bye = x.bye; r(); }));
+        console.log(`stage declared lost ${((Date.now() - lastHbAt) / 1000).toFixed(2)} s after its last heartbeat${bye ? ` (normal exit: ${bye})` : " (no stage.bye: crash/kill)"} (S-01: TECH_DIFF card within 3 s)`);
         break;
       }
       default:

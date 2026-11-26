@@ -22,6 +22,10 @@ Later: same envelope over a named pipe or local WebSocket when a measured need a
 ## Stage states
 `BOOT` -> `VAULT` -> `MISSION_LOADING` -> `MISSION_HOLD` -> `MISSION_LIVE` -> `MISSION_END` -> `VAULT`
 
+Implemented in S-01 (VaultStage 0.1.0): `BOOT` (main menu), `LOADING` (between xNVSE `PreLoadGame` and
+`PostLoadGame`), `VAULT` (a save is loaded: for now any save, until the Vault cell exists in S-07). Each change
+is also sent as a `stage.state {state}` event.
+
 ## Commands
 | Command | Args | Spike |
 | :--- | :--- | :--- |
@@ -37,15 +41,17 @@ Later: same envelope over a named pipe or local WebSocket when a measured need a
 ## Events
 | Event | Fields |
 | :--- | :--- |
-| `stage.hello` | `protocol: 3`, `state`, `game: "fnv"`, `exe: "1.4.0.525"`, `plugins[]` |
-| `hb` | `state`, `room?`, `mission_id?`, `alive?`, `fps`, `last_seq`, `err?` |
+| `stage.hello` | `protocol: 3`, `state`, `game: "fnv"`, `exe: "1.4.0.525"`, `vaultstage` (version), `plugins[]` (DLL names in `Data\NVSE\Plugins`) |
+| `hb` | `state`, `room?`, `mission_id?`, `alive?`, `fps`, `last_seq`, `err?`; **`stalled_ms`** only on IO-thread keepalives sent while the main loop is silent (loading screen or hang; fps 0). Tower: alive; `stalled_ms >= 20000` = `stage.stalled` (S-01) |
+| `stage.state` | `state` (on every change) |
+| `stage.bye` | `why` (`exit`, `qqq`): a normal quit; a kill or crash leaves none |
 | `room.ready` | `room`, `ms` (prep time, must fit inside the close-up) |
 | `mission.ready` / `mission.live` | `mission_id` |
 | `mission.tick` (2 Hz while live) | `f[] {u user, hp, k kills, d downed}`, `objective {progress}` |
 | `mission.beat_open` | `beat`, `unlocked[] {option, actor}` |
 | `dweller.downed` / `dweller.died` / `dweller.recovered` | `user`, `by?` |
 | `mission.end` | `mission_id`, `result` (`success` / `failed` / `wiped`), `squad[] {user, kills, dmg, obj_actions, alive}`, `mvp`, `caps`, `bobbleheads[]` |
-| `ack`, `pong`, `error {code, detail}` | as v2 |
+| `ack`, `pong`, `error {code, detail}` | as v2. `ack.data` for `sys.ping`: `{echo, state}`. `error.code`: `bad_json`, `bad_envelope`. `ack.err`: `expired`, `wrong_state: ...`, `unknown_command` |
 
 Identity: `user` is Tower's opaque id (`tw:<id>`, `yt:<channelId>`, `labor:<n>`). Names ASCII, max 24 chars.
 VR, tiers, packages and death rules are applied by Tower from `mission.end`; the stage only reports.

@@ -128,8 +128,8 @@ let stageHello: StageEvent | null = null;
 function handshake() {
   link.send("sys.hello", {}, { timeoutMs: 5000 }).then((a) => { if (!a.ok) alert("warn", `sys.hello: ${a.err}`); });
 }
-link.on("stage.lost", () => {
-  alert("warn", "stage lost (no heartbeat for 3 s)");
+link.on("stage.lost", (x: { sinceMs: number; bye: string | null }) => {
+  alert("warn", x.bye ? `stage gone: the game exited normally (${x.bye})` : "stage lost (no heartbeat for 3 s): the game crashed or was killed");
   if (obs.cfg.auto && obs.status === "connected") obs.cardOn("the game stopped answering").catch((e) => alert("warn", "OBS: " + String(e.message ?? e)));
 });
 link.on("stage.found", (e: StageEvent) => {

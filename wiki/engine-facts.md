@@ -23,6 +23,16 @@ settings (with PDB string evidence).
 | Engine-native slow-mo kill shots | `BGSCameraShot` records carry `m_fTimeMultiplier` (VATS/kill cams). | Research lead for "Hitchcock" beats using the game's own camera shots. | |
 | `ProcessLists` threading | Has `RecursiveSpinLock m_kActorListLock` and `kUpdateLock`, `ActorTaskManager` (AI linear task threads). | Confirms the brief's rule: touch actors only from the main thread (xNVSE `MainGameLoop` callback). | |
 
+## Proven in the running game (S-01, 2026-11-26)
+Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-bridge.md`](spikes/S-01-stage-bridge.md).
+- `kMessage_MainGameLoop` fires every frame **from the main menu on** (first call 3.9 s after launch), on one thread.
+- It **does not fire during a loading screen**: a save load silenced it for 4.5 s and ~3-4 s. Anything that needs to
+  look alive across loads must not depend on the main loop alone (VaultStage's IO-thread keepalive).
+- `kMessage_PreLoadGame` / `kMessage_PostLoadGame` bracket a save load; `PostLoadGame`'s success bool is the pointer
+  value itself (`ref/xNVSE/nvse/nvse/Serialization.cpp:763`). `kMessage_ExitGame` fires on a normal quit (from the
+  menu); a Task Manager kill gives no message.
+- With the window unfocused the game runs at ~20 fps (60 focused).
+
 ## Version pin
 
 - The decomp is the **Steam** release **1.4.0.525**. Its README: the Steam file as installed has its code encrypted on

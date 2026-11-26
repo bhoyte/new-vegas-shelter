@@ -45,15 +45,22 @@
   fine. **Baseline broadcast save made 2026-11-26** (Goodsprings, read-only, hashed); all autosaves off (the
   door-switch one had stayed on). **S-00 passed.** Found: the game's user folder is under OneDrive.
 
+## 2026-11-26: S-01 passed (VaultStage plugin)
+- `stage/vaultstage/`: xNVSE plugin, xNVSE API only (no offsets). Ping in game max 48 ms (S-01 < 200), restart
+  re-handshakes, kill -> stage lost 3.01 s after the last heartbeat (2-3 s after the kill). 54 native tests.
+- Found: the game's main loop stops during loading screens (4.5 s on a save load), which made Tower declare the
+  stage lost mid-load. Fixed with an IO-thread keepalive (`stalled_ms`); a hang shows as `stage.stalled` after 20 s.
+- Not yet seen: the real OBS card (Tower's OBS link isn't set up here; covered by the mock test only).
+
 ## Waiting on the host
-1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
-2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
+1. OBS: set up Tower > OBS (URL, password, card scene) once, so the TECH_DIFF card can be checked for real.
+2. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
+3. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
 
 ## Next physical step
-**Build tools installed 2026-11-26** (MSVC 14.44 x86, CMake 3.31, SDK 10.0.26100; xNVSE 6.4.9 source and fnv_decomp
-in `ref/`; TypeScript in `tower/`, typecheck on). Next: S-01, the `VaultStage` plugin (file bridge + heartbeat, IO
-thread + `MainGameLoop` drain), built from `ref/xNVSE/nvse_plugin_example`. Tower-side prep for S-02 (`mission.load` / `mission.end` wiring, a stage
-simulator) needs nothing new.
+S-02 (squad fight at one vanilla location): the first game commands (`mission.load`, spawning pool NPCs with
+packages, kill attribution, `mission.end`) and the first engine work that needs decomp citations. Tower-side prep
+(`mission.load` / `mission.end` wiring, a stage simulator for rehearsals without the game) can go first.
 
 ## Open (ask when it matters)
 Exact VR awards; how membership is read on each platform; MVP formula (coded: damage + 100 x objective actions,

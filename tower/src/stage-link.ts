@@ -58,6 +58,7 @@ export class StageLink extends EventEmitter {
   private lastHbAt = 0;
   private lost = true;
   private stalled = false;
+  private bye: string | null = null; // the stage said stage.bye (a normal quit) before going silent
   lastHb: StageEvent | null = null;
   /**
    * Heartbeats carrying stalled_ms come from the plugin's IO thread while the game's main loop is silent
@@ -189,7 +190,7 @@ export class StageLink extends EventEmitter {
     const now = Date.now();
     if (!this.lost && now - this.lastHbAt > 3000) {
       this.lost = true;
-      this.emit("stage.lost", { sinceMs: now - this.lastHbAt });
+      this.emit("stage.lost", { sinceMs: now - this.lastHbAt, bye: this.bye });
     }
   }
 
@@ -240,7 +241,9 @@ export class StageLink extends EventEmitter {
     if (e.n <= this.lastN) return; // duplicate after a re-read
     this.lastN = e.n;
 
+    if (e.ev === "stage.bye") this.bye = String(e.why ?? "exit");
     if (e.ev === "hb") {
+      this.bye = null;
       const stalledMs = Number(e.stalled_ms ?? 0);
       if (stalledMs >= this.stallLimitMs && !this.stalled) {
         this.stalled = true;
