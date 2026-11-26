@@ -9,3 +9,5 @@ node_modules/
 .agent/tower-ops.json
 .agent/tmp-old/
 *.log
+# Reference sources (cloned, read-only): xNVSE plugin API, fnv_decomp
+ref/

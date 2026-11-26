@@ -1,16 +1,16 @@
 {
-  "name": "cp2077-live-tower",
+  "name": "nv-shelter-tower",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Tower: show control plane for cp2077-live (ADR-004). R1 = stage CLI over the DuelSpike file bridge.",
+  "description": "Tower: show control plane for new-vegas-shelter (ADR-003). Copied from cp2077-live/tower 2026-11-22.",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
-    "stage": "node src/cli.ts",
-    "watch": "node src/cli.ts watch",
-    "round": "node src/cli.ts round",
+    "start": "node src/server.ts",
+    "sim": "node src/sim.ts",
+    "test": "node --test --test-reporter=dot test/*.test.ts",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {

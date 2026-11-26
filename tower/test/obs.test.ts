@@ -58,7 +58,7 @@ class MockObs {
       sock.on("error", () => {});
       const salt = "c2FsdA==", challenge = "Y2hhbGxlbmdl";
       sock.write(frame(JSON.stringify({ op: 0, d: { rpcVersion: 1, authentication: { salt, challenge } } })));
-      let buf = Buffer.alloc(0);
+      let buf: Buffer = Buffer.alloc(0);
       sock.on("data", (d: Buffer) => {
         const r = readFrames(Buffer.concat([buf, d]));
         buf = r.rest;
