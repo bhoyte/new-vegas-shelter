@@ -106,6 +106,16 @@ int main() {
     for (int k = 0; k < 5; k++) { double n = parse(st.heartbeat(60)).getNum("n"); CHECK(n > lastN); lastN = n; }
   }
 
+  // stalled keepalive (IO thread, main loop silent): an hb with fps 0 and stalled_ms, same numbering
+  {
+    st.state = "LOADING";
+    json::Value k = parse(st.stalledBeat(4500));
+    CHECK(k.getStr("ev") == "hb" && k.getStr("state") == "LOADING" && k.getNum("fps") == 0 && k.getNum("stalled_ms") == 4500);
+    json::Value next = parse(st.heartbeat(60));
+    CHECK(next.get("stalled_ms") == nullptr);  // a normal beat never carries stalled_ms
+    CHECK(next.getNum("n") == k.getNum("n") + 1);
+  }
+
   std::printf("protocol_test: %d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

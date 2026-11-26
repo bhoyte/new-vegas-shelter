@@ -23,6 +23,32 @@ test("not installed: commands are refused and nothing is created", async () => {
   link.stop();
 });
 
+test("keepalive heartbeats (stalled_ms) keep the stage alive; past the limit it is stalled, then recovers", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-"));
+  const link = new StageLink(dir);
+  link.stallLimitMs = 300;
+  link.start({ pollMs: 10 });
+  const evts = path.join(dir, "vault_events.jsonl");
+  let n = 0;
+  const emit = (e: Record<string, unknown>) => fs.appendFileSync(evts, JSON.stringify({ n: ++n, boot: "b1", t: 0, ts: 0, ev: "hb", ...e }) + "\n");
+  const seen: string[] = [];
+  for (const ev of ["stage.found", "stage.lost", "stage.stalled", "stage.unstalled"]) link.on(ev, () => seen.push(ev));
+  emit({ state: "VAULT", fps: 60 });
+  await sleep(50);
+  emit({ state: "LOADING", fps: 0, stalled_ms: 100 }); // a loading screen: alive, not stalled
+  await sleep(50);
+  assert.equal(link.stageStalled, false);
+  emit({ state: "LOADING", fps: 0, stalled_ms: 400 }); // past the limit: hung
+  await sleep(50);
+  assert.equal(link.stageStalled, true);
+  assert.equal(link.stageAlive, true, "still alive: the process answers");
+  emit({ state: "VAULT", fps: 60 });
+  await sleep(50);
+  assert.equal(link.stageStalled, false);
+  assert.deepEqual(seen, ["stage.found", "stage.stalled", "stage.unstalled"]);
+  link.stop();
+});
+
 test("installed: vault_cmd.jsonl out, acks and heartbeats in, loss after 3 s", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "stage-"));
   const link = new StageLink(dir);

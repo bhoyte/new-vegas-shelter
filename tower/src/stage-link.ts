@@ -57,7 +57,14 @@ export class StageLink extends EventEmitter {
   private pollTimer: NodeJS.Timeout | null = null;
   private lastHbAt = 0;
   private lost = true;
+  private stalled = false;
   lastHb: StageEvent | null = null;
+  /**
+   * Heartbeats carrying stalled_ms come from the plugin's IO thread while the game's main loop is silent
+   * (a loading screen, or a hang). They keep the stage alive; past this limit the stage is "stalled"
+   * (stage.stalled), which is a hang, not a load. S-01 measured a 4.5 s save load.
+   */
+  stallLimitMs = 20_000;
 
   constructor(modDir: string = DEFAULT_MOD_DIR) {
     super();
@@ -157,6 +164,10 @@ export class StageLink extends EventEmitter {
     return fs.existsSync(this.modDir);
   }
 
+  get stageStalled(): boolean {
+    return this.stalled;
+  }
+
   get stageAlive(): boolean {
     return !this.lost;
   }
@@ -230,6 +241,14 @@ export class StageLink extends EventEmitter {
     this.lastN = e.n;
 
     if (e.ev === "hb") {
+      const stalledMs = Number(e.stalled_ms ?? 0);
+      if (stalledMs >= this.stallLimitMs && !this.stalled) {
+        this.stalled = true;
+        this.emit("stage.stalled", { stalledMs, state: e.state });
+      } else if (!stalledMs && this.stalled) {
+        this.stalled = false;
+        this.emit("stage.unstalled", e);
+      }
       this.lastHb = e;
       this.lastHbAt = Date.now();
       if (this.lost) {

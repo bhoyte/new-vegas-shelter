@@ -21,6 +21,8 @@ static std::wstring tempDir() {
 }
 static void append(const std::wstring& f, const std::string& s) { std::ofstream o(f, std::ios::binary | std::ios::app); o << s; }
 static std::string readAll(const std::wstring& f) { std::ifstream i(f, std::ios::binary); std::stringstream ss; ss << i.rdbuf(); return ss.str(); }
+static volatile long g_ticks = 0;
+static void onTick() { g_ticks = g_ticks + 1; }
 static bool waitPop(vs::Bridge& b, std::string& line) { for (int k = 0; k < 100; k++) { if (b.popCommand(line)) return true; Sleep(5); } return false; }
 
 int main() {
@@ -29,6 +31,7 @@ int main() {
   append(cmd, "{\"old\":1}\n");      // written before the game started
   append(evt, "stale events\n");     // from a previous session
   vs::Bridge b;
+  b.setTick(onTick);
   CHECK(b.start(dir, 2));
   CHECK(readAll(evt).empty());       // events recreated empty
   std::string line;
@@ -47,6 +50,7 @@ int main() {
   MoveFileW(cmd.c_str(), (cmd + L".old").c_str());
   append(cmd, "{\"c\":3}\n");
   CHECK(waitPop(b, line) && line == "{\"c\":3}");
+  CHECK(g_ticks > 5);                // the IO thread called the tick hook on every poll
   b.pushEvent("{\"ev\":\"last\"}");
   b.stop();                          // flushes what is queued
   CHECK(readAll(evt).find("last") != std::string::npos);

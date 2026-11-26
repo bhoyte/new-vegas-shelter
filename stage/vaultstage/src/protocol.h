@@ -1,6 +1,7 @@
 // Stage protocol v3 (wiki/stage-protocol.md), the game-independent part: command lines in, event lines out.
 // Pure logic with an injected clock, so it is unit-tested outside the game (test/protocol_test.cpp).
-// Runs on the main thread only (called from the MainGameLoop drain); not thread-safe by design.
+// Not thread-safe by design: the plugin calls it under one emit lock (plugin.cpp), so every event is numbered
+// and queued in one step and "n" in vault_events.jsonl only ever goes up (Tower drops lines whose n goes back).
 #pragma once
 #include <cstdint>
 #include <functional>
@@ -26,11 +27,14 @@ class Stage {
   std::vector<std::string> onCommand(const std::string& line);
 
   std::string heartbeat(double fps);
+  // Keepalive from the IO thread while the main loop is silent (loading screen, or a hang): the process is alive,
+  // the game loop isn't running. Tower treats it as alive but raises "stalled" past its limit.
+  std::string stalledBeat(long long stalledMs);
   std::string hello();
   // Envelope {"ev","n","boot","t","ts", ...fields}; fields is a JSON object body without braces (may be empty).
   std::string event(const std::string& ev, const std::string& fields = "");
 
-  std::string state = "BOOT";  // BOOT (main menu) -> VAULT (a save is loaded) in S-01
+  std::string state = "BOOT";  // BOOT (main menu) -> LOADING (save loading) -> VAULT (a save is loaded) in S-01
   std::vector<std::string> plugins;  // reported in stage.hello
   std::string lastError;
   long long lastSeq() const { return lastSeqAny_; }

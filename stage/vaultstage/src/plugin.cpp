@@ -7,7 +7,9 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <memory>
+#include <mutex>
 #include <string>
 
 #include "bridge.h"
@@ -60,19 +62,33 @@ std::string Narrow(const std::wstring& w) {
   return s;
 }
 
+// One lock for every event: numbering (Stage::event) and queueing happen together, so "n" in the events file
+// only ever goes up even though two threads emit (main loop + IO-thread keepalive). Lock order: g_emitM, then
+// the bridge's queue lock. Never held across Bridge::stop() (which joins the IO thread).
+std::mutex g_emitM;
+std::atomic<long long> g_lastTickMs{0};  // UnixMs of the last MainGameLoop; 0 until the loop first runs
+long long g_lastKeepaliveMs = 0;         // IO thread only
+constexpr long long kStallAfterMs = 1000;
+
 void SetState(const char* s) {
-  if (!g_stage || g_stage->state == s) return;
+  std::lock_guard<std::mutex> g(g_emitM);
+  if (!g_stage || g_stopped || g_stage->state == s) return;
   g_stage->state = s;
   g_bridge.pushEvent(g_stage->event("stage.state", std::string("\"state\":\"") + s + "\""));
   g_bridge.log(std::string("state ") + s);
 }
 
 void OnMainGameLoop() {
-  if (!g_stage || g_stopped) return;
+  if (!g_stage) return;
+  std::lock_guard<std::mutex> g(g_emitM);
+  if (g_stopped) return;
   if (!g_mainThread) {
     g_mainThread = GetCurrentThreadId();
     g_bridge.log("main loop running on thread " + std::to_string(g_mainThread));
   }
+  long long nowMs = UnixMs();
+  long long last = g_lastTickMs.exchange(nowMs);
+  if (last && nowMs - last > kStallAfterMs) g_bridge.log("main loop resumed after " + std::to_string(nowMs - last) + " ms");
   if (!g_helloSent) {
     g_helloSent = true;
     g_bridge.pushEvent(g_stage->hello());
@@ -90,21 +106,38 @@ void OnMainGameLoop() {
   }
 }
 
-void Stop(const char* why) {
+// IO thread, once per poll: while the main loop is silent (loading screen, hang), keep the stage visibly alive
+// once a second with a "stalled" heartbeat. Reads only atomics and the clock; touches no game objects.
+void OnIoTick() {
+  long long last = g_lastTickMs.load();
+  if (!last) return;  // the loop hasn't started yet: nothing to vouch for
+  long long nowMs = UnixMs();
+  if (nowMs - last <= kStallAfterMs || nowMs - g_lastKeepaliveMs < 1000) return;
+  std::lock_guard<std::mutex> g(g_emitM);
   if (g_stopped || !g_stage) return;
-  g_bridge.pushEvent(g_stage->event("stage.bye", std::string("\"why\":\"") + why + "\""));
-  g_stopped = true;
+  g_lastKeepaliveMs = nowMs;
+  g_bridge.pushEvent(g_stage->stalledBeat(nowMs - last));
+}
+
+void Stop(const char* why) {
+  {
+    std::lock_guard<std::mutex> g(g_emitM);
+    if (g_stopped || !g_stage) return;
+    g_bridge.pushEvent(g_stage->event("stage.bye", std::string("\"why\":\"") + why + "\""));
+    g_stopped = true;
+  }
   g_bridge.stop();
 }
 
 void OnMessage(NVSEMessagingInterface::Message* msg) {
   switch (msg->type) {
     case NVSEMessagingInterface::kMessage_MainGameLoop: OnMainGameLoop(); break;
+    case NVSEMessagingInterface::kMessage_PreLoadGame: SetState("LOADING"); break;
     case NVSEMessagingInterface::kMessage_PostLoadGame:
       // the bool is passed as the pointer value itself: Dispatch_Message(..., (void*)bLoadSucceeded, 1, ...)
       // (ref/xNVSE/nvse/nvse/Serialization.cpp:763)
       if (msg->data != nullptr) SetState("VAULT");
-      else if (g_stage) g_bridge.log("PostLoadGame: load failed or no data");
+      else { SetState("BOOT"); g_bridge.log("PostLoadGame: load failed"); }
       break;
     case NVSEMessagingInterface::kMessage_NewGame: SetState("VAULT"); break;
     case NVSEMessagingInterface::kMessage_ExitToMainMenu: SetState("BOOT"); break;
@@ -156,6 +189,7 @@ bool NVSEPlugin_Load(const NVSEInterface* nvse) {
 
   g_stage = std::make_unique<vs::Stage>(BootId(), vs::Clock{UnixMs, SinceBoot});
   g_stage->plugins = ListPlugins(pluginDir);
+  g_bridge.setTick(OnIoTick);
   if (!g_bridge.start(pluginDir + L"VaultStage\\")) return false;
   g_bridge.log(std::string("VaultStage ") + vs::kVersion + " loaded, protocol " + std::to_string(vs::kProtocol) +
                ", xNVSE " + std::to_string(nvse->nvseVersion) + ", root " + root);

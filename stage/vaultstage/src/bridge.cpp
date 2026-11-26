@@ -80,6 +80,7 @@ void Bridge::pushEvent(std::string line) {
 void Bridge::run() {
   while (!stop_) {
     readCommands();
+    if (tick_) tick_();
     writeEvents();
     Sleep(pollMs_);
   }

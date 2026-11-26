@@ -27,6 +27,11 @@ std::string Stage::heartbeat(double fps) {
   return event("hb", f);
 }
 
+std::string Stage::stalledBeat(long long stalledMs) {
+  return event("hb", "\"state\":" + json::quote(state) + ",\"fps\":0,\"last_seq\":" + std::to_string(lastSeqAny_) +
+                         ",\"stalled_ms\":" + std::to_string(stalledMs));
+}
+
 std::string Stage::hello() {
   std::string p = "[";
   for (size_t i = 0; i < plugins.size(); i++) { if (i) p += ","; p += json::quote(plugins[i]); }

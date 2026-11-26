@@ -139,6 +139,14 @@ link.on("stage.found", (e: StageEvent) => {
   if (PREFS.openOnStage && clients.size === 0 && Date.now() - lastWindowOpen > 60_000) openWindow(localUrl());
   if (obs.cardUp && obs.cfg.auto && e.state === "VAULT") obs.cardOff("the stage is back in the Vault").catch((er) => alert("warn", "OBS: " + String(er.message ?? er)));
 });
+link.on("stage.stalled", (x: { stalledMs: number; state: string }) => {
+  alert("error", `stage stalled: game loop silent for ${Math.round(x.stalledMs / 1000)} s (state ${x.state}), the game is hung`);
+  if (obs.cfg.auto && obs.status === "connected") obs.cardOn("the game froze").catch((e) => alert("warn", "OBS: " + String(e.message ?? e)));
+});
+link.on("stage.unstalled", (e: StageEvent) => {
+  alert("info", `stage game loop running again (state ${e.state})`);
+  if (obs.cardUp && obs.cfg.auto && e.state === "VAULT") obs.cardOff("the game is running again").catch((er) => alert("warn", "OBS: " + String(er.message ?? er)));
+});
 link.on("stage.restarted", () => { alert("warn", "stage restarted (new game session)"); handshake(); });
 link.on("warn", (t: string) => alert("warn", t));
 
@@ -182,7 +190,7 @@ function brief(): string {
   const s = snapshot();
   const L: string[] = [];
   L.push(`TOWER BRIEF (new-vegas-shelter) ${new Date().toLocaleString()}`);
-  L.push(`stage: ${s.stage.installed ? (s.stage.alive ? "connected" : "LOST") : "NOT INSTALLED (no VaultStage folder yet)"} state=${s.stage.state}${s.stage.hb ? ` fps=${s.stage.hb.fps} boot=${s.stage.hb.boot}` : ""}${s.stage.hello ? ` VaultStage ${s.stage.hello.vaultstage}` : ""}`);
+  L.push(`stage: ${s.stage.installed ? (s.stage.alive ? (link.stageStalled ? "STALLED" : "connected") : "LOST") : "NOT INSTALLED (no VaultStage folder yet)"} state=${s.stage.state}${s.stage.hb?.stalled_ms ? ` loop silent ${Math.round(Number(s.stage.hb.stalled_ms) / 1000)} s` : ""}${s.stage.hb ? ` fps=${s.stage.hb.fps} boot=${s.stage.hb.boot}` : ""}${s.stage.hello ? ` VaultStage ${s.stage.hello.vaultstage}` : ""}`);
   L.push(`chat: twitch=${s.chat.mode} youtube=${s.chat.youtube.enabled ? "on" : "off"} lines=${s.chat.stats.lines} enlisted=${s.desk.enlisted} bot sent=${s.chat.bot.sent} dropped=${s.chat.bot.dropped} budget=${s.chat.bot.budgetLeft}`);
   L.push(`vault: campaign ${s.vault.campaign}, ${s.vault.dwellers} dwellers, caps ${s.vault.caps}; tiers ${s.vault.byTier.map((t) => `T${t.tier} ${t.dwellers}/${t.waiting}w`).join(" ")}; next: ${s.vault.next.aiOnly ? "AI-only" : "T" + s.vault.next.tier} (${s.vault.next.why})`);
   for (const m of s.missions.slice(0, 3)) L.push(`mission ${m.id} T${m.tier} ${m.status}${m.result ? " " + m.result : ""} squad=${m.squad.map((x) => x.name).join(",")}${m.mvp ? " mvp=" + m.mvp : ""}`);

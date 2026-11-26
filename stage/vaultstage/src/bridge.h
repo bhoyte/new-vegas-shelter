@@ -21,6 +21,8 @@ class Bridge {
   void pushEvent(std::string line);    // main thread (or anywhere); one JSON object, no newline
 
   void log(const std::string& text);   // VaultStage.log, any thread
+  // Called on the IO thread once per poll (before writing events). Must touch no game objects.
+  void setTick(void (*tick)()) { tick_ = tick; }
   std::wstring dir() const { return dir_; }
 
  private:
@@ -32,6 +34,7 @@ class Bridge {
   long long cmdOffset_ = 0;
   std::string partial_;
   void* evt_ = nullptr;  // HANDLE, kept open for the session (shared read so Tower can tail it)
+  void (*tick_)() = nullptr;
   std::thread thread_;
   std::atomic<bool> stop_{false};
   std::mutex inM_, outM_, logM_;
