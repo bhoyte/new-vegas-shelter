@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -147,6 +148,68 @@ void OnMessage(NVSEMessagingInterface::Message* msg) {
   }
 }
 
+// ---- S-02a: script commands (rung 2). Main thread only (called from onCommand in the MainGameLoop drain). ----
+NVSEConsoleInterface* g_console = nullptr;
+NVSEScriptInterface* g_script = nullptr;
+std::map<std::string, void*> g_exprCache;  // compiled expressions (game forms, never freed)
+
+// Structured-exception guards: a bad line during probing fails the command instead of the game. No C++ objects
+// with destructors inside __try. The game may still be left in a bad state after an exception: log it loudly.
+int SehRun(const char* line, bool* ok) {
+  __try {
+    *ok = g_console->version >= 3 && g_console->RunScriptLine2 ? g_console->RunScriptLine2(line, nullptr, true)
+                                                              : g_console->RunScriptLine(line, nullptr);
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+int SehCompile(const char* expr, void** out) {
+  __try { *out = g_script->CompileExpression(expr); return 0; }
+  __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+int SehCall(void* script, Element* r, bool* ok) {
+  __try { *ok = g_script->CallFunction(script, nullptr, nullptr, r, 0); return 0; }
+  __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+int SehReadForm(const void* form, unsigned* id, int* type) {
+  __try {
+    *id = *(const unsigned*)((const char*)form + kTESForm_FormID);      // nvse_abi.h: TESForm.h:19-27
+    *type = *(const unsigned char*)((const char*)form + kTESForm_FormType);
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+std::string Hex(int code) { char b[16]; snprintf(b, sizeof b, "0x%08X", (unsigned)code); return b; }
+
+bool ScriptRun(const std::string& line, std::string& err) {
+  bool ok = false;
+  if (int ex = SehRun(line.c_str(), &ok)) { err = "exception " + Hex(ex); g_bridge.log("script.run EXCEPTION " + Hex(ex) + ": " + line); return false; }
+  if (!ok) err = "the line did not run (unknown command or bad syntax)";
+  return ok;
+}
+
+bool ScriptEval(const std::string& expr, vs::EvalResult& out, std::string& err) {
+  void* script = nullptr;
+  auto it = g_exprCache.find(expr);
+  if (it != g_exprCache.end()) script = it->second;
+  else {
+    if (int ex = SehCompile(expr.c_str(), &script)) { err = "exception " + Hex(ex) + " compiling"; g_bridge.log("script.eval compile EXCEPTION: " + expr); return false; }
+    if (!script) { err = "does not compile"; return false; }
+    if (g_exprCache.size() < 2000) g_exprCache[expr] = script;
+  }
+  Element r{};
+  r.type = 0;
+  bool ok = false;
+  if (int ex = SehCall(script, &r, &ok)) { err = "exception " + Hex(ex); g_bridge.log("script.eval EXCEPTION " + Hex(ex) + ": " + expr); return false; }
+  out.type = r.type;
+  if (r.type == 1) out.num = r.num;
+  if (r.type == 2) {
+    if (!r.form) { out.formId = 0; }
+    else if (int ex = SehReadForm(r.form, &out.formId, &out.formType)) { err = "exception " + Hex(ex) + " reading the form"; return false; }
+  }
+  if (r.type == 3 && r.str) out.str = r.str;  // copied, not freed (see nvse_abi.h Element)
+  if (!ok) err = "the expression did not evaluate";
+  return ok;
+}
+
 std::vector<std::string> ListPlugins(const std::wstring& pluginDir) {
   std::vector<std::string> out;
   WIN32_FIND_DATAW fd;
@@ -165,7 +228,7 @@ extern "C" {
 bool NVSEPlugin_Query(const NVSEInterface* nvse, PluginInfo* info) {
   info->infoVersion = PluginInfo::kInfoVersion;
   info->name = "VaultStage";
-  info->version = 1;  // 0.1.0
+  info->version = 2;  // 0.2.0
   if (nvse->isEditor) return false;  // game only
   if (nvse->runtimeVersion != RUNTIME_VERSION_1_4_0_525) return false;  // the decomp's and our pinned exe
   if (nvse->isNogore) return false;
@@ -189,8 +252,14 @@ bool NVSEPlugin_Load(const NVSEInterface* nvse) {
 
   g_stage = std::make_unique<vs::Stage>(BootId(), vs::Clock{UnixMs, SinceBoot});
   g_stage->plugins = ListPlugins(pluginDir);
+  g_console = (NVSEConsoleInterface*)nvse->QueryInterface(kInterface_Console);
+  g_script = (NVSEScriptInterface*)nvse->QueryInterface(kInterface_Script);
+  if (g_console) g_stage->scripts.run = ScriptRun;
+  if (g_script && g_script->CompileExpression && g_script->CallFunction) g_stage->scripts.eval = ScriptEval;
   g_bridge.setTick(OnIoTick);
   if (!g_bridge.start(pluginDir + L"VaultStage\\")) return false;
+  g_bridge.log(std::string("script.run ") + (g_console ? "on (console v" + std::to_string(g_console->version) + ")" : "OFF") +
+               ", script.eval " + (g_stage->scripts.eval ? "on" : "OFF"));
   g_bridge.log(std::string("VaultStage ") + vs::kVersion + " loaded, protocol " + std::to_string(vs::kProtocol) +
                ", xNVSE " + std::to_string(nvse->nvseVersion) + ", root " + root);
   if (!g_msg->RegisterListener(g_handle, "NVSE", OnMessage)) {

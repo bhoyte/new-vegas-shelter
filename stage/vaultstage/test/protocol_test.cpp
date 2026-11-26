@@ -116,6 +116,39 @@ int main() {
     CHECK(next.getNum("n") == k.getNum("n") + 1);
   }
 
+  // script.run / script.eval through a fake host: args, results, errors, refusals
+  {
+    vs::Stage sc("b2", vs::Clock{[&] { return now; }, [&] { return since; }});
+    auto one = [&](const std::string& line) { auto o = sc.onCommand(line); return o.empty() ? json::Value{} : parse(o[0]); };
+    json::Value u = one(R"({"sid":"t","seq":1,"cmd":"script.run","args":{"line":"tgm"}})");
+    CHECK(u.getStr("err") == "unsupported");
+    std::vector<std::string> ran;
+    sc.scripts.run = [&](const std::string& l, std::string& err) { ran.push_back(l); if (l == "bogus") { err = "nope"; return false; } return true; };
+    sc.scripts.eval = [&](const std::string& e, vs::EvalResult& r, std::string& err) {
+      if (e == "player") { r.type = 2; r.formId = 0x14; r.formType = 0x3B; return true; }
+      if (e == "player.GetPos X") { r.type = 1; r.num = -70420.5; return true; }
+      if (e == "GetName") { r.type = 3; r.str = "Courier \"6\""; return true; }
+      err = "does not compile"; return false;
+    };
+    json::Value ok = one(R"({"sid":"t","seq":2,"cmd":"script.run","args":{"line":"player.moveto GSMarker"}})");
+    CHECK(ok.get("ok")->b && ran.size() == 1 && ran[0] == "player.moveto GSMarker" && ok.get("data")->get("us"));
+    json::Value bad = one(R"({"sid":"t","seq":3,"cmd":"script.run","args":{"line":"bogus"}})");
+    CHECK(!bad.get("ok")->b && bad.getStr("err") == "nope");
+    json::Value f = one(R"({"sid":"t","seq":4,"cmd":"script.eval","args":{"expr":"player"}})");
+    CHECK(f.get("ok")->b && f.get("data")->getStr("type") == "form" && f.get("data")->getStr("form_id") == "00000014" && f.get("data")->getNum("form_type") == 0x3B);
+    json::Value n = one(R"({"sid":"t","seq":5,"cmd":"script.eval","args":{"expr":"player.GetPos X"}})");
+    CHECK(n.get("data")->getStr("type") == "number" && n.get("data")->getNum("num") == -70420.5);
+    json::Value s3 = one(R"({"sid":"t","seq":6,"cmd":"script.eval","args":{"expr":"GetName"}})");
+    CHECK(s3.get("data")->getStr("str") == "Courier \"6\"");
+    json::Value e = one(R"({"sid":"t","seq":7,"cmd":"script.eval","args":{"expr":"1 +"}})");
+    CHECK(!e.get("ok")->b && e.getStr("err") == "does not compile");
+    json::Value miss = one(R"({"sid":"t","seq":8,"cmd":"script.eval","args":{}})");
+    CHECK(miss.getStr("err") == "args.expr required");
+    sc.state = "LOADING";
+    json::Value l = one(R"({"sid":"t","seq":9,"cmd":"script.run","args":{"line":"tgm"}})");
+    CHECK(l.getStr("err") == "loading" && ran.size() == 2);  // refused, not run
+  }
+
   std::printf("protocol_test: %d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

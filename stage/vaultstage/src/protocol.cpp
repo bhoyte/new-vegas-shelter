@@ -83,6 +83,38 @@ std::vector<std::string> Stage::onCommand(const std::string& line) {
     out.push_back(hello());
     return out;
   }
+  if (cmd == "script.run" || cmd == "script.eval") {
+    bool isRun = cmd == "script.run";
+    std::string text = args ? args->getStr(isRun ? "line" : "expr") : "";
+    if (text.empty()) { out.push_back(ack(sid, seq, cmd, false, isRun ? "args.line required" : "args.expr required")); return out; }
+    if (text.size() > 4000) { out.push_back(ack(sid, seq, cmd, false, "too long (4000 chars max)")); return out; }
+    if (state == "LOADING") { out.push_back(ack(sid, seq, cmd, false, "loading")); return out; }
+    if (isRun ? !scripts.run : !scripts.eval) { out.push_back(ack(sid, seq, cmd, false, "unsupported")); return out; }
+    std::string err;
+    double t0 = clock_.sinceBoot();
+    if (isRun) {
+      bool ok = scripts.run(text, err);
+      std::string data = "{\"us\":" + std::to_string((long long)((clock_.sinceBoot() - t0) * 1e6)) + "}";
+      out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "run failed" : err, data));
+      return out;
+    }
+    EvalResult r;
+    bool ok = scripts.eval(text, r, err);
+    long long us = (long long)((clock_.sinceBoot() - t0) * 1e6);
+    std::string data = "{\"us\":" + std::to_string(us);
+    static const char* kTypes[] = {"invalid", "number", "form", "string", "array"};
+    data += ",\"type\":" + json::quote(r.type >= 0 && r.type <= 4 ? kTypes[r.type] : "unknown");
+    if (r.type == 1) data += ",\"num\":" + json::num(r.num);
+    if (r.type == 2) {
+      char hex[16];
+      std::snprintf(hex, sizeof hex, "%08X", r.formId);
+      data += ",\"form_id\":\"" + std::string(hex) + "\",\"form_type\":" + std::to_string(r.formType);
+    }
+    if (r.type == 3) data += ",\"str\":" + json::quote(r.str);
+    data += "}";
+    out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "eval failed" : err, data));
+    return out;
+  }
   out.push_back(ack(sid, seq, cmd, false, "unknown_command"));
   return out;
 }

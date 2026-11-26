@@ -77,6 +77,47 @@ struct NVSEMessagingInterface {  // PluginAPI.h:200-307
   bool (*Dispatch)(PluginHandle sender, UInt32 messageType, void* data, UInt32 dataLen, const char* receiver);
 };
 
+// ---- S-02a: script commands (engine ladder rung 2) --------------------------------------------------------
+enum : UInt32 { kInterface_Script = 6 };  // PluginAPI.h:36-58 (Serialization 0 ... ArrayVar 5, Script 6);
+                                          // handed out by PluginManager.cpp:447-462 (runtime only)
+
+struct NVSEConsoleInterface {  // PluginAPI.h:96-111, kVersion 3
+  UInt32 version;
+  bool (*RunScriptLine)(const char* buf, void* object);
+  // v3: calling ref (or null) and optionally no console output while it runs
+  bool (*RunScriptLine2)(const char* buf, void* callingRefr, bool bSuppressConsoleOutput);
+};
+
+// NVSEArrayVarInterface::Element, PluginAPI.h:389-410: an 8-byte union then a type byte. Read as plain data: we
+// never run its destructor (which would free strings on the game heap, FormHeap_Free, not cited yet).
+struct Element {
+  union {
+    char* str;
+    void* arr;
+    void* form;  // TESForm*
+    double num;
+  };
+  unsigned char type;  // 0 invalid, 1 numeric, 2 form, 3 string, 4 array (PluginAPI.h:399-406)
+};
+static_assert(sizeof(Element) == 16, "Element layout");
+
+struct NVSEScriptInterface {  // PluginAPI.h:585-622 (no version field; runtime only)
+  bool (*CallFunction)(void* funcScript, void* callingObj, void* container, Element* result, unsigned char numArgs, ...);
+  UInt32 (*GetFunctionParams)(void* funcScript, unsigned char* paramTypesOut);
+  void* ExtractArgsEx;            // not used
+  void* ExtractFormatStringArgs;  // not used
+  bool (*CallFunctionAlt)(void* funcScript, void* callingObj, unsigned char numArgs, ...);
+  void* (*CompileScript)(const char* scriptText);
+  void* (*CompileExpression)(const char* expression);  // one line, result via CallFunction
+};
+
+// TESForm field offsets (the only game-object memory VaultStage reads in S-02a).
+// ref/fnv_decomp/include/TESForm.h:19-27: TESForm (size 0x18) after BaseFormComponent's vtable (+0x00):
+// cFormType +0x04, iFormFlags +0x08 (the FUN_00460340 note reads flags at +8), iFormID +0x0C.
+// Agrees with xNVSE GameForms.h:333 (typeID at 004). Probe: `script.eval player` must return form 0x14.
+constexpr unsigned kTESForm_FormType = 0x04;
+constexpr unsigned kTESForm_FormID = 0x0C;
+
 struct PluginInfo {  // PluginAPI.h:1306-1316
   enum : UInt32 { kInfoVersion = 1 };
   UInt32 infoVersion;

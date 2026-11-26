@@ -12,7 +12,20 @@
 namespace vs {
 
 constexpr int kProtocol = 3;
-constexpr const char* kVersion = "0.1.0";
+constexpr const char* kVersion = "0.2.0";  // 0.2.0: script.run / script.eval (S-02a)
+
+// The game side of script.run / script.eval (plugin.cpp: xNVSE console + script interfaces; tests: a fake).
+struct EvalResult {
+  int type = 0;  // 0 invalid, 1 number, 2 form, 3 string, 4 array (Element types)
+  double num = 0;
+  unsigned formId = 0;
+  int formType = 0;
+  std::string str;
+};
+struct ScriptHost {
+  std::function<bool(const std::string& line, std::string& err)> run;
+  std::function<bool(const std::string& expr, EvalResult& out, std::string& err)> eval;
+};
 
 struct Clock {
   std::function<long long()> unixMs;  // wall clock, for "ts" and "expires"
@@ -34,6 +47,7 @@ class Stage {
   // Envelope {"ev","n","boot","t","ts", ...fields}; fields is a JSON object body without braces (may be empty).
   std::string event(const std::string& ev, const std::string& fields = "");
 
+  ScriptHost scripts;  // empty = script.* refused ("unsupported")
   std::string state = "BOOT";  // BOOT (main menu) -> LOADING (save loading) -> VAULT (a save is loaded) in S-01
   std::vector<std::string> plugins;  // reported in stage.hello
   std::string lastError;
