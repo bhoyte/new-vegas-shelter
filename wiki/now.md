@@ -57,7 +57,10 @@
 - Plan: [`spikes/S-02-squad-fight.md`](spikes/S-02-squad-fight.md), six sub-steps. **S-02a done:** VaultStage 0.2.0
   `script.run` / `script.eval` (xNVSE console + script interfaces, rung 2). In game 7/7: `eval player` = 0x14 (form
   offset proven), run + eval close the loop, eval ~9 us. Found: the console path acks unknown commands as ok.
-- Next: S-02b (move to one vanilla exterior, time the cell load).
+- **First fight on screen** (Goodsprings): 8 NCR troopers vs 6 Powder Gangers spawned from leveled lists with
+  `script.eval PlaceAtMe`; NCR won 8-0. `(BuildRef 255 id)` addresses spawned refs in expressions; JIP `GetKiller`
+  named 2 of 6 killers. `tools/esm-census.py` reads IDs from the ESM.
+- Host direction: fewer failure-state detours, more on-screen progress.
 
 ## Waiting on the host
 1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)

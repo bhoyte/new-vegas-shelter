@@ -17,12 +17,28 @@ Both run on the main thread from the MainGameLoop drain, like every game call.
 | Step | Primitive | Probe (proven when) | Status |
 | :--- | :--- | :--- | :--- |
 | **S-02a** | `script.run {line}` and `script.eval {expr}` commands in VaultStage | `eval player` returns form `0x14`; `eval player.GetPos X` matches the console; `run player.moveto ...` moves the player; cost per call measured; a bad line fails cleanly (ack error, no crash) | **PROVEN 2026-11-26** (below) |
-| S-02b | Mission location: move the focal point (player) to one vanilla exterior; time the cell load (stinger length) | 5 loads timed; keepalives cover them; no `stage.lost` | |
+| S-02b | Mission location: move the focal point (player) to one vanilla exterior; time the cell load (stinger length) | 5 loads timed; keepalives cover them; no `stage.lost` | **dropped as a step** (host, 2026-11-26): fight first; the plugin already logs every load pause, read it when we travel |
 | S-02c | Squad: spawn 6-8 NPCs from vanilla base forms (`PlaceAtMe`), give packages (`AddItem`/`EquipItem`), make them allies | 8 spawned, armed, follow/fight; count vs `iAINumberActorsComplexScene` (engine-facts: 20, unverified) | |
 | S-02d | Hostiles + combat + **kill attribution** (who killed whom; damage) | every death reported with a killer; MVP computed in Tower from `mission.end` | research: xNVSE/JIP death events vs polling |
 | S-02e | Isometric telephoto camera outdoors, readable at 1080p | screenshots at 3 zooms, host reads names | research: script-level camera (`tfc`, JIP/JohnnyGuitar camera commands) before any hook |
 | S-02f | Tower mission machine + autopilot (`mission.load` -> `mission.end` -> results -> next) | 6 missions on autopilot, 0 stalls, 3-5 min each | |
 | later | `VaultShelter.esp`: pool NPC base forms (named dwellers), disable vanilla actors/triggers at the location | named squads instead of vanilla base forms | needs the GECK; after a vanilla-only fight works |
+
+## First fight (2026-11-26, Goodsprings, no travel)
+Host's call: stop planning for failures, put a fight on screen. Done with the two S-02a commands only:
+- IDs from `FalloutNV.esm` via `tools/esm-census.py` (read-only, 0.5 s, 4,442 NPC_/WEAP/LVLN records with editor
+  IDs, names, factions; `.agent/out/census-fnv.json`). Leveled lists chosen so each spawn rolls its own gear:
+  **`VarNCRTrooper` (`001543DF`)** and **`VarPowderGangerAll` (`00154419`)**; vanilla factions are already enemies.
+- `script.run tgm`, then 8 x `script.eval player.PlaceAtMe VarNCRTrooper 1 400 2` and 6 x
+  `... VarPowderGangerAll 1 1800 0`: each returned its new actor ref (`FF00131C`...), 0.6-9.5 ms per spawn, 60 fps.
+- They fought on their own (host AFK; screenshots `ScreenShot0/1.png` in the game root). **Result: 8/8 NCR alive
+  (two at 48/50 HP), 6/6 gangers dead.**
+- **Runtime refs in expressions:** `FF00131C.GetDead` does not compile (scripts name things by editor ID);
+  **`(BuildRef 255 4892).GetDead` works** (xNVSE `BuildRef modIndex formID`; 4892 = 0x131C). `BuildRef(255, 4892)`
+  and `GetDead (BuildRef ...)` don't.
+- **Kill attribution, first look:** JIP `(BuildRef ...).GetKiller` named the killer for **2 of 6** dead gangers (both NCR
+  troopers); 4 returned none (cause unknown: maybe their own dynamite). Health via `GetAV Health` works (negative
+  when dead). So: deaths are easy; "who killed whom" needs more than `GetKiller` (S-02d).
 
 ## S-02a design
 - Commands (stage protocol v3): `script.run {line}` -> ack ok/err; `script.eval {expr}` -> ack `data: {type, num?,
