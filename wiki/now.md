@@ -65,6 +65,9 @@
   from ~1700 up. Tower has **Overhead** and **Leap back to the player** (control window, `POST /api/cam`); defaults now
   2200 up / 55 deg, no fall, HUD hidden. The game won't render in the background (one hard freeze): frames come from
   the host's Print Screen until a second monitor arrives.
+- **Crash on the 8 vs 8 attempt:** deleting the last fight's actors and spawning new ones right away reused a freed
+  ref ID and the game crashed in cell processing (VaultStage not on the stack). Rule for now: only `Disable` in a
+  live session. Next steps to discuss with the host.
 
 ## Waiting on the host
 1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)

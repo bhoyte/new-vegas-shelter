@@ -64,6 +64,16 @@ Host's call: stop planning for failures, put a fight on screen. Done with the tw
   nothing falls; HUD hidden with `tm`) and `leap` (free camera off, player back, level, fov 75, HUD back). `tfc` and
   `tm` are toggles with no state query, so Tower remembers what it set (`data/cam.json`).
 
+## Crash: delete, then spawn at once (2026-11-26, 8 vs 8 attempt)
+Sequence: `Disable` + `MarkForDelete` the last fight's 8 refs, `leap`, read the player's position, then the first
+`PlaceAtMe VarNCRTrooper` returned **`FF001315`, the ID of a ref just marked for deletion**; ~2 s later the game
+crashed: `EXCEPTION_ACCESS_VIOLATION` on the main thread at `0x0040117A`, inside cell processing (stack: Goodsprings
+`TESObjectCELL`, `GridCellArray`, `NiCamera`). VaultStage is not on the stack; every command was acked. Log:
+[`S-02-runs/2026-11-26-crash-markfordelete-then-spawn.log`](S-02-runs/2026-11-26-crash-markfordelete-then-spawn.log).
+**Hypothesis (unproven):** the game recycled the freed ID while the deletion was still pending in the cell. The first
+cleanup didn't crash (nothing spawned right after). **Rule until disproven:** in a live session only `Disable`;
+delete at a safe point (cell change), or reuse refs instead of respawning.
+
 ## S-02a design
 - Commands (stage protocol v3): `script.run {line}` -> ack ok/err; `script.eval {expr}` -> ack `data: {type, num?,
   form_id?, form_type?, str?}`. Only from Tower (local file); both refused while `LOADING`.
