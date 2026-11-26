@@ -33,6 +33,8 @@ is also sent as a `stage.state {state}` event.
 | `room.prepare` | `room`, `decor_tier`, `dwellers[] {user, name, special, look}` (enable + claim + settle, off camera) | S-07 |
 | `room.show` | `room`, `shot` (`iso` / `closeup{user}`) | S-07 |
 | `room.release` | `room` | S-07 |
+| `script.run` | `line` (console/script line; runs on the main thread; **acks ok even for an unknown command**: verify with `script.eval`); refused while `LOADING`; ack `data {us}` | S-02a |
+| `script.eval` | `expr` (one expression); ack `data {us, type: number/form/string/array/invalid, num?, form_id? (hex), form_type?, str?}`; refused while `LOADING` | S-02a |
 | `mission.load` | `mission_id`, `template` (resolved ids), `squad[] {user, name, special, package, day_labor}` | S-02 |
 | `mission.bell` / `mission.recall` | none | S-02 |
 | `mission.beat` | `beat`, `option`, `actor` (user who acts) | S-04 |

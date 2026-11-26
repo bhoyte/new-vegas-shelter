@@ -86,8 +86,10 @@ async function main() {
         const after = await ev("player.GetAngle Z");
         const got = Number((after.data as any)?.num);
         check(`run player.SetAngle Z ${target}, then eval GetAngle Z`, r1.ok && Math.abs(((got - target + 540) % 360) - 180) < 1, `before ${Number((before.data as any)?.num).toFixed(1)}, after ${got.toFixed(1)}`);
+        // Found in game 2026-11-26: xNVSE's console interface reports success even for an unknown command, so
+        // script.run can't flag a bad line. What we can check: it does no harm and the stage keeps answering.
         const bad = await run("thisisnotacommand 1 2 3");
-        check("run of a bad line fails cleanly", !bad.ok, String(bad.err));
+        check("run of a bad line: no crash (console reports ok even for unknown commands)", bad.ev === "ack", `ok=${bad.ok}${bad.err ? " " + bad.err : ""}`);
         const bad2 = await ev("1 +");
         check("eval that doesn't compile fails cleanly", !bad2.ok, String(bad2.err));
         const alive = await ev("player");

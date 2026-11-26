@@ -53,6 +53,12 @@
 - Real OBS card seen: kill -> card up 3.07 s after the last heartbeat (2.07-3.07 s after the kill): worst case on the
   3 s line; **host keeps 1 Hz / 3 s.** Tower's control window has an OBS form again (it had been dropped).
 
+## 2026-11-26: S-02 started; S-02a proven (script commands)
+- Plan: [`spikes/S-02-squad-fight.md`](spikes/S-02-squad-fight.md), six sub-steps. **S-02a done:** VaultStage 0.2.0
+  `script.run` / `script.eval` (xNVSE console + script interfaces, rung 2). In game 7/7: `eval player` = 0x14 (form
+  offset proven), run + eval close the loop, eval ~9 us. Found: the console path acks unknown commands as ok.
+- Next: S-02b (move to one vanilla exterior, time the cell load).
+
 ## Waiting on the host
 1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
 2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.

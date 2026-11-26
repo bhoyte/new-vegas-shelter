@@ -32,6 +32,10 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   value itself (`ref/xNVSE/nvse/nvse/Serialization.cpp:763`). `kMessage_ExitGame` fires on a normal quit (from the
   menu); a Task Manager kill gives no message.
 - With the window unfocused the game runs at ~20 fps (60 focused).
+- **`TESForm::iFormID` is at +0x0C, the form type at +0x04** (decomp `include/TESForm.h:19-27`, xNVSE `GameForms.h:333`):
+  proven by `script.eval player` -> `00000014`, type 59 (S-02a).
+- xNVSE `NVSEConsoleInterface::RunScriptLine2` returns **true for an unknown command**: no error signal from the
+  console path. `CompileExpression` does fail (returns null) on bad syntax. A cached expression evaluates in ~9 us.
 
 ## Version pin
 
