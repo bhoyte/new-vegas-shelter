@@ -38,8 +38,17 @@
   <section class="wide"><h2>Waiting (present, longest wait first)</h2><table id="waiting"></table></section>
   <section><h2>Alerts</h2><pre id="alerts"></pre></section>
   <section class="wide"><h2>Feed</h2><pre id="feed"></pre></section>
-  <section><h2>OBS / Ops</h2>
-    <button onclick="post('/api/obs',{op:'card'})">Card up</button><button onclick="post('/api/obs',{op:'back'})">Card down</button><button onclick="post('/api/ops/restart',{})">Restart Tower</button>
+  <section><h2>OBS</h2>
+    <div id="obsInfo" class="muted"></div>
+    <div style="margin:6px 0">URL <input id="obsUrl" style="width:170px" value="ws://127.0.0.1:4455"></div>
+    <div style="margin:6px 0">Password <input id="obsPw" type="password" style="width:150px" placeholder="(unchanged)" autocomplete="off"></div>
+    <div style="margin:6px 0">Card scene <select id="obsCard" style="width:170px"></select></div>
+    <div style="margin:6px 0"><label><input id="obsAuto" type="checkbox" checked style="width:auto"> card up by itself when the game stops answering</label></div>
+    <button onclick="obsSave()">Connect / save</button><button onclick="post('/api/obs',{op:'card'})">Card up</button><button onclick="post('/api/obs',{op:'back'})">Card down</button>
+    <p class="muted">Password: OBS &gt; Tools &gt; WebSocket Server Settings &gt; Show Connect Info. It stays on this PC (tower/data/obs.json) and never shows in the API.</p>
+  </section>
+  <section><h2>Ops</h2>
+    <button onclick="post('/api/ops/restart',{})">Restart Tower</button>
     <pre id="ops"></pre></section>
 </main>
 <script>
@@ -53,6 +62,21 @@ async function post(u, body) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) addFeed("ERROR " + u + ": " + (j.error || r.status));
   return j;
+}
+// OBS: the password field is only sent when typed in (empty = keep the saved one)
+let obsFormFilled = false;
+function obsSave() {
+  const body = { op: "setup", url: $("obsUrl").value.trim(), card: $("obsCard").value, auto: $("obsAuto").checked };
+  if ($("obsPw").value) body.password = $("obsPw").value;
+  post("/api/obs", body).then((j) => { $("obsPw").value = ""; if (j && j.obs) addFeed("OBS: " + j.obs.status); });
+}
+function renderObs(o) {
+  $("obsInfo").textContent = `${o.status}${o.error ? " (" + o.error + ")" : ""}${o.cardUp ? " · CARD UP" : ""}${o.status === "connected" && !o.cardExists ? " · card scene not found in OBS" : ""}`;
+  if (!obsFormFilled) { obsFormFilled = true; $("obsUrl").value = o.url || $("obsUrl").value; $("obsAuto").checked = o.auto !== false; }
+  const sel = $("obsCard"), want = sel.value || o.card;
+  const names = o.scenes && o.scenes.length ? o.scenes : [o.card].filter(Boolean);
+  const html = names.map((n) => `<option${n === want ? " selected" : ""}>${esc(n)}</option>`).join("");
+  if (sel.dataset.html !== html) { sel.dataset.html = html; sel.innerHTML = html; }
 }
 function draft() { const tier = $("tier").value; post("/api/vault/draft", { size: Number($("size").value), ...(tier ? { tier: Number(tier) } : {}) }); }
 function liveMission() { return S && S.missions.find((m) => m.status === "drafted"); }
@@ -70,6 +94,7 @@ function render(s) {
   $("stage").textContent = "stage " + s.stage.state; $("stage").className = "pill " + (s.stage.alive ? "ok" : s.stage.installed ? "bad" : "warn");
   $("chatp").textContent = `chat ${s.chat.mode}${s.chat.youtube.enabled ? " + YT" : ""} · bot ${s.chat.bot.sent} sent, budget ${s.chat.bot.budgetLeft}`; $("chatp").className = "pill " + (s.chat.mode === "off" ? "" : "ok");
   $("obsp").textContent = "obs " + s.obs.status + (s.obs.cardUp ? " CARD UP" : ""); $("obsp").className = "pill " + (s.obs.cardUp ? "bad" : s.obs.status === "connected" ? "ok" : "");
+  renderObs(s.obs);
   $("camp").textContent = `campaign ${s.vault.campaign} · ${s.vault.dwellers} dwellers · caps ${s.vault.caps}`;
   $("tiers").innerHTML = "<tr><th>Tier</th><th>Package</th><th>Dwellers</th><th>Present</th><th>Waiting</th></tr>" + s.vault.byTier.map((x) => `<tr><td>T${x.tier}</td><td>${esc(x.package)}</td><td>${x.dwellers}</td><td>${x.present}</td><td>${x.waiting}</td></tr>`).join("");
   $("next").textContent = "next: " + (s.vault.next.aiOnly ? "AI-only" : "T" + s.vault.next.tier) + " (" + s.vault.next.why + ")";
