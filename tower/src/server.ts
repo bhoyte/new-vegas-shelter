@@ -115,18 +115,31 @@ link.on("event", (e: StageEvent) => {
       alert("warn", `mission.end not applied: ${(err as Error).message}`);
     }
   }
+  if (e.ev === "stage.hello") {
+    stageHello = e;
+    alert("info", `stage hello: VaultStage ${e.vaultstage} protocol ${e.protocol}, ${e.game} ${e.exe}, state ${e.state}, plugins ${(e.plugins as string[] | undefined)?.join(" ") ?? "?"}`);
+    if (e.protocol !== 3) alert("error", `stage speaks protocol ${e.protocol}, Tower speaks 3`);
+  }
+  // after a crash the stage comes back at the main menu (BOOT); the card comes down once a save is loaded
+  if (e.ev === "stage.state" && e.state === "VAULT" && obs.cardUp && obs.cfg.auto) obs.cardOff("the stage is back in the Vault").catch((er) => alert("warn", "OBS: " + String(er.message ?? er)));
 });
+// handshake (stage-protocol.md): whenever the stage appears or restarts, ask who it is
+let stageHello: StageEvent | null = null;
+function handshake() {
+  link.send("sys.hello", {}, { timeoutMs: 5000 }).then((a) => { if (!a.ok) alert("warn", `sys.hello: ${a.err}`); });
+}
 link.on("stage.lost", () => {
   alert("warn", "stage lost (no heartbeat for 3 s)");
   if (obs.cfg.auto && obs.status === "connected") obs.cardOn("the game stopped answering").catch((e) => alert("warn", "OBS: " + String(e.message ?? e)));
 });
 link.on("stage.found", (e: StageEvent) => {
   alert("info", `stage connected (state ${e.state})`);
+  handshake();
   // pop the control window open when the game connects and nobody is watching Tower (host pref)
   if (PREFS.openOnStage && clients.size === 0 && Date.now() - lastWindowOpen > 60_000) openWindow(localUrl());
   if (obs.cardUp && obs.cfg.auto && e.state === "VAULT") obs.cardOff("the stage is back in the Vault").catch((er) => alert("warn", "OBS: " + String(er.message ?? er)));
 });
-link.on("stage.restarted", () => alert("warn", "stage restarted (new game session)"));
+link.on("stage.restarted", () => { alert("warn", "stage restarted (new game session)"); handshake(); });
 link.on("warn", (t: string) => alert("warn", t));
 
 // ---- views ------------------------------------------------------------------------------------
@@ -134,7 +147,7 @@ function snapshot() {
   const now = Date.now();
   return {
     tower: { started: TOWER_STARTED, port: PORT, supervised: SUPERVISED },
-    stage: { installed: link.installed, alive: link.stageAlive, state: stageState(), dir: STAGE_DIR, hb: link.lastHb },
+    stage: { installed: link.installed, alive: link.stageAlive, state: stageState(), dir: STAGE_DIR, hb: link.lastHb, hello: stageHello },
     vault: vault.summary(now),
     waiting: vault.waiting(now).slice(0, 40).map((d) => ({ handle: d.handle, tier: d.tier, job: d.job, vr: d.vr, waitedS: Math.round((now - (d.lastMissionAt ?? d.enlistedAt)) / 1000) })),
     missions: vault.missions(8),
@@ -169,7 +182,7 @@ function brief(): string {
   const s = snapshot();
   const L: string[] = [];
   L.push(`TOWER BRIEF (new-vegas-shelter) ${new Date().toLocaleString()}`);
-  L.push(`stage: ${s.stage.installed ? (s.stage.alive ? "connected" : "LOST") : "NOT INSTALLED (no VaultStage folder yet)"} state=${s.stage.state}`);
+  L.push(`stage: ${s.stage.installed ? (s.stage.alive ? "connected" : "LOST") : "NOT INSTALLED (no VaultStage folder yet)"} state=${s.stage.state}${s.stage.hb ? ` fps=${s.stage.hb.fps} boot=${s.stage.hb.boot}` : ""}${s.stage.hello ? ` VaultStage ${s.stage.hello.vaultstage}` : ""}`);
   L.push(`chat: twitch=${s.chat.mode} youtube=${s.chat.youtube.enabled ? "on" : "off"} lines=${s.chat.stats.lines} enlisted=${s.desk.enlisted} bot sent=${s.chat.bot.sent} dropped=${s.chat.bot.dropped} budget=${s.chat.bot.budgetLeft}`);
   L.push(`vault: campaign ${s.vault.campaign}, ${s.vault.dwellers} dwellers, caps ${s.vault.caps}; tiers ${s.vault.byTier.map((t) => `T${t.tier} ${t.dwellers}/${t.waiting}w`).join(" ")}; next: ${s.vault.next.aiOnly ? "AI-only" : "T" + s.vault.next.tier} (${s.vault.next.why})`);
   for (const m of s.missions.slice(0, 3)) L.push(`mission ${m.id} T${m.tier} ${m.status}${m.result ? " " + m.result : ""} squad=${m.squad.map((x) => x.name).join(",")}${m.mvp ? " mvp=" + m.mvp : ""}`);

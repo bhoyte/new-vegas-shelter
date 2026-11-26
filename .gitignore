@@ -11,3 +11,6 @@ node_modules/
 *.log
 # Reference sources (cloned, read-only): xNVSE plugin API, fnv_decomp
 ref/
+
+# VaultStage build output
+stage/vaultstage/build/

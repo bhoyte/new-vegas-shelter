@@ -1,0 +1,111 @@
+// Native tests for the protocol layer (no game): build\protocol_test.exe, run by tools\build-vaultstage.cmd.
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "json.h"
+#include "protocol.h"
+
+static int g_fail = 0, g_pass = 0;
+#define CHECK(cond)                                                    \
+  do {                                                                 \
+    if (cond) g_pass++;                                                \
+    else { g_fail++; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); } \
+  } while (0)
+
+static json::Value parse(const std::string& s) {
+  json::Value v;
+  bool ok = json::Parser(s).parse(v);
+  if (!ok) std::printf("  (parse failed: %s)\n", s.c_str());
+  return v;
+}
+
+int main() {
+  long long now = 1795000000000LL;  // ms
+  double since = 0;
+  vs::Stage st("b00t1d00", vs::Clock{[&] { return now; }, [&] { return since; }});
+
+  // json round trip, escapes, unicode, nesting
+  {
+    json::Value v = parse(R"({"a":"x\"y\\z\né😀","b":[1,2.5,-3e2,true,null],"c":{"d":{}}})");
+    CHECK(v.getStr("a") == "x\"y\\z\n\xC3\xA9\xF0\x9F\x98\x80");
+    CHECK(v.get("b") && v.get("b")->arr.size() == 5 && v.get("b")->arr[2].num == -300);
+    CHECK(json::dump(*v.get("b")) == "[1,2.5,-300,true,null]");
+    json::Value bad;
+    CHECK(!json::Parser("{\"a\":1,}").parse(bad));
+    CHECK(!json::Parser("{\"a\":1} junk").parse(bad));
+    CHECK(!json::Parser("{\"a\":\"unterminated}").parse(bad));
+    CHECK(json::quote("a\x01") == "\"a\\u0001\"");
+  }
+
+  // envelope: ev, n increasing, boot, t, ts
+  {
+    since = 1.5;
+    json::Value e = parse(st.hello());
+    CHECK(e.getStr("ev") == "stage.hello");
+    CHECK(e.getNum("n") == 1);
+    CHECK(e.getStr("boot") == "b00t1d00");
+    CHECK(e.getNum("t") == 1.5);
+    CHECK(e.getNum("ts") == (double)now);
+    CHECK(e.getNum("protocol") == 3);
+    CHECK(e.getStr("state") == "BOOT");
+    CHECK(e.getStr("game") == "fnv");
+  }
+
+  // sys.ping: ack (ok, echo, state) then pong
+  {
+    auto out = st.onCommand(R"({"sid":"s1","seq":1,"cmd":"sys.ping","args":{"echo":{"k":[1,"two"]}},"expires":1795000010})");
+    CHECK(out.size() == 2);
+    json::Value a = parse(out[0]);
+    CHECK(a.getStr("ev") == "ack" && a.getStr("sid") == "s1" && a.getNum("seq") == 1 && a.getStr("cmd") == "sys.ping");
+    CHECK(a.get("ok") && a.get("ok")->b);
+    CHECK(a.get("data") && json::dump(*a.get("data")->get("echo")) == R"({"k":[1,"two"]})");
+    CHECK(parse(out[1]).getStr("ev") == "pong");
+    CHECK(st.lastSeq() == 1);
+  }
+
+  // replay of an old seq: ignored; a new sid starts its own sequence
+  {
+    CHECK(st.onCommand(R"({"sid":"s1","seq":1,"cmd":"sys.ping"})").empty());
+    CHECK(st.onCommand(R"({"sid":"s1","seq":0,"cmd":"sys.ping"})").empty());
+    CHECK(st.onCommand(R"({"sid":"s2","seq":1,"cmd":"sys.ping"})").size() == 2);
+  }
+
+  // expired, wrong state, unknown command, bad input
+  {
+    auto e = st.onCommand(R"({"sid":"s1","seq":2,"cmd":"sys.ping","expires":1794999999})");
+    CHECK(e.size() == 1 && parse(e[0]).getStr("err") == "expired" && !parse(e[0]).get("ok")->b);
+    auto w = st.onCommand(R"({"sid":"s1","seq":3,"cmd":"sys.ping","expect_state":"VAULT"})");
+    CHECK(w.size() == 1 && parse(w[0]).getStr("err").find("wrong_state") == 0);
+    st.state = "VAULT";
+    CHECK(st.onCommand(R"({"sid":"s1","seq":4,"cmd":"sys.ping","expect_state":"VAULT"})").size() == 2);
+    auto u = st.onCommand(R"({"sid":"s1","seq":5,"cmd":"room.prepare","args":{}})");
+    CHECK(u.size() == 1 && parse(u[0]).getStr("err") == "unknown_command");
+    auto b = st.onCommand("not json");
+    CHECK(b.size() == 1 && parse(b[0]).getStr("ev") == "error" && parse(b[0]).getStr("code") == "bad_json");
+    auto m = st.onCommand(R"({"cmd":"sys.ping"})");
+    CHECK(m.size() == 1 && parse(m[0]).getStr("code") == "bad_envelope");
+  }
+
+  // sys.hello: ack then stage.hello with the plugin list
+  {
+    st.plugins = {"jip_nvse.dll", "VaultStage.dll"};
+    auto h = st.onCommand(R"({"sid":"s1","seq":6,"cmd":"sys.hello"})");
+    CHECK(h.size() == 2 && parse(h[1]).getStr("ev") == "stage.hello");
+    CHECK(parse(h[1]).get("plugins")->arr.size() == 2);
+    CHECK(parse(h[1]).getStr("state") == "VAULT");
+  }
+
+  // heartbeat: state, fps rounded to 0.1, last_seq, err only when set
+  {
+    json::Value hb = parse(st.heartbeat(59.94));
+    CHECK(hb.getStr("ev") == "hb" && hb.getStr("state") == "VAULT" && hb.getNum("fps") == 59.9 && hb.getNum("last_seq") == 6);
+    CHECK(hb.get("err") != nullptr);  // the "not json" line above set lastError
+    // every event line is one parseable object with a strictly increasing n
+    double lastN = 0;
+    for (int k = 0; k < 5; k++) { double n = parse(st.heartbeat(60)).getNum("n"); CHECK(n > lastN); lastN = n; }
+  }
+
+  std::printf("protocol_test: %d passed, %d failed\n", g_pass, g_fail);
+  return g_fail ? 1 : 0;
+}
