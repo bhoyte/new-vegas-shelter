@@ -61,6 +61,10 @@
   `script.eval PlaceAtMe`; NCR won 8-0. `(BuildRef 255 id)` addresses spawned refs in expressions; JIP `GetKiller`
   named 2 of 6 killers. `tools/esm-census.py` reads IDs from the ESM.
 - Host direction: fewer failure-state detours, more on-screen progress.
+- **Overhead telephoto camera works** (vanilla console: move up/back, pitch down, `fov 30`, `tfc`): fighters readable
+  from ~1700 up. Tower has **Overhead** and **Leap back to the player** (control window, `POST /api/cam`); defaults now
+  2200 up / 55 deg, no fall, HUD hidden. The game won't render in the background (one hard freeze): frames come from
+  the host's Print Screen until a second monitor arrives.
 
 ## Waiting on the host
 1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)

@@ -44,6 +44,26 @@ Host's call: stop planning for failures, put a fight on screen. Done with the tw
   need `BuildRef`. Weapons and limbs weren't tracked separately, but the host checked the street afterwards: nothing
   left (dropped gear and limbs went with their actors).
 
+## Camera, first results (S-02e, 2026-11-26)
+- **Seeing the game:** the host declined screen access to the game window; no plugin has a screenshot command; OBS
+  `GetSourceScreenshot` works (Tower `POST /api/obs/screenshot`) but the cp2077 scene collection's Game Capture
+  doesn't capture New Vegas, and **the game won't render when it isn't the foreground window** (the host's machine
+  froze hard once with the game in the background). So: the host presses Print Screen in game, I read
+  `ScreenShotN.png` from the game root. A second monitor is coming.
+- **Overhead telephoto works with vanilla console commands only** (rung 2): move the player up and back, `SetAngle X`
+  (positive = looking down), `fov 30`, then `tfc` freezes that view without the first-person weapon. JIP/ShowOff
+  `SetCameraTranslate` / `SetCameraRotate` exist but stay untried (no docs reachable: geckwiki sits behind a
+  Cloudflare check).
+- Shot 1 (`tcl`, 2000 back / 1700 up / 40 deg): good angle; the player then fell and died (god mode wasn't on after
+  a restart; `tcl` didn't stop the fall).
+- Shot 2 (`ScreenShot6.png`, 1550 back / 1700 up / 40 deg, fov 30, 4 NCR vs 4 gangers): **fighters readable from
+  above**, bodies clear at mid-frame; problems: the schoolhouse roof filled the bottom third, the HUD was on ("You
+  are crippled": the fall, with 100k health). Fight: NCR 4-0, and **`GetKiller` named all 4 killers** this time.
+- **Tower camera (control window + `POST /api/cam`):** `overhead` (now 2200 up / 55 deg, back = up/tan(pitch) so the
+  view centres on the player's spot; after `tfc` freezes the view the player goes straight back to the ground, so
+  nothing falls; HUD hidden with `tm`) and `leap` (free camera off, player back, level, fov 75, HUD back). `tfc` and
+  `tm` are toggles with no state query, so Tower remembers what it set (`data/cam.json`).
+
 ## S-02a design
 - Commands (stage protocol v3): `script.run {line}` -> ack ok/err; `script.eval {expr}` -> ack `data: {type, num?,
   form_id?, form_type?, str?}`. Only from Tower (local file); both refused while `LOADING`.

@@ -106,7 +106,7 @@ function opsSummary() {
 // ---- camera (S-02e): overhead telephoto view and "leap back to the player" --------------------------------
 // Vanilla console only (script.run): tfc and fov. tfc is a toggle and nothing reports whether the free camera is on,
 // so Tower remembers what it set (data/cam.json) and only toggles what it turned on itself.
-interface CamState { mode: "normal" | "overhead"; returnTo: { x: number; y: number; z: number; heading: number } | null; fov: number }
+interface CamState { mode: "normal" | "overhead"; returnTo: { x: number; y: number; z: number; heading: number } | null; fov: number; hudHidden?: boolean }
 const CAM_FILE = path.join(DATA_DIR, "cam.json");
 const cam: CamState = { mode: "normal", returnTo: null, fov: 75 };
 try { Object.assign(cam, JSON.parse(fs.readFileSync(CAM_FILE, "utf8"))); } catch { /* first run */ }
@@ -121,15 +121,18 @@ async function evalNum(expr: string): Promise<number> {
   if (!a.ok || !Number.isFinite(n)) throw new Error(`${expr}: ${a.err ?? "no number"}`);
   return n;
 }
-/** Lift the view behind and above the player, tilted down, telephoto, frozen with the free camera. */
+/**
+ * Lift the view behind and above the player, tilted down, telephoto, frozen with the free camera; then put the
+ * player straight back on the ground (the frozen view stays), so nothing falls. HUD hidden.
+ * Defaults from the 2026-11-26 shots: 1700 up / 40 deg looked over a roof that hid a third of the frame.
+ */
 async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?: number } = {}) {
   if (cam.mode === "overhead") return "already overhead";
-  const back = o.back ?? 1550, up = o.up ?? 1700, pitch = o.pitch ?? 40, fov = o.fov ?? 30;
+  const up = o.up ?? 2200, pitch = o.pitch ?? 55, fov = o.fov ?? 30;
+  const back = o.back ?? Math.round(up / Math.tan((pitch * Math.PI) / 180)); // aim the centre of the view at the player's spot
   const x = await evalNum("player.GetPos X"), y = await evalNum("player.GetPos Y"), z = await evalNum("player.GetPos Z"), heading = await evalNum("player.GetAngle Z");
   cam.returnTo = { x, y, z, heading };
   saveCam();
-  // the player falls after the free camera freezes the view: make the fall harmless (the save is never written)
-  await runLine("player.ModAV Health 100000");
   const r = (heading * Math.PI) / 180;
   await runLine(`player.SetPos X ${(x - back * Math.sin(r)).toFixed(1)}`);
   await runLine(`player.SetPos Y ${(y - back * Math.cos(r)).toFixed(1)}`);
@@ -139,7 +142,13 @@ async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?
   await runLine("tfc");
   cam.mode = "overhead";
   saveCam();
-  return `overhead: ${back} back, ${up} up, pitch ${pitch}, fov ${fov}`;
+  // the view is frozen now: the player goes back down where it stood (no fall, no crippled legs)
+  await runLine(`player.SetPos X ${x.toFixed(1)}`);
+  await runLine(`player.SetPos Y ${y.toFixed(1)}`);
+  await runLine(`player.SetPos Z ${(z + 20).toFixed(1)}`);
+  await runLine("player.SetAngle X 0");
+  if (!cam.hudHidden) { await runLine("tm"); cam.hudHidden = true; saveCam(); }
+  return `overhead: ${back} back, ${up} up, pitch ${pitch}, fov ${fov}, HUD hidden`;
 }
 /** Back to the player: free camera off, player back where it stood, level, default fov. */
 async function camLeap() {
@@ -155,6 +164,7 @@ async function camLeap() {
   }
   await runLine("player.SetAngle X 0");
   await runLine(`fov ${cam.fov}`);
+  if (cam.hudHidden) { await runLine("tm"); cam.hudHidden = false; saveCam(); }
   return t ? `back at ${t.x.toFixed(0)}, ${t.y.toFixed(0)}` : "free camera off (no saved spot)";
 }
 
