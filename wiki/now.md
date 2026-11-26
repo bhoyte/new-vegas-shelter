@@ -42,18 +42,18 @@
   Stewie Tweaks 10.05 + VNV INI, NVTF 10.61, Crash Logger 5.17a); GECK from Steam + GECK Extender. **Second boot
   stopped: NVTF requires `NVTF.ini`** (I'd wrongly skipped it as optional). INI 1.06 now installed. **Third boot: all 7 plugins
   loaded correctly at their pinned versions, no crash.** GECK + Extender open `FalloutNV.esm`
-  fine. Left for S-00: the broadcast save.
+  fine. **Baseline broadcast save made 2026-11-26** (Goodsprings, read-only, hashed); all autosaves off (the
+  door-switch one had stayed on). **S-00 passed.** Found: the game's user folder is under OneDrive.
 
 ## Waiting on the host
-1. **Rest of S-00** (and download the six Nexus files: 4GB Patcher, JIP LN, Stewie Tweaks, NVTF, Crash Logger,
-   GECK Extender; install the GECK from Steam Tools). I then fetch the GitHub pieces and queue the install job.
+1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
 2. OK the build tools (VS 2022 Build Tools, xNVSE source, fnv_decomp sparse clone) and `npm install` in `tower/`.
 3. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
 
 ## Next physical step
-Host OKs S-00 and downloads the Nexus files; then the install job (backup + manifest first, verify after each step),
-first boot from Steam, pin versions. Meanwhile, Tower-side prep for S-02 (`mission.load` / `mission.end` wiring, a
-stage simulator) needs no game.
+S-01 (`VaultStage` plugin: file bridge + heartbeat) needs the build tools first (VS 2022 Build Tools, xNVSE source,
+fnv_decomp sparse clone: host's OK). Tower-side prep for S-02 (`mission.load` / `mission.end` wiring, a stage
+simulator) needs nothing new.
 
 ## Open (ask when it matters)
 Exact VR awards; how membership is read on each platform; MVP formula (coded: damage + 100 x objective actions,

@@ -94,6 +94,17 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
   JohnnyGuitar, Stewie Tweaks, ShowOff, ZeGaryHax (GECK Extender). CrashLogger and NVTF "reported as incompatible
   during query" in the editor: expected, they are game-only. GECK-side logs: `nvse_editor.log`, `EditorWarnings.log`,
   `logs/JohnnyGuitarNVSE.log` in the game root.
+- **Broadcast save (baseline) 2026-11-26** (host): new game, out of Doc Mitchell's house into Goodsprings, saved, quit.
+  `Save 2   Courier  Goodsprings  00 43 29.fos` (2,111,726 B, SHA-256 `bf6d38ae...ef24`) + xNVSE co-save `.nvse`
+  (374 B, `445f7ddd...2e47`). Both **read-only**; copies in `.agent/out/s00-broadcast-save/`. The Vault cell doesn't
+  exist yet: this is the boot save for S-01/S-02, replaced by the Vault save after S-07.
+- **Discovered: the game's user folder is `%USERPROFILE%\OneDrive\Documents\My Games\FalloutNV`** (Windows' Documents
+  is redirected to OneDrive). The old `C:\Users\bento\Documents\My Games\FalloutNV` (backed up before any install)
+  is no longer used. Risk to check before shows: OneDrive syncing saves and INIs while the game runs (locks,
+  "restored" old copies). Option: exclude that folder from OneDrive, host's call.
+- **Autosaves:** the in-game options turned off rest/wait/travel, but `bSaveOnInteriorExteriorSwitch=1` stayed on (it
+  wrote an `autosave.fos.bak` at the first door). Set to 0 in `FalloutPrefs.ini` (only that line; original kept in
+  `.agent/out/s00-broadcast-save/`). The stage moves the player between cells, so this one matters.
 - Backup and manifests: `tools/fnv-manifest.ps1` (`.agent/out/manifest-*.csv`, `.agent/out/s00-backup-*`, git-ignored).
   Note: Windows' Documents is redirected to OneDrive here; the game uses `%USERPROFILE%\Documents\My Games\FalloutNV`.
 
