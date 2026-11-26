@@ -103,6 +103,61 @@ function opsSummary() {
   return { mode: ops.mode, supervised: SUPERVISED, autostart: autostartEnabled(), openOnStage: PREFS.openOnStage, running: jobs.filter((j) => j.status === "running").length, jobs };
 }
 
+// ---- camera (S-02e): overhead telephoto view and "leap back to the player" --------------------------------
+// Vanilla console only (script.run): tfc and fov. tfc is a toggle and nothing reports whether the free camera is on,
+// so Tower remembers what it set (data/cam.json) and only toggles what it turned on itself.
+interface CamState { mode: "normal" | "overhead"; returnTo: { x: number; y: number; z: number; heading: number } | null; fov: number }
+const CAM_FILE = path.join(DATA_DIR, "cam.json");
+const cam: CamState = { mode: "normal", returnTo: null, fov: 75 };
+try { Object.assign(cam, JSON.parse(fs.readFileSync(CAM_FILE, "utf8"))); } catch { /* first run */ }
+const saveCam = () => fs.writeFileSync(CAM_FILE, JSON.stringify(cam, null, 1));
+async function runLine(line: string) {
+  const a = await link.send("script.run", { line }, { timeoutMs: 5000 });
+  if (!a.ok) throw new Error(`${line}: ${a.err}`);
+}
+async function evalNum(expr: string): Promise<number> {
+  const a = await link.send("script.eval", { expr }, { timeoutMs: 5000 });
+  const n = Number((a.data as any)?.num);
+  if (!a.ok || !Number.isFinite(n)) throw new Error(`${expr}: ${a.err ?? "no number"}`);
+  return n;
+}
+/** Lift the view behind and above the player, tilted down, telephoto, frozen with the free camera. */
+async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?: number } = {}) {
+  if (cam.mode === "overhead") return "already overhead";
+  const back = o.back ?? 1550, up = o.up ?? 1700, pitch = o.pitch ?? 40, fov = o.fov ?? 30;
+  const x = await evalNum("player.GetPos X"), y = await evalNum("player.GetPos Y"), z = await evalNum("player.GetPos Z"), heading = await evalNum("player.GetAngle Z");
+  cam.returnTo = { x, y, z, heading };
+  saveCam();
+  // the player falls after the free camera freezes the view: make the fall harmless (the save is never written)
+  await runLine("player.ModAV Health 100000");
+  const r = (heading * Math.PI) / 180;
+  await runLine(`player.SetPos X ${(x - back * Math.sin(r)).toFixed(1)}`);
+  await runLine(`player.SetPos Y ${(y - back * Math.cos(r)).toFixed(1)}`);
+  await runLine(`player.SetPos Z ${(z + up).toFixed(1)}`);
+  await runLine(`player.SetAngle X ${pitch}`);
+  await runLine(`fov ${fov}`);
+  await runLine("tfc");
+  cam.mode = "overhead";
+  saveCam();
+  return `overhead: ${back} back, ${up} up, pitch ${pitch}, fov ${fov}`;
+}
+/** Back to the player: free camera off, player back where it stood, level, default fov. */
+async function camLeap() {
+  if (cam.mode === "overhead") await runLine("tfc");
+  cam.mode = "normal";
+  saveCam();
+  const t = cam.returnTo;
+  if (t) {
+    await runLine(`player.SetPos X ${t.x.toFixed(1)}`);
+    await runLine(`player.SetPos Y ${t.y.toFixed(1)}`);
+    await runLine(`player.SetPos Z ${(t.z + 20).toFixed(1)}`);
+    await runLine(`player.SetAngle Z ${t.heading.toFixed(1)}`);
+  }
+  await runLine("player.SetAngle X 0");
+  await runLine(`fov ${cam.fov}`);
+  return t ? `back at ${t.x.toFixed(0)}, ${t.y.toFixed(0)}` : "free camera off (no saved spot)";
+}
+
 // ---- stage events -------------------------------------------------------------------------------
 const stageState = () => (link.lastHb?.state as string | undefined) ?? (link.installed ? "UNKNOWN" : "NOT_INSTALLED");
 link.on("event", (e: StageEvent) => {
@@ -162,6 +217,7 @@ function snapshot() {
     chat: chat.summary(false),
     desk: desk.stats,
     obs: obs.view(),
+    cam,
     ops: { mode: ops.mode, running: ops.list(40).filter((j) => j.status === "running").length },
     alerts: alerts.slice(-12),
     noteTarget: rec.noteTarget(),
@@ -233,6 +289,7 @@ const API_DOC = {
     "POST /api/obs/items": "{scene?} sources in an OBS scene (loopback only)",
     "POST /api/obs/screenshot": "{source?: scene or source name, width?: 1280, label?} PNG of what OBS renders -> tower/data/snaps/ (loopback only)",
     "POST /api/obs": "{op: setup, url?, password?, card?, auto?} | {op: card} | {op: back} | {op: refresh} | {op: forget} (loopback only)",
+    "POST /api/cam": "{cmd: overhead, back?, up?, pitch?, fov?} lift the view behind/above the player (free camera) | {cmd: leap} back to the player | {cmd: seed, mode, returnTo}",
     "POST /api/note": "{text, mission?: auto|<id>}",
     "POST /api/stage": "{cmd, args} raw stage command (wiki/stage-protocol.md)",
     "POST /api/ops/jobs": "{name, script} queue a PowerShell job (this PC only); also .agent/queue/<name>.ps1",
@@ -499,6 +556,13 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
   pushFeed({ ev: "tower.action", path: p, by });
   try {
     switch (p) {
+      case "/api/cam": {
+        const c = String(body?.cmd ?? "");
+        if (c === "overhead") return send(res, 200, { ok: true, result: await camOverhead(body ?? {}), cam });
+        if (c === "leap") return send(res, 200, { ok: true, result: await camLeap(), cam });
+        if (c === "seed") { Object.assign(cam, { mode: body?.mode === "overhead" ? "overhead" : "normal", returnTo: body?.returnTo ?? cam.returnTo }); saveCam(); return send(res, 200, { ok: true, cam }); }
+        throw new Error("cmd: overhead {back?, up?, pitch?, fov?} | leap | seed {mode, returnTo}");
+      }
       case "/api/note":
         return send(res, 200, { ok: true, note: rec.note(String(body?.text ?? "").slice(0, 2000), by, String(body?.mission ?? "auto")) });
       case "/api/stage":
