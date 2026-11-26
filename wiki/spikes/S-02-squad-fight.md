@@ -41,7 +41,8 @@ Host's call: stop planning for failures, put a fight on screen. Done with the tw
   when dead). So: deaths are easy; "who killed whom" needs more than `GetKiller` (S-02d).
 - **Cleanup:** `script.run FF00131C.Disable` then `.MarkForDelete` for each spawned ref, checked with
   `(BuildRef 255 n).GetDisabled` = 1: all 14 removed. The console path accepts runtime ref IDs directly; expressions
-  need `BuildRef`. Not tracked: weapons or limbs the fight left on the ground (separate refs we never got IDs for).
+  need `BuildRef`. Weapons and limbs weren't tracked separately, but the host checked the street afterwards: nothing
+  left (dropped gear and limbs went with their actors).
 
 ## S-02a design
 - Commands (stage protocol v3): `script.run {line}` -> ack ok/err; `script.eval {expr}` -> ack `data: {type, num?,
