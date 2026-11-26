@@ -230,6 +230,8 @@ const API_DOC = {
     "POST /api/chat/fault": "mock only: {op: reconnect|drop|silence|revoke, ms?} and/or {keepalive: secs}",
     "POST /api/chat/twitch": "{op: connect, clientId, channel} | {op: refresh} | {op: forget}",
     "POST /api/chat/youtube": "{op: connect, clientId, clientSecret, video?} | {op: on|off} | {op: video, video} | {op: forget}",
+    "POST /api/obs/items": "{scene?} sources in an OBS scene (loopback only)",
+    "POST /api/obs/screenshot": "{source?: scene or source name, width?: 1280, label?} PNG of what OBS renders -> tower/data/snaps/ (loopback only)",
     "POST /api/obs": "{op: setup, url?, password?, card?, auto?} | {op: card} | {op: back} | {op: refresh} | {op: forget} (loopback only)",
     "POST /api/note": "{text, mission?: auto|<id>}",
     "POST /api/stage": "{cmd, args} raw stage command (wiki/stage-protocol.md)",
@@ -403,6 +405,29 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
   if (p.startsWith("/mock/twitch/")) {
     const r = loopback && chat.mock ? chat.mock.helix("POST", p, body) : null;
     return r ? send(res, r.status, r.body) : send(res, 404, { error: "mock Twitch is off (chat mode mock turns it on)" });
+  }
+  // OBS frames for camera work (S-02e): what the stream would show, without screen access
+  if (p === "/api/obs/items" || p === "/api/obs/screenshot") {
+    if (!loopback) return send(res, 403, { error: "OBS controls are only allowed from this PC" });
+    if (obs.status !== "connected") return send(res, 409, { error: "OBS is not connected" });
+    try {
+      if (p === "/api/obs/items") {
+        const scene = String(body?.scene ?? "Scene");
+        const r = await obs.request("GetSceneItemList", { sceneName: scene });
+        return send(res, 200, { scene, items: (r.sceneItems ?? []).map((i: any) => ({ name: i.sourceName, kind: i.inputKind, enabled: i.sceneItemEnabled })) });
+      }
+      const source = String(body?.source ?? "Scene");
+      const width = Math.max(320, Math.min(3840, Number(body?.width ?? 1280)));
+      const r = await obs.request("GetSourceScreenshot", { sourceName: source, imageFormat: "png", imageWidth: width });
+      const b64 = String(r.imageData ?? "").replace(/^data:image\/png;base64,/, "");
+      const dir = path.join(DATA_DIR, "snaps");
+      fs.mkdirSync(dir, { recursive: true });
+      const file = path.join(dir, `obs-${new Date().toISOString().replace(/[:.]/g, "-")}${body?.label ? "-" + String(body.label).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) : ""}.png`);
+      fs.writeFileSync(file, Buffer.from(b64, "base64"));
+      return send(res, 200, { ok: true, file, bytes: fs.statSync(file).size });
+    } catch (err) {
+      return send(res, 400, { error: String((err as Error).message) });
+    }
   }
   if (p === "/api/obs") {
     if (!loopback) return send(res, 403, { error: "OBS controls are only allowed from this PC" });
