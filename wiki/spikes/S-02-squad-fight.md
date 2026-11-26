@@ -39,6 +39,9 @@ Host's call: stop planning for failures, put a fight on screen. Done with the tw
 - **Kill attribution, first look:** JIP `(BuildRef ...).GetKiller` named the killer for **2 of 6** dead gangers (both NCR
   troopers); 4 returned none (cause unknown: maybe their own dynamite). Health via `GetAV Health` works (negative
   when dead). So: deaths are easy; "who killed whom" needs more than `GetKiller` (S-02d).
+- **Cleanup:** `script.run FF00131C.Disable` then `.MarkForDelete` for each spawned ref, checked with
+  `(BuildRef 255 n).GetDisabled` = 1: all 14 removed. The console path accepts runtime ref IDs directly; expressions
+  need `BuildRef`. Not tracked: weapons or limbs the fight left on the ground (separate refs we never got IDs for).
 
 ## S-02a design
 - Commands (stage protocol v3): `script.run {line}` -> ack ok/err; `script.eval {expr}` -> ack `data: {type, num?,
