@@ -51,12 +51,11 @@
 - Found: the game's main loop stops during loading screens (4.5 s on a save load), which made Tower declare the
   stage lost mid-load. Fixed with an IO-thread keepalive (`stalled_ms`); a hang shows as `stage.stalled` after 20 s.
 - Real OBS card seen: kill -> card up 3.07 s after the last heartbeat (2.07-3.07 s after the kill): worst case on the
-  3 s line. Proposed: heartbeat 2 Hz, loss after 2 s. Tower's control window has an OBS form again (it had been dropped).
+  3 s line; **host keeps 1 Hz / 3 s.** Tower's control window has an OBS form again (it had been dropped).
 
 ## Waiting on the host
-1. Heartbeat 2 Hz + loss after 2 s (S-01 worst case 3.07 s -> ~2.1 s)?
-2. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
-3. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
+1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
+2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
 
 ## Next physical step
 S-02 (squad fight at one vanilla location): the first game commands (`mission.load`, spawning pool NPCs with

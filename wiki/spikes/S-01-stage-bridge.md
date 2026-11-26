@@ -1,4 +1,4 @@
-# S-01 Stage bridge: PASSED 2026-11-26 (real OBS card: worst case on the 3 s line)
+# S-01 Stage bridge: PASSED 2026-11-26
 
 **Proven when** (roadmap): ping < 200 ms; game restart re-handshakes; killing the game raises the TECH_DIFF card
 within 3 s.
@@ -33,7 +33,7 @@ within 3 s.
 | Clean quit | `stage.bye` ("exit") written, bridge stopped cleanly; Tower: "the game exited normally". |
 | **Restart** (Tower running, game relaunched) | New boot id (`bfc25d1a` -> `15fe52e6`), Tower sent `sys.hello` by itself, acked, `stage.hello` back. |
 | **Kill** (Task Manager, End task) | Tower declared the stage lost **3.01 s after the last heartbeat**: "crashed or was killed" (no `stage.bye`). Kill happened 0-1 s after that heartbeat, so 2.0-3.0 s from the kill. |
-| TECH_DIFF card, **real OBS 33.0.3** (2026-11-26) | Kill at the save: stage lost **3.06 s** after the last heartbeat, OBS switched to "Technical Difficulties" **13 ms** later (returnTo "Scene"). So 2.07-3.07 s from the kill: **the worst case sits on the 3 s line** (by design: loss = 3 s of silence). Proposed: hb at 2 Hz and loss after 2 s (worst case ~2.1 s). |
+| TECH_DIFF card, **real OBS 33.0.3** (2026-11-26) | Kill at the save: stage lost **3.06 s** after the last heartbeat, OBS switched to "Technical Difficulties" **13 ms** later (returnTo "Scene"). So 2.07-3.07 s from the kill: **the worst case sits on the 3 s line** (by design: loss = 3 s of silence). **Host 2026-11-26: keep 1 Hz / 3 s** ("within 3 s" read as 3 s of silence after the last heartbeat). Rejected for now: 2 Hz + 2 s (~2.1 s worst case), revisit if the card needs to be faster. |
 
 ## Found on the way
 1. **The main loop doesn't run during a loading screen.** Loading the save paused `kMessage_MainGameLoop` for
@@ -50,5 +50,5 @@ within 3 s.
    remember it when measuring fps for S-02/S-07 (keep the game focused, or set Stewie/INI background options).
 
 ## Not done here (later spikes)
-Card-down after a reload with real OBS (code path: `stage.state VAULT` -> cardOff); the 2 Hz / 2 s timing change if the host agrees; named-pipe transport (only if a measured need
+Card-down after a reload with real OBS (code path: `stage.state VAULT` -> cardOff);  named-pipe transport (only if a measured need
 appears, ADR-003); any game command beyond `sys.*`.
