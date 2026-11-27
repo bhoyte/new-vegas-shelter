@@ -69,7 +69,7 @@ vivanewvegas.github.io address is gone).
 8. **Broadcast save (host):** a clean save at a quiet vanilla exterior for S-01/S-02 (the Vault cell doesn't exist
    yet). Checklist in `host-stack.md`. Turn autosaves off.
 
-Rule from here: **never "Verify integrity of game files" in Steam** (it would restore the unpatched exe), and never
+Note: Steam's **"Verify integrity of game files"** would restore the unpatched exe (it undoes the 4GB patch), and never
 update the stack in a show week.
 
 ## C. Build side (needed for S-01, can be done now or then)
