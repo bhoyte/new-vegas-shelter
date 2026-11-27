@@ -131,9 +131,15 @@ async function evalNum(expr: string): Promise<number> {
  * player straight back on the ground (the frozen view stays), so nothing falls. HUD hidden.
  * Defaults from the 2026-11-26 shots: 1700 up / 40 deg looked over a roof that hid a third of the frame.
  */
+// Two shots. Outside: high and telephoto (clears rooftops). Inside: the 2200-up shot went through the saloon's upper
+// floor (2026-11-27), so indoors the camera stays under the ceiling (player feet +120 puts the eye ~240 above the
+// floor, under typical interior ceilings), looks steeply down and wider. Tune per room later.
+const SHOTS = { exterior: { up: 2200, pitch: 55, fov: 30 }, interior: { up: 120, pitch: 75, fov: 70 } };
 async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?: number } = {}) {
   if (cam.mode === "overhead") return "already overhead";
-  const up = o.up ?? 2200, pitch = o.pitch ?? 55, fov = o.fov ?? 30;
+  const inside = (await evalNum("player.IsInInterior")) === 1;
+  const shot = inside ? SHOTS.interior : SHOTS.exterior;
+  const up = o.up ?? shot.up, pitch = o.pitch ?? shot.pitch, fov = o.fov ?? shot.fov;
   const back = o.back ?? Math.round(up / Math.tan((pitch * Math.PI) / 180)); // aim the centre of the view at the player's spot
   const x = await evalNum("player.GetPos X"), y = await evalNum("player.GetPos Y"), z = await evalNum("player.GetPos Z"), heading = await evalNum("player.GetAngle Z");
   cam.returnTo = { x, y, z, heading };
@@ -160,7 +166,7 @@ async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?
   await runLine(`player.SetPos Z ${(z + 20).toFixed(1)}`);
   await runLine("player.SetAngle X 0");
   if (!cam.hudHidden) { await runLine("tm"); cam.hudHidden = true; saveCam(); }
-  return `overhead: ${back} back, ${up} up, pitch ${pitch}, fov ${fov}, HUD hidden`;
+  return `${inside ? "interior" : "exterior"} overhead: ${back} back, ${up} up, pitch ${pitch}, fov ${fov}, HUD hidden`;
 }
 /** Back to the player: free camera off, player back where it stood, level, default fov. */
 async function camLeap() {

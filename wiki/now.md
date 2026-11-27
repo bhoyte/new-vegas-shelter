@@ -84,6 +84,10 @@
   frame, back to first person on the next press. Open questions from the host: rooftop cutaway with interiors
   visible; what iso does across a cell change; where F10 returns you if the cell changed (today: it would SetPos to
   the old cell's coordinates, which is wrong in a new cell).
+- **F10 inside the Prospector saloon:** the exterior shot (2200 up) ended on top of the upper floor, the camera inches
+  from a rug. Added an interior shot: `player.IsInInterior` (evaluates to 1 in the saloon) picks feet +120 (eye
+  ~240 above the floor), 75 deg down, fov 70; outside stays 2200 / 55 / 30. Two-storey rooms will still have the
+  floor above in the way (that's the ceiling cutaway question).
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
 
