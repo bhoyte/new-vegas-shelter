@@ -138,6 +138,31 @@
   rooms; [`camera.md`](camera.md)).
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
+- **Next topic (host): context and understanding.** What NPCs perceive: navmesh (walkable floor; a fence is missing
+  floor if it was cut), cover bits on navmesh edges, detection of other actors (sight, light, sound), and the furniture
+  or markers their packages point at. No idea of objects as things. Host wants an agent-friendly show.
+- **SkyrimNet read (2026-11-27)** as a model to borrow from (github.com/FatelessAI/SkyrimNet-GamePlugin, Nexus
+  198346). Skyrim-only SKSE DLL, **not open source**: the licence bars redistribution, reverse engineering, and using
+  its prompts with other software; only `SkyrimNetApi.psc` (Papyrus, which FNV doesn't have) is MIT. So ideas only,
+  no code or prompts. Ideas that fit us: an MCP server for AI tools (they have one on port 8889: query game data, run
+  console commands, render a prompt with live context); "decorators" (small named readers of live state that
+  templates call); perception as "who could plausibly see or hear" (radius, same floor), not scenery; scenery from
+  screenshots described by a vision model, with descriptions lockable by a human.
+- **Host, same day: there are no settled decisions.** I'd set SkyrimNet's live dialogue and voices aside as against
+  "settled" rules; the host corrected that. The test is the viewer's "why should I come back next week?"
+  (cp2077-live's Cyberpsycho matches looked good but gave no investment). Immersion and ownership matter most. Goal:
+  NPCs as close to SkyrimNet's as we can get. On the table: live generation, ElevenLabs voices, a Vault Radio DJ
+  (shout-out when someone enlists), censored lore-accurate text from chatter's comments. ADR-002, AGENTS.md,
+  HANDOFF, missions.md and dialogue.md reworded to match.
+- **Tower's MCP tools built** ([`tools.md`](tools.md)): `POST /mcp` on Tower, 21 tools (game, camera, Vault, feed),
+  registered for Claude Code in `.mcp.json`. **Tried on the running game:** `game_refs_near` sees the fence the host
+  asked about: burnt picket fence pieces by editor ID (`NVFencePickBurntMid01` ...), the gate (a door), raking idle
+  markers, settlers (one disabled). Editor IDs are kept for base objects; statics say `<no name>`
+  ([`engine-facts.md`](engine-facts.md)). So Tower can know "a fence, here"; what NPCs know about it is still the
+  navmesh question.
+- **Host's idea, not built: a companion site for subscribers** (their dweller, a voice, a look, a diary they read and
+  write; lead with value, member benefits later). The tools are plain functions with a scope (`host` / `member`) so
+  the site can use the member ones with the viewer bound to the call.
 
 ## Waiting on the host
 1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)

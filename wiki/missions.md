@@ -24,7 +24,8 @@ If an idea can't be expressed in the template fields, it doesn't ship (that is h
 - Code applies the outcome; there is no dice roll for unlocked options (the gate *is* the check). Outcomes are one of:
   `fight` (hostiles go aggressive), `bypass` (skip a section / hostiles stand down), `reward` (extra caps or a
   bobblehead chance), `ambush` (extra hostiles spawn), `trade` (spend the mission's caps for a bonus).
-- Chatter text is never read aloud or shown verbatim; it only selects an option.
+- As first designed, chatter text only selects an option. Reopened 2026-11-27: text made from it (censored,
+  lore-accurate) is on the table ([`ADR-002`](decisions/ADR-002-models-and-viewer-text.md)).
 
 ## Template schema (data, validated)
 ```json
@@ -51,7 +52,7 @@ If an idea can't be expressed in the template fields, it doesn't ship (that is h
 - A validator checks every template (schema, ids exist in the census, tier difficulty budget, one ungated option per
   beat, text length, no forbidden content) before the host approves it into the pool.
 - Tower shuffles the approved pool per tier, no repeat of a template within the last N missions.
-- Nothing is generated live during a mission.
+- As first designed, nothing is generated live during a mission. Reopened 2026-11-27 (ADR-002).
 
 ## Difficulty by tier (starting values)
 Hostile count and level from the tier; candidate-tier missions (T1-T2) tuned to be rarely lethal, so losing a dweller

@@ -47,14 +47,18 @@ discovered truth wins: say so, then update the page.
 - The game freezes or stops drawing when it isn't the front window, and the host can't read chat while in the game:
   say what to do before they switch, then wait for them to come back.
 
-## Host decisions (settled; reopen only if something breaks)
+## Host choices so far (none settled; anything can be revisited)
+The test for every idea (host, 2026-11-27): does it answer a viewer's "cool, but why should I come back next week?"
+Immersion and ownership matter most; if an idea is worth the work it's on the table, whatever an older page says.
 - Missions are the show; the Vault is a lobby with decorative jobs. No Vault simulation, no caps spending, no
   per-viewer XP. Caps only mark Vault progress; upgrades are automatic.
 - VR only from missions. Tiers never mix. Day labor (AI) fills empty seats below candidates.
 - Candidates (free) lose dweller + VR on death; citizens (paid) are recovered, keep VR across campaigns, reset SPECIAL
   between campaigns, collect bobbleheads; a citizen content pack (voice, personality, traits) comes later.
-- No per-viewer camera command. Chatter text is never read aloud (settled; don't raise ToS worries about it).
-- LLM writes mission templates offline; nothing generated live.
+- No per-viewer camera command.
+- 2026-11-22 start: LLM writes mission templates offline and chatter text only picks options. Reopened 2026-11-27:
+  live generation, voiced lines (Vault Radio, NPCs), and censored lore-accurate text from chatter's comments are
+  all on the table (`wiki/decisions/ADR-002-models-and-viewer-text.md`).
 - Draft settings from T-02: fresh-first 4 h, max-skip 5, session wait 2 h, tier step 250.
 
 ## Still open (ask the host when it matters)

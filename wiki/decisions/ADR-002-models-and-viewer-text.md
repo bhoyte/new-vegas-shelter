@@ -1,7 +1,12 @@
 # ADR-002: Where models sit
 
 - **Status:** ACCEPTED 2026-11-22 (revised the same day: choice beats gated by stats; LLM-written mission templates).
-  Chatter text is never read aloud (settled).
+- **Reopened 2026-11-27 (host):** nothing here is settled. "Chatter text is never read aloud" and "nothing generated
+  live" are no longer limits. On the table: censored, lore-accurate text made from chatter's comments; live
+  generation during the show (e.g. a Vault Radio DJ shouting out a new member, voiced with ElevenLabs); generated
+  voices; NPCs as deep as SkyrimNet's. The test is the viewer's question "why should I come back next week?"
+  (cp2077-live's matches looked good but gave no investment). The host's note: chatter-derived text is risky, but it
+  builds ownership. The table below is the 2026-11-22 starting point.
 
 ## Decision
 Models **classify** and **write content ahead of time**. Code makes **measurements**, runs **combat** and owns

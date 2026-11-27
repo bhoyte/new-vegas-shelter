@@ -21,6 +21,8 @@ import { ObsLink } from "./obs.ts";
 import { ChatHub, type ChatMode } from "./chathub.ts";
 import { Vault, RULES, PACKAGES, JOBS, type MissionEnd, type Special } from "./vault.ts";
 import { Desk, HOW_TO } from "./desk.ts";
+import { buildTools } from "./tower-tools.ts";
+import { handleMcp } from "./mcp.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -143,7 +145,7 @@ const EYE = 118, RAY_UP = 5000;
 async function ceilingAbove(x: number, y: number, z: number): Promise<number | null> {
   const top = z + RAY_UP;
   const d = await evalNum(`GetP2PRayCastRange ${x.toFixed(1)} ${y.toFixed(1)} ${(z + 10).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)} ${top.toFixed(1)}`);
-  return d > 0 ? top - d - z : null; // the command returns the distance from the hit to the far point
+  return d >= 1 ? top - d - z : null; // the distance from the hit to the far point; nothing hit gives ~0.001 (2026-11-27)
 }
 async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?: number } = {}) {
   if (cam.mode === "overhead") return "already overhead";
@@ -433,9 +435,60 @@ function brief(): string {
 }
 setInterval(() => { if (clients.size) broadcast("state", snapshot()); }, 1000);
 
+// ---- tools: MCP for agents now, the companion site later (tower-tools.ts) ------------------------------------
+async function feedSince(since: number, waitS: number) {
+  const wait = Math.min(55, Math.max(0, waitS));
+  const deadline = Date.now() + wait * 1000;
+  while (wait && Date.now() < deadline && !feed.some((x) => x.seq > since)) await sleep(250);
+  return { last: feedSeq, events: feed.filter((x) => x.seq > since) };
+}
+const tools = buildTools({
+  game: {
+    eval: (expr) => link.send("script.eval", { expr }, { timeoutMs: 5000 }) as any,
+    run: (line) => link.send("script.run", { line }, { timeoutMs: 5000 }),
+  },
+  gameUp: () => link.stageAlive,
+  stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
+  brief: () => brief(),
+  events: feedSince,
+  vault,
+  rules: () => ({ rules: RULES, packages: PACKAGES, jobs: JOBS }),
+  cam: {
+    state: () => ({ ...cam, hotkey: camHotkey(), markKey: camMarkKey(), busy: camBusy, marks: camMarks }),
+    toggle: (by) => camToggle(by),
+    overhead: (o) => camOverhead(o),
+    leap: () => camLeap(),
+    mark: (by) => camMark(by),
+    marksFile: MARKS_FILE,
+    marksDir: MARKS_DIR,
+  },
+  shot: (out) => takeShot(out),
+  snapsDir: path.join(DATA_DIR, "snaps"),
+  note: (text, by) => rec.note(text, by, "auto"),
+});
+/** Browsers send Origin; only Tower's own pages may (DNS-rebinding guard, MCP spec). CLI agents send none. */
+const originOk = (req: http.IncomingMessage) => {
+  const o = req.headers.origin;
+  return !o || /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o);
+};
+async function routeMcp(req: http.IncomingMessage, res: http.ServerResponse) {
+  if (!isLoopback(req) && !TOKEN) return send(res, 403, { error: "MCP is only served to this PC" });
+  if (!originOk(req)) return send(res, 403, { error: "origin not allowed" });
+  if (req.method !== "POST") { res.writeHead(405, { allow: "POST" }); return res.end(); } // no server-sent stream
+  let body: unknown;
+  try { body = await readBody(req); } catch (err) { return send(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: String((err as Error).message) } }); }
+  const ua = String(req.headers["user-agent"] ?? "").split(/[ /]/)[0];
+  const by = "mcp:" + String(req.headers["x-actor"] ?? (ua || "agent"));
+  const out = await handleMcp(body, tools, { by, scopes: ["host", "member"] }, (name, ok, ms) => {
+    if (!ok || !tools.get(name)?.readOnly) pushFeed({ ev: "tower.mcp", tool: name, ok, ms, by });
+  });
+  if (out === null) { res.writeHead(202); return res.end(); }
+  return send(res, 200, out);
+}
+
 // ---- HTTP ---------------------------------------------------------------------------------------
 const API_DOC = {
-  about: "Tower API (new-vegas-shelter). POST bodies are JSON; send header x-actor: <name>. Start with GET /api/brief.",
+  about: "Tower API (new-vegas-shelter). POST bodies are JSON; send header x-actor: <name>. Start with GET /api/brief. AI agents: the same and more as MCP tools at POST /mcp (this PC only).",
   read: {
     "GET /api/brief": "plain-text situation report",
     "GET /api/state": "JSON snapshot: stage, vault by tier, waiting list, recent missions, chat, OBS, alerts",
@@ -584,11 +637,12 @@ async function vaultAction(p: string, body: any, by: string): Promise<unknown> {
 async function route(req: http.IncomingMessage, res: http.ServerResponse) {
   const url = new URL(req.url ?? "/", "http://x");
   const p = url.pathname;
-  if (TOKEN && p.startsWith("/api")) {
+  if (TOKEN && (p.startsWith("/api") || p === "/mcp")) {
     const t = url.searchParams.get("t") ?? req.headers["x-tower-token"];
     if (t !== TOKEN) return send(res, 401, { error: "token required" });
   }
 
+  if (p === "/mcp") return routeMcp(req, res);
   if (req.method === "GET") {
     if (p === "/" || p === "/index.html") return send(res, 200, fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8"), "text/html");
     if (p === "/overlay") return send(res, 200, fs.readFileSync(path.join(ROOT, "public", "overlay.html"), "utf8"), "text/html");

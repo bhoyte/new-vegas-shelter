@@ -1,0 +1,250 @@
+// The tools Tower offers (served over MCP by mcp.ts; the companion site will use the member ones later).
+// server.ts owns the objects and passes them in as Deps, so this file only describes and wires tools.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { Toolbox, ToolError, type Game, type Tool, evalNum, evalStr, evalForm, refExpr, refsNear, formTypeName } from "./tools.ts";
+import type { Vault } from "./vault.ts";
+
+export interface Deps {
+  game: Game;
+  gameUp(): boolean;
+  stage(): Record<string, unknown>;
+  brief(): string;
+  events(since: number, waitS: number): Promise<{ last: number; events: unknown[] }>;
+  vault: Vault;
+  rules(): unknown;
+  cam: {
+    state(): Record<string, unknown>;
+    toggle(by: string): Promise<string>;
+    overhead(o: { back?: number; up?: number; pitch?: number; fov?: number }): Promise<string>;
+    leap(): Promise<string>;
+    mark(by: string): Promise<{ mark: any; text: string }>;
+    marksFile: string;
+    marksDir: string;
+  };
+  /** Print Screen in the game (only while it's the front window) and a JPEG at `out`. */
+  shot(out: string): Promise<{ ok: boolean; err?: string }>;
+  snapsDir: string;
+  note(text: string, by: string): unknown;
+}
+
+const NO_ARGS = { type: "object" as const, properties: {}, additionalProperties: false };
+const jpeg = (file: string) => ({ mime: "image/jpeg", base64: fs.readFileSync(file).toString("base64") });
+
+export function buildTools(d: Deps): Toolbox {
+  const g = d.game;
+  const needGame = () => { if (!d.gameUp()) throw new ToolError("the game isn't connected (start it with VaultStage, load a save)"); };
+  const game = (t: Omit<Tool, "needsGame">): Tool => ({ ...t, needsGame: true, run: async (a, c) => { needGame(); return t.run(a, c); } });
+
+  const tools: Tool[] = [
+    // ---- Tower ----
+    {
+      name: "tower_brief", title: "Situation report", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "Plain-text report: the game link (connected, state, fps), chat, the Vault by tier, recent missions, OBS, recent alerts. Start here.",
+      run: async () => ({ text: d.brief() }),
+    },
+    {
+      name: "tower_events", title: "Event feed", scope: "host", readOnly: true,
+      description: "Tower's event feed after a sequence number: stage events (state changes, keys, mission events), Tower actions, alerts, camera marks. Pass the returned `last` as `since` next time; `wait` long-polls up to that many seconds for something new.",
+      input: { type: "object", properties: { since: { type: "integer", minimum: 0, default: 0 }, wait: { type: "integer", minimum: 0, maximum: 55, default: 0 } }, additionalProperties: false },
+      run: async (a) => { const r = await d.events(a.since, a.wait); return { text: `${r.events.length} events, last ${r.last}`, data: r }; },
+    },
+    {
+      name: "tower_note", title: "Add a note", scope: "host", readOnly: false,
+      description: "Add a note to Tower's recorder (attached to the current mission, if any).",
+      input: { type: "object", properties: { text: { type: "string" } }, required: ["text"], additionalProperties: false },
+      run: async (a, c) => ({ text: "noted", data: { note: d.note(String(a.text).slice(0, 2000), c.by) as any } }),
+    },
+
+    // ---- game ----
+    {
+      name: "game_status", title: "Game link status", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "Whether the game is connected through VaultStage: installed, alive, state (BOOT, LOADING, VAULT, ...), the last heartbeat (fps, boot id) and the handshake (versions, loaded plugins).",
+      run: async () => { const s = d.stage(); return { text: `stage ${s.alive ? "connected" : "not connected"}, state ${s.state}`, data: s }; },
+    },
+    game({
+      name: "game_eval", title: "Evaluate a script expression", scope: "host", readOnly: false,
+      input: { type: "object", properties: { expr: { type: "string", description: "One xNVSE expression, e.g. player.GetPos X, GetName (player.GetParentCell), (BuildRef 0 1234).GetDisabled" } }, required: ["expr"], additionalProperties: false },
+      description: "Evaluate one script expression in the running game (xNVSE compiler; vanilla, JIP LN, JohnnyGuitar, ShowOff and lStewieAl's commands are loaded). Returns number, form (hex id + form type), string, array (no elements; index it, e.g. (expr)[0]) or 'does not compile'. Runtime refs must be named (BuildRef mod index) in expressions, not as FF001234. Functions with side effects do run.",
+      run: async (a) => {
+        const r = await g.eval(String(a.expr));
+        if (!r.ok) throw new ToolError(`${a.expr}: ${r.err}`);
+        const v = r.data!;
+        const text = v.type === "number" ? String(v.num) : v.type === "string" ? JSON.stringify(v.str ?? "") : v.type === "form" ? `form ${v.form_id} (${formTypeName(v.form_type)})` : v.type;
+        return { text, data: v as any };
+      },
+    }),
+    game({
+      name: "game_run", title: "Run a console line", scope: "host", readOnly: false,
+      input: { type: "object", properties: { line: { type: "string", description: "A console/script line, e.g. player.moveto SunnyRef, tfc, setgs fJumpFallHeightMin 600" }, check: { type: "boolean", default: true, description: "Compile it as an expression first so an unknown command fails instead of silently doing nothing" } }, required: ["line"], additionalProperties: false },
+      description: "Run one console line in the game (main thread). The game acks even an unknown command, so by default the line is compiled first and refused if the game doesn't know it. Console lines accept runtime ref ids directly (FF001234.Disable). Don't save the game.",
+      run: async (a) => {
+        const line = String(a.line);
+        if (/^\s*(save|qqq|quitgame)\b/i.test(line)) throw new ToolError("refused: saving or quitting the game goes through the host");
+        if (a.check) {
+          const c = await g.eval(line);
+          if (!c.ok && c.err === "does not compile") throw new ToolError(`the game doesn't know: ${line} (send check: false to run it anyway)`);
+        }
+        const r = await g.run(line);
+        if (!r.ok) throw new ToolError(`${line}: ${r.err}`);
+        return { text: `ran: ${line}` };
+      },
+    }),
+    game({
+      name: "game_player", title: "Where the player is", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "The player: position, heading, health, the cell (name and editor ID), inside or out, and the ceiling height above the feet (a ray straight up; null outside or with nothing above).",
+      run: async () => {
+        const [x, y, z, heading, inside, health] = await Promise.all(["player.GetPos X", "player.GetPos Y", "player.GetPos Z", "player.GetAngle Z", "player.IsInInterior", "player.GetAV Health"].map((e) => evalNum(g, e)));
+        const [cell, cellId] = await Promise.all([evalStr(g, "GetName (player.GetParentCell)"), evalStr(g, "GetEditorID (player.GetParentCell)")]);
+        const top = z + 5000;
+        // nothing hit comes back as ~0.001, not 0 (outside in Goodsprings, 2026-11-27)
+        const hit = await evalNum(g, `GetP2PRayCastRange ${x.toFixed(1)} ${y.toFixed(1)} ${(z + 10).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)} ${top.toFixed(1)}`).catch(() => 0);
+        const r1 = (v: number) => Math.round(v * 10) / 10;
+        const data = { pos: { x: r1(x), y: r1(y), z: r1(z) }, heading: r1(heading), health: r1(health), cell, cellId, inside: inside === 1, ceilingAboveFeet: hit >= 1 ? Math.round(top - hit - z) : null };
+        return { text: `${cell || cellId || "?"} (${data.inside ? "inside" : "outside"}) at ${data.pos.x}, ${data.pos.y}, ${data.pos.z}`, data };
+      },
+    }),
+    game({
+      name: "game_refs_near", title: "What's around the player", scope: "host", readOnly: true,
+      input: {
+        type: "object",
+        properties: {
+          radius: { type: "number", minimum: 1, maximum: 20000, default: 1000, description: "Game units from the player (about 70 to a metre; a room is a few hundred)" },
+          limit: { type: "integer", minimum: 1, maximum: 200, default: 40, description: "Closest N" },
+          depth: { type: "integer", minimum: 0, maximum: 2, default: 0, description: "Outside: also scan this many cells around the player's cell" },
+        },
+        additionalProperties: false,
+      },
+      description: "References (placed objects and actors) near the player, closest first: what kind of thing (static, furniture, door, npc, ...), base object id, editor ID and name when the game kept them, position, distance, disabled (disabled refs are listed too). Each has an `expr` to use in game_eval or game_ref. This is engine data, not meaning: a fence is a static with a position, and statics usually have no name.",
+      run: async (a) => {
+        const r = await refsNear(g, { radius: a.radius, limit: a.limit, depth: a.depth });
+        const kinds: Record<string, number> = {};
+        for (const x of r.refs) kinds[x.kind] = (kinds[x.kind] ?? 0) + 1;
+        return { text: `${r.total} refs within ${a.radius}; closest ${r.refs.length}: ${Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join(", ")}`, data: r };
+      },
+    }),
+    game({
+      name: "game_ref", title: "One reference in detail", scope: "host", readOnly: true,
+      input: { type: "object", properties: { ref: { type: "string", description: "Runtime form id in hex, e.g. 0010A2B3 or FF00131C" } }, required: ["ref"], additionalProperties: false },
+      description: "One reference: kind, base object, name, editor ID, position, distance, disabled; for actors also health, dead, in combat, combat target, current AI package and procedure (numbers), and whether the player and the actor have line of sight to each other. Fields the game won't answer come back null.",
+      run: async (a) => {
+        const e = refExpr(String(a.ref));
+        const num = (x: string) => evalNum(g, x).catch(() => null);
+        const base = await evalForm(g, `${e}.GetBaseObject`);
+        if (!base) throw new ToolError(`no such ref: ${a.ref}`);
+        const kind = formTypeName(base.type);
+        const out: Record<string, unknown> = {
+          ref: String(a.ref).toUpperCase(), expr: e, kind, base: base.id,
+          name: (await evalStr(g, `GetName ${e}`)) || null, editorId: (await evalStr(g, `GetEditorID (${e}.GetBaseObject)`)) || null,
+          pos: { x: await num(`${e}.GetPos X`), y: await num(`${e}.GetPos Y`), z: await num(`${e}.GetPos Z`) },
+          angle: await num(`${e}.GetAngle Z`), dist: await num(`${e}.GetDistance player`), disabled: (await num(`${e}.GetDisabled`)) === 1,
+        };
+        if (base.type === 0x2a || base.type === 0x2b) {
+          const tgt = await evalForm(g, `${e}.GetCombatTarget`);
+          Object.assign(out, {
+            health: await num(`${e}.GetAV Health`), dead: await num(`${e}.GetDead`), inCombat: await num(`${e}.IsInCombat`), combatTarget: tgt && !/^0+$/.test(tgt.id) ? tgt.id : null,
+            package: await num(`${e}.GetCurrentAIPackage`), procedure: await num(`${e}.GetCurrentAIProcedure`),
+            playerSeesIt: await num(`player.GetLOS ${e}`), itSeesPlayer: await num(`${e}.GetLOS player`),
+          });
+        }
+        return { text: `${out.name || out.editorId || kind} (${out.ref}), ${out.dist ?? "?"} from the player`, data: out };
+      },
+    }),
+    game({
+      name: "game_screenshot", title: "Screenshot of the game", scope: "host", readOnly: true,
+      input: { type: "object", properties: { label: { type: "string", description: "Short tag for the file name" } }, additionalProperties: false },
+      description: "What the game shows right now, as a JPEG (Print Screen in the game, so only while the game is the front window). Kept in tower/data/snaps/.",
+      run: async (a) => {
+        fs.mkdirSync(d.snapsDir, { recursive: true });
+        const tag = String(a.label ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
+        const file = path.join(d.snapsDir, `game-${new Date().toISOString().slice(0, 19).replace(/[-:]/g, "")}${tag ? "-" + tag : ""}.jpg`);
+        const r = await d.shot(file);
+        if (!r.ok) throw new ToolError(`no screenshot: ${r.err}`);
+        return { text: `screenshot ${path.basename(file)}`, data: { file }, images: [jpeg(file)] };
+      },
+    }),
+
+    // ---- camera ----
+    {
+      name: "cam_status", title: "Camera state", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "The camera as Tower knows it: mode (normal or overhead), where the player stood, fov, the hotkeys (F10 toggle, F11 mark), the last marks.",
+      run: async () => { const s = d.cam.state(); return { text: `camera ${s.mode}`, data: s }; },
+    },
+    game({
+      name: "cam_toggle", title: "Iso overhead <-> first person", scope: "host", readOnly: false, input: NO_ARGS,
+      description: "Same as F10: to the iso overhead view (inside: over the roof, the ceiling ray sets the height) or back to first person. Needs the game in front to see the result.",
+      run: async (_a, c) => ({ text: await d.cam.toggle(c.by), data: d.cam.state() }),
+    }),
+    game({
+      name: "cam_overhead", title: "Overhead with chosen numbers", scope: "host", readOnly: false,
+      input: { type: "object", properties: { back: { type: "number" }, up: { type: "number" }, pitch: { type: "number", minimum: 0, maximum: 89 }, fov: { type: "number", minimum: 10, maximum: 120 } }, additionalProperties: false },
+      description: "The overhead view with any of back / up (game units from the player) / pitch (degrees down) / fov overridden. From first person only (cam_leap first).",
+      run: async (a) => ({ text: await d.cam.overhead(a), data: d.cam.state() }),
+    }),
+    game({
+      name: "cam_leap", title: "Back to first person", scope: "host", readOnly: false, input: NO_ARGS,
+      description: "Free camera off, player back where it stood, HUD and default fov restored.",
+      run: async () => ({ text: await d.cam.leap(), data: d.cam.state() }),
+    }),
+    game({
+      name: "cam_mark", title: "Mark this view", scope: "host", readOnly: false, input: NO_ARGS,
+      description: "Same as F11: measure the current camera (position, pitch, heading, fov, the cell, the ceiling) and screenshot it; kept in raw/camera-marks/. Returns the numbers and the picture.",
+      run: async (_a, c) => {
+        const { mark, text } = await d.cam.mark(c.by);
+        const f = mark.shot ? path.join(d.cam.marksDir, mark.shot) : null;
+        return { text, data: mark, images: f && fs.existsSync(f) ? [jpeg(f)] : [] };
+      },
+    }),
+    {
+      name: "cam_marks", title: "Camera marks so far", scope: "host", readOnly: true,
+      input: { type: "object", properties: { cell: { type: "string", description: "Only this cell (editor ID or name, any case)" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 20 }, image: { type: "boolean", default: false, description: "Attach the newest match's screenshot" } }, additionalProperties: false },
+      description: "Every view the host marked (raw/camera-marks/marks.jsonl), newest first: the cell, camera height above the feet and the ceiling, distance back, pitch, heading, fov, the screenshot file. Views that work are summed up in wiki/camera.md.",
+      run: async (a) => {
+        let all: any[] = [];
+        try { all = fs.readFileSync(d.cam.marksFile, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)); } catch { /* none yet */ }
+        const want = a.cell ? String(a.cell).toLowerCase() : null;
+        const hits = all.filter((m) => !want || String(m.cellId).toLowerCase() === want || String(m.cell).toLowerCase() === want).reverse().slice(0, a.limit);
+        const f = a.image && hits[0]?.shot ? path.join(d.cam.marksDir, hits[0].shot) : null;
+        return { text: `${hits.length} of ${all.length} marks`, data: { marks: hits }, images: f && fs.existsSync(f) ? [jpeg(f)] : [] };
+      },
+    },
+
+    // ---- the Vault ----
+    {
+      name: "vault_summary", title: "The Vault", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "Campaign, caps, dwellers by tier (present and waiting), jobs, and which tier gets drafted next and why.",
+      run: async () => { const s = d.vault.summary(Date.now()); return { text: `campaign ${s.campaign}, ${s.dwellers} dwellers, caps ${s.caps}`, data: s }; },
+    },
+    {
+      name: "vault_dwellers", title: "Active dwellers", scope: "host", readOnly: true,
+      input: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 500, default: 100 } }, additionalProperties: false },
+      description: "Every active dweller (one per viewer): handle, name, candidate or citizen, stat, job, SPECIAL, VR, tier, missions, on a mission or not. `user` is the viewer id for dweller_get.",
+      run: async (a) => { const ds = d.vault.active().slice(0, a.limit); return { text: `${ds.length} active dwellers`, data: { dwellers: ds } }; },
+    },
+    {
+      name: "vault_missions", title: "Missions", scope: "host", readOnly: true,
+      input: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 100, default: 10 } }, additionalProperties: false },
+      description: "Missions, newest first: tier, template, squad (dwellers and day labor), status, result.",
+      run: async (a) => { const ms = d.vault.missions(a.limit); return { text: `${ms.length} missions`, data: { missions: ms } }; },
+    },
+    {
+      name: "vault_rules", title: "Vault rules", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "The current numbers: VR awards, tiers, presence and draft rules, packages per tier, jobs.",
+      run: async () => ({ text: "rules", data: d.rules() as any }),
+    },
+    // member scope: what a viewer may see about themselves. The companion site will call these with ctx.user bound.
+    {
+      name: "dweller_get", title: "A viewer's dweller", scope: "member", readOnly: true,
+      input: { type: "object", properties: { user: { type: "string", description: "Viewer id, tw:<id> or yt:<channel> (from vault_dwellers)" } }, required: ["user"], additionalProperties: false },
+      description: "One viewer's dweller: the card line chat sees, the full record (SPECIAL, VR, tier, job, missions, bobbleheads), whether they're present now, and their VR ledger (every award and why).",
+      run: async (a) => {
+        const dw = d.vault.dweller(a.user);
+        const ledger = d.vault.ledger(a.user);
+        if (!dw) return { text: `no active dweller for ${a.user}`, data: { dweller: null, ledger } as any };
+        return { text: d.vault.card(dw), data: { dweller: dw, card: d.vault.card(dw), present: d.vault.present(a.user, Date.now()), ledger } as any };
+      },
+    },
+  ];
+  return new Toolbox().add(...tools);
+}

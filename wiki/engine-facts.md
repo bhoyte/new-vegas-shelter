@@ -45,7 +45,18 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   (source `functions_jip/jip_fn_miscellaneous.h`, `Cmd_GetP2PRayCastRange_Execute`: default layer 6; returns the
   distance from the hit to point 2, 0 when nothing is hit). `script.eval` returns it as a number in ~1 ms. In the
   Prospector saloon a vertical ray gave ceiling = feet + 254 and floor = feet - 3.5, the same from two start heights.
-  Expressions need literal numbers (no arithmetic inside the call was tried).
+  Expressions need literal numbers (no arithmetic inside the call was tried). Outside in Goodsprings, a ray straight
+  up that hit nothing returned **0.000984**, not 0: Tower counts anything under 1 as no hit.
+
+- **Listing what's around the player (2026-11-27, Goodsprings, outside, game in the background):** xNVSE
+  `player.GetRefs 0 0 0 <radius>` (form type 0 = any, depth 0 = this cell, max distance from the calling ref;
+  `Commands_MiscRef.cpp` `GetRefs_Execute`) returns an array; `ar_Size (...)` and `(...)[i]` read it through
+  `script.eval`. 41 refs within 1200 came back with full detail in 1.4 s (evals sent 12-24 at a time), 172 within 6000.
+  **Editor IDs are kept for base objects**: `GetEditorID ((BuildRef 0 n).GetBaseObject)` gave `NVFencePickBurntMid01`,
+  `NVFencePickBurntPost01`, `NVFencePickBurntCor02` for the burnt picket fence, `NVFencePickBurntGate` (a door, named
+  "Gate"), `DefaultRakingMarker` (idle markers), `GSSettlerCF`. `GetName` returns the literal `<no name>` for statics
+  and markers. Disabled refs are listed too: a Goodsprings settler 2358 away had `GetDisabled` 1. Form types from the
+  eval's `form_type` match xNVSE `GameForms.h` (0x20 static, 0x1c door, 0x2a npc, 0x30 idle marker, 0x0d sound).
 
 - **Reading the free camera's position without a getter (2026-11-27):** no installed command returns the camera
   position as a value (JohnnyGuitar `GetCameraTranslation` writes into named script variables; ShowOff `SetFlyCamera`

@@ -15,8 +15,10 @@
    - Game objects only on the main thread (xNVSE `MainGameLoop` drain). IO threads never touch them.
 5. **State:** Tower's database is the source of truth. The game boots the broadcast save and is never saved during a
    show (`ADR-003`).
-6. **Models (`ADR-002`):** models classify (`jev` maps chatter text to one of four authored dialogue options) and
-   decorate; code measures, runs combat and owns Vault Rep. Chatter text is never read aloud (settled).
+6. **Models (`ADR-002`):** code measures, runs combat and owns Vault Rep, because those numbers must be exact. Models
+   classify (`jev`) and write and voice content. Nothing about models is settled (host, 2026-11-27): live generation,
+   generated voices and text made from chatter's comments are all on the table when they give viewers a reason to
+   come back. Immersion and ownership matter most.
 7. **Latency:** keep everything playable in an isometric view and robust to 2-8 s of stream delay. No input window
    under 30 s; use standing orders and queued intents.
 8. **Jobs on the host PC:** `.agent/queue/NNN-name.ps1`, output in `.agent/out/`. Parse-check every `.ps1` before

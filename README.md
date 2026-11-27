@@ -9,6 +9,7 @@ Right now it's a test bench: one capability at a time, tried in the running game
 ## Layout
 - `tower/`: the control plane. TypeScript on Node 24, no runtime dependencies. HTTP control window on port 7078,
   chat (Twitch, YouTube, a mock crowd), the Vault model on SQLite, OBS, the stage link to the game.
+  AI agents get MCP tools at `POST /mcp` (`.mcp.json`, `wiki/tools.md`).
 - `stage/vaultstage/`: `VaultStage.dll`, an xNVSE plugin (32-bit MSVC) that talks to Tower through files
   (protocol v3, `wiki/stage-protocol.md`).
 - `wiki/`: working notes. Start at `wiki/index.md` and `wiki/now.md`. A notebook, not a rulebook.
