@@ -88,6 +88,11 @@
   from a rug. Added an interior shot: `player.IsInInterior` (evaluates to 1 in the saloon) picks feet +120 (eye
   ~240 above the floor), 75 deg down, fov 70; outside stays 2200 / 55 / 30. Two-storey rooms will still have the
   floor above in the way (that's the ceiling cutaway question).
+- **Interior shot seen in the saloon (in front of the bar):** it works, looking steeply down on the bar top and the
+  stools, but close. Host asked whether ceiling height can be detected per room. **Yes:** JIP 57.30's
+  `GetP2PRayCastRange x1 y1 z1 x2 y2 z2` (a ray between two points; returns the distance from the hit to point 2, 0 if
+  nothing in the way) found the saloon ceiling 254 units above the feet at that spot, and the floor 3.5 below (same
+  hit from z+10 and z+140). Not wired into F10 yet.
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
 

@@ -41,6 +41,12 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - xNVSE `NVSEConsoleInterface::RunScriptLine2` returns **true for an unknown command**: no error signal from the
   console path. `CompileExpression` does fail (returns null) on bad syntax. A cached expression evaluates in ~9 us.
 
+- **Raycast from a script expression (2026-11-27):** JIP LN 57.30 `GetP2PRayCastRange x1 y1 z1 x2 y2 z2 [layer]`
+  (source `functions_jip/jip_fn_miscellaneous.h`, `Cmd_GetP2PRayCastRange_Execute`: default layer 6; returns the
+  distance from the hit to point 2, 0 when nothing is hit). `script.eval` returns it as a number in ~1 ms. In the
+  Prospector saloon a vertical ray gave ceiling = feet + 254 and floor = feet - 3.5, the same from two start heights.
+  Expressions need literal numbers (no arithmetic inside the call was tried).
+
 ## Version pin
 
 - The decomp is the **Steam** release **1.4.0.525**. Its README: the Steam file as installed has its code encrypted on
