@@ -127,7 +127,8 @@
 - **Marks are kept now (host's call), with a screenshot:** F11 presses Print Screen for the host (only when the game
   is the front window; `tools/cam-shot.ps1`), converts the new `ScreenShotN.png` to JPEG (~230 KB) and appends the
   mark to `raw/camera-marks/marks.jsonl`. Today's four F11 marks filed there with the host's own screenshots. Views
-  that work: [`camera.md`](camera.md). Untried: whether the game takes a Print Screen sent by another program.
+  that work: [`camera.md`](camera.md). **Tried in game: it works** (Goodsprings Home, `GSHouseInterior04`: the game
+  took Tower's Print Screen; mark 792 above the feet / 602 above a 190 ceiling, 456 back, pitch 47.6).
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
 

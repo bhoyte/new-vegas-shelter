@@ -24,6 +24,11 @@ fov 70 for all. "Above ceiling" = camera height over the first ceiling straight 
 | Doc Mitchell's House (`GSDocMitchellHouse`) | 760 | 506 | 664 | 38.8 | [view](../raw/camera-marks/20261127T163119-GSDocMitchellHouse.jpg): whole house, living room to bedrooms |
 | Goodsprings General Store (`GSGeneralStore`) | 504 | 249 | 299 | 49.7 | [view](../raw/camera-marks/20261127T163624-GSGeneralStore.jpg): one room, counter and shopkeeper |
 
+## Marked, not called yet
+| Locale (cell) | Above feet | Above ceiling | Back | Pitch | Mark |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| Goodsprings Home (`GSHouseInterior04`) | 792 | 602 | 456 | 47.6 | [view](../raw/camera-marks/20261127T165522-GSHouseInterior04.jpg): whole house (living room, kitchen, bath, two rooms), dark, unlit |
+
 ## Observations so far
 - From above, the ceiling and the walls facing away aren't drawn, so the camera over the roof gives a cutaway with
   nothing extra. Rays still hit the ceiling's collision.
@@ -33,3 +38,7 @@ fov 70 for all. "Above ceiling" = camera height over the first ceiling straight 
   way looks right, which is why marks are per locale.
 - The first three screenshots were the host's own Print Screens, 21-74 s after the mark; the view was the free
   camera's and didn't move in between as far as we know. From now on F11 takes the screenshot itself.
+- **F11's own screenshot works** (2026-11-27, Goodsprings Home): the game took the Print Screen Tower sent
+  (VK 0x2C, scan 0x37 extended) and wrote `ScreenShotN.png`; the JPEG landed 3 s before the measurement finished.
+- Goodsprings Home's ceiling ray hit 190 above the feet, lower than the 251-256 elsewhere. Not checked whether that's
+  the real ceiling or something hanging under it.
