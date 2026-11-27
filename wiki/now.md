@@ -73,6 +73,9 @@
   The wiki records what happened and what we learned; it is not a rulebook. Mission flow (and with it how NPCs get
   placed or reset) isn't designed yet, so nothing here decides it.
 - First feature: one camera toggle, iso overhead <-> first person, as a Tower button and an in-game hotkey.
+  Built: Tower `POST /api/cam {cmd: toggle}` + one button in the control window; VaultStage 0.3.0 watches the hotkey
+  (default **F10**, Tower sends `input.watch` on every handshake) and reports `input.key`. Iso = the overhead from
+  2026-11-26 (2200 up, 55 deg, fov 30, tfc, HUD hidden). Not yet tried in game.
 
 ## Waiting on the host
 1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
