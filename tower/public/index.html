@@ -1,123 +1,74 @@
 <!doctype html>
-<!-- Tower control window (new-vegas-shelter). Plain page over the same API agents use. -->
+<!-- Tower control window (new-vegas-shelter), test-bench view: only what serves the capability being built now.
+     Broadcast pieces (chat, Vault tiers, missions, OBS) still exist in the API; they come back to this page when we
+     work on them. -->
 <html>
 <head>
 <meta charset="utf-8">
 <title>NV Tower</title>
 <style>
   body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; background: #12140f; color: #d8e6c8; }
-  header { display: flex; gap: 18px; align-items: center; padding: 8px 14px; background: #1b1f16; border-bottom: 2px solid #f2b632; }
+  header { display: flex; gap: 14px; align-items: center; padding: 8px 14px; background: #1b1f16; border-bottom: 2px solid #f2b632; }
   header b { color: #f2b632; font-size: 16px; letter-spacing: 1px; }
   .pill { padding: 2px 8px; border-radius: 10px; background: #2a3022; font-size: 12px; }
   .ok { background: #2f5e2a; } .bad { background: #7a2a22; } .warn { background: #6a5520; }
-  main { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; padding: 10px; }
-  section { background: #1b1f16; border: 1px solid #2c3324; padding: 8px 10px; min-height: 120px; }
-  h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #9cb37f; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  td, th { padding: 1px 4px; text-align: left; } th { color: #9cb37f; font-weight: 600; }
-  button { background: #2c3324; color: #d8e6c8; border: 1px solid #4b5a3a; padding: 3px 9px; margin: 2px 2px 2px 0; cursor: pointer; }
-  button:hover { border-color: #f2b632; }
-  input, select { background: #12140f; color: #d8e6c8; border: 1px solid #4b5a3a; padding: 2px 4px; width: 60px; }
-  pre { margin: 0; white-space: pre-wrap; font: 12px/1.35 Consolas, monospace; max-height: 340px; overflow: auto; }
-  .wide { grid-column: span 2; } .muted { color: #7f8f6c; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px; }
+  section { background: #1b1f16; border: 1px solid #2c3324; padding: 10px 12px; }
+  h2 { margin: 0 0 8px; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #9cb37f; }
+  button { background: #2c3324; color: #d8e6c8; border: 1px solid #4b5a3a; padding: 8px 16px; cursor: pointer; font-size: 16px; }
+  button:hover { border-color: #f2b632; } button:disabled { opacity: 0.5; cursor: default; }
+  pre { margin: 0; white-space: pre-wrap; font: 12px/1.35 Consolas, monospace; max-height: 380px; overflow: auto; }
+  .muted { color: #7f8f6c; } .big { font-size: 18px; margin: 4px 0 10px; }
+  .wide { grid-column: span 2; }
 </style>
 </head>
 <body>
-<header><b>NV TOWER</b><span id="stage" class="pill">stage ?</span><span id="chatp" class="pill">chat ?</span><span id="obsp" class="pill">obs ?</span><span id="camp" class="pill"></span></header>
+<header><b>NV TOWER</b><span id="stage" class="pill">stage ?</span></header>
 <main>
-  <section><h2>Vault by tier</h2><table id="tiers"></table><div id="next" class="muted"></div></section>
-  <section><h2>Missions</h2>
-    size <input id="size" value="8"> tier <select id="tier"><option value="">auto</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
-    <button onclick="draft()">Draft</button><br>
-    <button onclick="mockEnd('success')">Mock success</button><button onclick="mockEnd('failed')">Mock failure</button><button onclick="abort()">Abort</button>
-    <table id="missions"></table></section>
-  <section><h2>Chat</h2>
-    <button onclick="post('/api/chat/mode',{mode:'off'})">Off</button><button onclick="post('/api/chat/mode',{mode:'mock'})">Mock</button><button onclick="post('/api/chat/mode',{mode:'twitch'})">Twitch</button>
-    <span class="muted">mock crowd:</span><button onclick="post('/api/chat/sim',{op:'burst',n:40,secs:20})">Burst 40</button><button onclick="post('/api/chat/sim',{op:'chaos'})">Chaos</button><button onclick="post('/api/chat/sim',{op:'steady',perMin:30,pool:80})">Steady</button><button onclick="post('/api/chat/sim',{op:'stop'})">Stop</button>
-    <pre id="chat"></pre></section>
-  <section class="wide"><h2>Waiting (present, longest wait first)</h2><table id="waiting"></table></section>
-  <section><h2>Alerts</h2><pre id="alerts"></pre></section>
-  <section class="wide"><h2>Feed</h2><pre id="feed"></pre></section>
   <section><h2>Camera</h2>
-    <div id="camInfo" class="muted"></div>
-    <button id="camBtn" onclick="post('/api/cam',{cmd:'toggle'})" style="font-size:16px;padding:6px 14px">Iso / first person</button>
-    <p class="muted">Same as the in-game hotkey (<b id="camKey">F10</b>): first press goes to the iso overhead view, the next one back to first person.</p>
+    <div id="camMode" class="big">?</div>
+    <button id="camBtn" onclick="toggleCam()">Iso / first person</button>
+    <p class="muted">In the game: press <b id="camKey">F10</b>. First press goes to the iso overhead view (your body hidden), the next back to first person.</p>
   </section>
-  <section><h2>OBS</h2>
-    <div id="obsInfo" class="muted"></div>
-    <div style="margin:6px 0">URL <input id="obsUrl" style="width:170px" value="ws://127.0.0.1:4455"></div>
-    <div style="margin:6px 0">Password <input id="obsPw" type="password" style="width:150px" placeholder="(unchanged)" autocomplete="off"></div>
-    <div style="margin:6px 0">Card scene <select id="obsCard" style="width:170px"></select></div>
-    <div style="margin:6px 0"><label><input id="obsAuto" type="checkbox" checked style="width:auto"> card up by itself when the game stops answering</label></div>
-    <button onclick="obsSave()">Connect / save</button><button onclick="post('/api/obs',{op:'card'})">Card up</button><button onclick="post('/api/obs',{op:'back'})">Card down</button>
-    <p class="muted">Password: OBS &gt; Tools &gt; WebSocket Server Settings &gt; Show Connect Info. It stays on this PC (tower/data/obs.json) and never shows in the API.</p>
-  </section>
-  <section><h2>Ops</h2>
-    <button onclick="post('/api/ops/restart',{})">Restart Tower</button>
-    <pre id="ops"></pre></section>
+  <section><h2>Stage</h2><pre id="stageInfo"></pre></section>
+  <section><h2>Alerts</h2><pre id="alerts"></pre></section>
+  <section><h2>Feed</h2><pre id="feed"></pre></section>
 </main>
 <script>
 const t = new URLSearchParams(location.search).get("t");
 const q = (u) => u + (t ? (u.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(t) : "");
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const $ = (id) => document.getElementById(id);
-let S = null;
 async function post(u, body) {
   const r = await fetch(q(u), { method: "POST", headers: { "content-type": "application/json", "x-actor": "host" }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) addFeed("ERROR " + u + ": " + (j.error || r.status));
   return j;
 }
-// OBS: the password field is only sent when typed in (empty = keep the saved one)
-let obsFormFilled = false;
-function obsSave() {
-  const body = { op: "setup", url: $("obsUrl").value.trim(), card: $("obsCard").value, auto: $("obsAuto").checked };
-  if ($("obsPw").value) body.password = $("obsPw").value;
-  post("/api/obs", body).then((j) => { $("obsPw").value = ""; if (j && j.obs) addFeed("OBS: " + j.obs.status); });
-}
-function renderObs(o) {
-  $("obsInfo").textContent = `${o.status}${o.error ? " (" + o.error + ")" : ""}${o.cardUp ? " · CARD UP" : ""}${o.status === "connected" && !o.cardExists ? " · card scene not found in OBS" : ""}`;
-  if (!obsFormFilled) { obsFormFilled = true; $("obsUrl").value = o.url || $("obsUrl").value; $("obsAuto").checked = o.auto !== false; }
-  const sel = $("obsCard"), want = sel.value || o.card;
-  const names = o.scenes && o.scenes.length ? o.scenes : [o.card].filter(Boolean);
-  const html = names.map((n) => `<option${n === want ? " selected" : ""}>${esc(n)}</option>`).join("");
-  if (sel.dataset.html !== html) { sel.dataset.html = html; sel.innerHTML = html; }
-}
-function draft() { const tier = $("tier").value; post("/api/vault/draft", { size: Number($("size").value), ...(tier ? { tier: Number(tier) } : {}) }); }
-function liveMission() { return S && S.missions.find((m) => m.status === "drafted"); }
-function abort() { const m = liveMission(); if (m) post("/api/vault/abort", { mission: m.id }); }
-// a stand-in for the stage's mission.end until S-02: everyone survives, random damage
-function mockEnd(result) {
-  const m = liveMission(); if (!m) return addFeed("no drafted mission");
-  post("/api/vault/result", { mission_id: m.id, result, caps: result === "success" ? 40 : 0,
-    squad: m.squad.map((s) => ({ user: s.user, alive: true, kills: Math.floor(Math.random() * 4), dmg: Math.floor(Math.random() * 300), obj_actions: Math.floor(Math.random() * 2) })) });
-}
+function toggleCam() { post("/api/cam", { cmd: "toggle" }); }
 const feedLines = [];
 function addFeed(line) { feedLines.push(line); if (feedLines.length > 200) feedLines.shift(); $("feed").textContent = feedLines.slice().reverse().join("\n"); }
 function render(s) {
-  S = s;
-  $("stage").textContent = "stage " + s.stage.state; $("stage").className = "pill " + (s.stage.alive ? "ok" : s.stage.installed ? "bad" : "warn");
-  $("chatp").textContent = `chat ${s.chat.mode}${s.chat.youtube.enabled ? " + YT" : ""} · bot ${s.chat.bot.sent} sent, budget ${s.chat.bot.budgetLeft}`; $("chatp").className = "pill " + (s.chat.mode === "off" ? "" : "ok");
-  $("obsp").textContent = "obs " + s.obs.status + (s.obs.cardUp ? " CARD UP" : ""); $("obsp").className = "pill " + (s.obs.cardUp ? "bad" : s.obs.status === "connected" ? "ok" : "");
-  renderObs(s.obs);
-  if (s.cam) {
-    $("camInfo").textContent = "camera: " + (s.cam.mode === "overhead" ? "iso overhead" : "first person") + (s.cam.busy ? " (switching...)" : "");
-    $("camBtn").textContent = s.cam.mode === "overhead" ? "Back to first person" : "Iso overhead";
-    $("camKey").textContent = s.cam.hotkey;
-  }
-  $("camp").textContent = `campaign ${s.vault.campaign} · ${s.vault.dwellers} dwellers · caps ${s.vault.caps}`;
-  $("tiers").innerHTML = "<tr><th>Tier</th><th>Package</th><th>Dwellers</th><th>Present</th><th>Waiting</th></tr>" + s.vault.byTier.map((x) => `<tr><td>T${x.tier}</td><td>${esc(x.package)}</td><td>${x.dwellers}</td><td>${x.present}</td><td>${x.waiting}</td></tr>`).join("");
-  $("next").textContent = "next: " + (s.vault.next.aiOnly ? "AI-only" : "T" + s.vault.next.tier) + " (" + s.vault.next.why + ")";
-  $("missions").innerHTML = s.missions.map((m) => `<tr><td>${m.id}</td><td>T${m.tier}</td><td>${m.status}${m.result ? " " + m.result : ""}</td><td>${m.squad.filter((x) => !x.dayLabor).length}/${m.size}</td></tr>`).join("");
-  $("waiting").innerHTML = "<tr><th>Viewer</th><th>Tier</th><th>Job</th><th>VR</th><th>Waited</th></tr>" + s.waiting.map((w) => `<tr><td>${esc(w.handle)}</td><td>T${w.tier}</td><td>${esc(w.job)}</td><td>${w.vr}</td><td>${Math.round(w.waitedS / 60)} min</td></tr>`).join("");
-  $("chat").textContent = JSON.stringify({ desk: s.desk, bot: s.chat.bot, link: s.chat.link && { status: s.chat.link.status } }, null, 1);
+  const st = s.stage;
+  $("stage").textContent = "stage " + st.state; $("stage").className = "pill " + (st.alive ? "ok" : st.installed ? "bad" : "warn");
+  const hb = st.hb || {}, hello = st.hello || {};
+  $("stageInfo").textContent = [
+    `state     ${st.state}${st.alive ? "" : "  (no heartbeat)"}`,
+    `fps       ${hb.fps ?? "-"}${hb.stalled_ms ? `  (game loop silent ${Math.round(hb.stalled_ms / 1000)} s)` : ""}`,
+    `session   ${hb.boot ?? "-"}`,
+    `plugin    VaultStage ${hello.vaultstage ?? "?"}`,
+  ].join("\n");
+  const c = s.cam || {};
+  $("camMode").textContent = c.busy ? "switching..." : c.mode === "overhead" ? "Iso overhead" : "First person";
+  $("camBtn").textContent = c.mode === "overhead" ? "Back to first person" : "Go to iso";
+  $("camBtn").disabled = !st.alive || !!c.busy;
+  $("camKey").textContent = c.hotkey || "F10";
   $("alerts").textContent = s.alerts.slice().reverse().map((a) => `${new Date(a.at).toLocaleTimeString()} [${a.level}] ${a.text}`).join("\n");
-  $("ops").textContent = `runner ${s.ops.mode}, ${s.ops.running} running\nsupervised: ${s.tower.supervised}`;
 }
 const es = new EventSource(q("/api/stream"));
 es.addEventListener("state", (e) => render(JSON.parse(e.data)));
-es.addEventListener("event", (e) => { const x = JSON.parse(e.data); addFeed(new Date().toLocaleTimeString() + " " + JSON.stringify(x).slice(0, 220)); });
-es.addEventListener("backlog", (e) => JSON.parse(e.data).forEach((x) => x.e.ev !== "hb" && addFeed(new Date(x.at).toLocaleTimeString() + " " + JSON.stringify(x.e).slice(0, 220))));
+const show = (x) => x.ev !== "hb" && x.ev !== "pong" && !(x.ev === "ack" && (x.cmd === "script.run" || x.cmd === "script.eval"));
+es.addEventListener("event", (e) => { const x = JSON.parse(e.data); if (show(x)) addFeed(new Date().toLocaleTimeString() + " " + JSON.stringify(x).slice(0, 200)); });
+es.addEventListener("backlog", (e) => JSON.parse(e.data).forEach((x) => show(x.e) && addFeed(new Date(x.at).toLocaleTimeString() + " " + JSON.stringify(x.e).slice(0, 200))));
 </script>
 </body>
 </html>

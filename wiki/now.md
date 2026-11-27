@@ -75,7 +75,13 @@
 - First feature: one camera toggle, iso overhead <-> first person, as a Tower button and an in-game hotkey.
   Built: Tower `POST /api/cam {cmd: toggle}` + one button in the control window; VaultStage 0.3.0 watches the hotkey
   (default **F10**, Tower sends `input.watch` on every handshake) and reports `input.key`. Iso = the overhead from
-  2026-11-26 (2200 up, 55 deg, fov 30, tfc, HUD hidden). Not yet tried in game.
+  2026-11-26 (2200 up, 55 deg, fov 30, tfc, HUD hidden).
+- First try: the camera went up and **the player died** (body lay south of the truck), then the game hung (killed in
+  Task Manager). Likely the landing after the brief lift counted as a 2200-unit fall (unproven). Host's ask: the body
+  disappears in iso. Now iso also sets `fJumpFallHeightMin` out of reach and `SetActorAlpha 0`; the way back restores
+  both and heals limbs. Tower resets its camera state when the game comes back with a new session.
+- Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
+  API is still there).
 
 ## Waiting on the host
 1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)

@@ -106,7 +106,7 @@ function opsSummary() {
 // ---- camera (S-02e): overhead telephoto view and "leap back to the player" --------------------------------
 // Vanilla console only (script.run): tfc and fov. tfc is a toggle and nothing reports whether the free camera is on,
 // so Tower remembers what it set (data/cam.json) and only toggles what it turned on itself.
-interface CamState { mode: "normal" | "overhead"; returnTo: { x: number; y: number; z: number; heading: number } | null; fov: number; hudHidden?: boolean }
+interface CamState { mode: "normal" | "overhead"; returnTo: { x: number; y: number; z: number; heading: number } | null; fov: number; hudHidden?: boolean; fallMin?: number; boot?: string }
 const CAM_FILE = path.join(DATA_DIR, "cam.json");
 const cam: CamState = { mode: "normal", returnTo: null, fov: 75 };
 try { Object.assign(cam, JSON.parse(fs.readFileSync(CAM_FILE, "utf8"))); } catch { /* first run */ }
@@ -114,6 +114,11 @@ const saveCam = () => fs.writeFileSync(CAM_FILE, JSON.stringify(cam, null, 1));
 async function runLine(line: string) {
   const a = await link.send("script.run", { line }, { timeoutMs: 5000 });
   if (!a.ok) throw new Error(`${line}: ${a.err}`);
+}
+/** script.run can't report an unknown command; compile it as an expression first so a typo shows up as an error. */
+async function checkCompiles(line: string) {
+  const a = await link.send("script.eval", { expr: line }, { timeoutMs: 5000 });
+  if (!a.ok && a.err === "does not compile") throw new Error(`the game doesn't know: ${line}`);
 }
 async function evalNum(expr: string): Promise<number> {
   const a = await link.send("script.eval", { expr }, { timeoutMs: 5000 });
@@ -132,7 +137,14 @@ async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?
   const back = o.back ?? Math.round(up / Math.tan((pitch * Math.PI) / 180)); // aim the centre of the view at the player's spot
   const x = await evalNum("player.GetPos X"), y = await evalNum("player.GetPos Y"), z = await evalNum("player.GetPos Z"), heading = await evalNum("player.GetAngle Z");
   cam.returnTo = { x, y, z, heading };
+  cam.boot = String(link.lastHb?.boot ?? "");
+  // 2026-11-27: the lift up and back down killed the player (the landing seems to count from the highest point).
+  // While in iso: no fall damage (fJumpFallHeightMin out of reach) and the body invisible; both restored on the way back.
+  cam.fallMin = await evalNum("GetNumericGameSetting fJumpFallHeightMin");
+  await checkCompiles("player.SetActorAlpha 0");
   saveCam();
+  await runLine("setgs fJumpFallHeightMin 1000000");
+  await runLine("player.SetActorAlpha 0");
   const r = (heading * Math.PI) / 180;
   await runLine(`player.SetPos X ${(x - back * Math.sin(r)).toFixed(1)}`);
   await runLine(`player.SetPos Y ${(y - back * Math.cos(r)).toFixed(1)}`);
@@ -165,6 +177,9 @@ async function camLeap() {
   await runLine("player.SetAngle X 0");
   await runLine(`fov ${cam.fov}`);
   if (cam.hudHidden) { await runLine("tm"); cam.hudHidden = false; saveCam(); }
+  await runLine("player.SetActorAlpha 1");
+  if (cam.fallMin !== undefined) await runLine(`setgs fJumpFallHeightMin ${cam.fallMin}`);
+  for (const av of ["PerceptionCondition", "EnduranceCondition", "LeftAttackCondition", "RightAttackCondition", "LeftMobilityCondition", "RightMobilityCondition"]) await runLine(`player.RestoreAV ${av} 100`);
   return t ? `back at ${t.x.toFixed(0)}, ${t.y.toFixed(0)}` : "free camera off (no saved spot)";
 }
 
@@ -212,7 +227,16 @@ link.on("event", (e: StageEvent) => {
 });
 // handshake (stage-protocol.md): whenever the stage appears or restarts, ask who it is
 let stageHello: StageEvent | null = null;
+function resetCamForNewBoot() {
+  const boot = String(link.lastHb?.boot ?? "");
+  if (cam.mode !== "normal" && boot && cam.boot !== boot) {
+    Object.assign(cam, { mode: "normal", hudHidden: false });
+    saveCam();
+    alert("info", "camera: new game session, back to first person");
+  }
+}
 function handshake() {
+  resetCamForNewBoot();
   link.send("sys.hello", {}, { timeoutMs: 5000 }).then((a) => { if (!a.ok) alert("warn", `sys.hello: ${a.err}`); });
   watchKeys();
 }
@@ -595,7 +619,12 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         if (c === "leap") return send(res, 200, { ok: true, result: await camLeap(), cam });
         if (c === "toggle") return send(res, 200, { ok: true, result: await camToggle(by), cam });
         if (c === "hotkey") { PREFS.camHotkey = String(body?.key ?? "F10"); saveSettings(); watchKeys(); return send(res, 200, { ok: true, hotkey: camHotkey() }); }
-        if (c === "seed") { Object.assign(cam, { mode: body?.mode === "overhead" ? "overhead" : "normal", returnTo: body?.returnTo ?? cam.returnTo }); saveCam(); return send(res, 200, { ok: true, cam }); }
+        if (c === "seed") {
+          const mode = body?.mode === "overhead" ? "overhead" : "normal";
+          Object.assign(cam, { mode, returnTo: body?.returnTo ?? cam.returnTo, hudHidden: mode === "overhead" ? !!body?.hudHidden : false });
+          saveCam();
+          return send(res, 200, { ok: true, cam });
+        }
         throw new Error("cmd: overhead {back?, up?, pitch?, fov?} | leap | seed {mode, returnTo}");
       }
       case "/api/note":
