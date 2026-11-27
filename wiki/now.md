@@ -116,6 +116,14 @@
   panel updated). Fixed the page; `tests/check.sh` now parses the page scripts; a mark now plays `UIMenuOK` in game.
   Host's two marks (free camera adjusted after F10): 667 above the feet / 411 above the ceiling, 180 back, pitch
   50.2, fov 70; and 648 / 393, 251 back, pitch 39, fov 70.
+- **Two more interiors, host: "this is great"** (free camera set by hand after F10, marked with F11; fov 70 both):
+  - Doc Mitchell's House (`GSDocMitchellHouse`): 760 above the feet / 506 above the ceiling, 664 back, pitch 38.8.
+    Shows the whole house as a cutaway: living room with the player, hallway, bedrooms.
+  - Goodsprings General Store (`GSGeneralStore`): 504 / 249, 299 back, pitch 49.7. One room, the counter and the
+    shopkeeper in view.
+  - Ceilings in all three buildings sit 251-256 above the feet. The good views ranged 249-506 above the ceiling and
+    pitch 39-50, the higher ones for the bigger buildings. Observed: the camera's heading never followed the
+    player's (Doc Mitchell's: camera 124, player 275): the room decides which way looks right.
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
 
