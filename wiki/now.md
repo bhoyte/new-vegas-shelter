@@ -80,6 +80,10 @@
   Task Manager). Likely the landing after the brief lift counted as a 2200-unit fall (unproven). Host's ask: the body
   disappears in iso. Now iso also sets `fJumpFallHeightMin` out of reach and `SetActorAlpha 0`; the way back restores
   both and heals limbs. Tower resets its camera state when the game comes back with a new session.
+- **F10 works (2026-11-27):** iso overhead over Goodsprings main street (General Store / Prospector), no body in
+  frame, back to first person on the next press. Open questions from the host: rooftop cutaway with interiors
+  visible; what iso does across a cell change; where F10 returns you if the cell changed (today: it would SetPos to
+  the old cell's coordinates, which is wrong in a new cell).
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
 
