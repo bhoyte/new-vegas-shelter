@@ -1,7 +1,11 @@
 # Now (`new-vegas-shelter`)
 
 ## 2026-11-22 (evening): git, T-01 passed, T-02 built and simulated
-- Git repo, local only (no remote). Two commits so far plus this session's wiki/sim commit.
+- Git: pushed 2026-11-27 to `github.com/bhoyte/new-vegas-shelter` (**public**), branch `main` (renamed from
+  `master`). Before the first push every commit's email was rewritten to the GitHub noreply address, which is now
+  this repo's `user.email`. Runtime data with tokens and the OBS password stays out (`tower/data/` is ignored); the
+  history was scanned for secrets (only two fake test passwords in `tower/test/obs.test.ts`). `.gitattributes`
+  keeps LF in the repo; `.cmd`/`.bat`/`.ps1` check out CRLF.
 - **T-01 passed** ([`spikes/T-01-tower-copy.md`](spikes/T-01-tower-copy.md)): Tower in `tower/` on port 7078, copied
   from cp2077-live and stripped of CP2077 rounds/catalog/program/camera/bench. Chat (Twitch EventSub, YouTube, mock
   Twitch), OBS card, job runner, supervisor, stage link (v3 files; missing plugin folder = "not installed", nothing
