@@ -149,6 +149,19 @@ int main() {
     CHECK(l.getStr("err") == "loading" && ran.size() == 2);  // refused, not run
   }
 
+  // input.watch: key names validated, stored; replaced by the next call
+  {
+    CHECK(vs::VirtualKey("F10") == 0x79 && vs::VirtualKey("F1") == 0x70 && vs::VirtualKey("K") == 'K' && vs::VirtualKey("Numpad5") == 0x65);
+    CHECK(vs::VirtualKey("F13") == 0 && vs::VirtualKey("Banana") == 0 && vs::VirtualKey("") == 0);
+    vs::Stage ks("b3", vs::Clock{[&] { return now; }, [&] { return since; }});
+    auto a = ks.onCommand(R"({"sid":"k","seq":1,"cmd":"input.watch","args":{"keys":["F10","Home"]}})");
+    CHECK(a.size() == 1 && parse(a[0]).get("ok")->b && ks.watchKeys.size() == 2);
+    auto b = ks.onCommand(R"({"sid":"k","seq":2,"cmd":"input.watch","args":{"keys":["F99"]}})");
+    CHECK(!parse(b[0]).get("ok")->b && parse(b[0]).getStr("err") == "unknown key: F99" && ks.watchKeys.size() == 2);
+    ks.onCommand(R"({"sid":"k","seq":3,"cmd":"input.watch","args":{"keys":[]}})");
+    CHECK(ks.watchKeys.empty());
+  }
+
   std::printf("protocol_test: %d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

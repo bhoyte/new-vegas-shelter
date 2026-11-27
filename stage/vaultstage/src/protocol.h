@@ -12,7 +12,7 @@
 namespace vs {
 
 constexpr int kProtocol = 3;
-constexpr const char* kVersion = "0.2.0";  // 0.2.0: script.run / script.eval (S-02a)
+constexpr const char* kVersion = "0.3.0";  // 0.2.0 script.run/eval; 0.3.0 input.watch -> input.key
 
 // The game side of script.run / script.eval (plugin.cpp: xNVSE console + script interfaces; tests: a fake).
 struct EvalResult {
@@ -26,6 +26,10 @@ struct ScriptHost {
   std::function<bool(const std::string& line, std::string& err)> run;
   std::function<bool(const std::string& expr, EvalResult& out, std::string& err)> eval;
 };
+
+// Key names Tower may ask VaultStage to watch -> Windows virtual-key codes (0 = unknown name).
+// F1-F12, A-Z, 0-9, Numpad0-9, Home, End, Insert, Delete, PageUp, PageDown, Backslash, Tilde.
+int VirtualKey(const std::string& name);
 
 struct Clock {
   std::function<long long()> unixMs;  // wall clock, for "ts" and "expires"
@@ -48,6 +52,7 @@ class Stage {
   std::string event(const std::string& ev, const std::string& fields = "");
 
   ScriptHost scripts;  // empty = script.* refused ("unsupported")
+  std::vector<std::string> watchKeys;  // input.watch: names to report as input.key while the game has focus
   std::string state = "BOOT";  // BOOT (main menu) -> LOADING (save loading) -> VAULT (a save is loaded) in S-01
   std::vector<std::string> plugins;  // reported in stage.hello
   std::string lastError;

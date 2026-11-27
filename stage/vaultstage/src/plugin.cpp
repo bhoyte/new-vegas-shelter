@@ -97,6 +97,20 @@ void OnMainGameLoop() {
   std::string line;
   for (int k = 0; k < kMaxCommandsPerFrame && g_bridge.popCommand(line); k++)
     for (auto& e : g_stage->onCommand(line)) g_bridge.pushEvent(std::move(e));
+  // Watched keys (input.watch): report a press (up -> down) while the game is the front window. Win32 only, no game memory.
+  {
+    static std::map<int, bool> down;
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    bool focused = pid == GetCurrentProcessId();
+    for (auto& name : g_stage->watchKeys) {
+      int vk = vs::VirtualKey(name);
+      bool isDown = focused && vk && (GetAsyncKeyState(vk) & 0x8000) != 0;
+      if (isDown && !down[vk]) g_bridge.pushEvent(g_stage->event("input.key", "\"key\":\"" + name + "\""));
+      down[vk] = isDown;
+    }
+  }
   g_frames++;
   double now = SinceBoot();
   if (now - g_hbAt >= 1.0) {
@@ -228,7 +242,7 @@ extern "C" {
 bool NVSEPlugin_Query(const NVSEInterface* nvse, PluginInfo* info) {
   info->infoVersion = PluginInfo::kInfoVersion;
   info->name = "VaultStage";
-  info->version = 2;  // 0.2.0
+  info->version = 3;  // 0.3.0
   if (nvse->isEditor) return false;  // game only
   if (nvse->runtimeVersion != RUNTIME_VERSION_1_4_0_525) return false;  // the decomp's and our pinned exe
   if (nvse->isNogore) return false;

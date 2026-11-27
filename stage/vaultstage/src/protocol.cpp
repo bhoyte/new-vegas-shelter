@@ -4,6 +4,21 @@
 
 namespace vs {
 
+int VirtualKey(const std::string& n) {
+  if (n.size() == 1 && n[0] >= 'A' && n[0] <= 'Z') return n[0];
+  if (n.size() == 1 && n[0] >= '0' && n[0] <= '9') return n[0];
+  if (n.size() >= 2 && n.size() <= 3 && n[0] == 'F') {
+    int k = std::atoi(n.c_str() + 1);
+    if (k >= 1 && k <= 12) return 0x70 + k - 1;
+  }
+  if (n.rfind("Numpad", 0) == 0 && n.size() == 7 && n[6] >= '0' && n[6] <= '9') return 0x60 + (n[6] - '0');
+  static const struct { const char* name; int vk; } kNamed[] = {
+      {"Home", 0x24}, {"End", 0x23}, {"Insert", 0x2D}, {"Delete", 0x2E}, {"PageUp", 0x21}, {"PageDown", 0x22},
+      {"Backslash", 0xDC}, {"Tilde", 0xC0}};
+  for (auto& k : kNamed) if (n == k.name) return k.vk;
+  return 0;
+}
+
 std::string Stage::event(const std::string& ev, const std::string& fields) {
   std::string o = "{\"ev\":" + json::quote(ev) + ",\"n\":" + std::to_string(++n_) + ",\"boot\":" + json::quote(boot_) +
                   ",\"t\":" + json::num(clock_.sinceBoot()) + ",\"ts\":" + std::to_string(clock_.unixMs());
@@ -81,6 +96,20 @@ std::vector<std::string> Stage::onCommand(const std::string& line) {
   if (cmd == "sys.hello") {
     out.push_back(ack(sid, seq, cmd, true, ""));
     out.push_back(hello());
+    return out;
+  }
+  if (cmd == "input.watch") {
+    std::vector<std::string> keys;
+    const json::Value* arr = args ? args->get("keys") : nullptr;
+    if (arr && arr->type == json::Value::Arr)
+      for (auto& k : arr->arr) {
+        if (k.type != json::Value::Str || !VirtualKey(k.str)) { out.push_back(ack(sid, seq, cmd, false, "unknown key: " + (k.type == json::Value::Str ? k.str : std::string("?")))); return out; }
+        keys.push_back(k.str);
+      }
+    watchKeys = keys;
+    std::string list = "[";
+    for (size_t i = 0; i < keys.size(); i++) { if (i) list += ","; list += json::quote(keys[i]); }
+    out.push_back(ack(sid, seq, cmd, true, "", "{\"keys\":" + list + "]}"));
     return out;
   }
   if (cmd == "script.run" || cmd == "script.eval") {

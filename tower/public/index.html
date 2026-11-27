@@ -40,8 +40,8 @@
   <section class="wide"><h2>Feed</h2><pre id="feed"></pre></section>
   <section><h2>Camera</h2>
     <div id="camInfo" class="muted"></div>
-    <button onclick="post('/api/cam',{cmd:'overhead'})">Overhead</button><button onclick="post('/api/cam',{cmd:'leap'})">Leap back to the player</button>
-    <p class="muted">Overhead lifts the view behind and above the player (free camera, telephoto). Leap back turns the free camera off and puts the player back where it stood.</p>
+    <button id="camBtn" onclick="post('/api/cam',{cmd:'toggle'})" style="font-size:16px;padding:6px 14px">Iso / first person</button>
+    <p class="muted">Same as the in-game hotkey (<b id="camKey">F10</b>): first press goes to the iso overhead view, the next one back to first person.</p>
   </section>
   <section><h2>OBS</h2>
     <div id="obsInfo" class="muted"></div>
@@ -100,7 +100,11 @@ function render(s) {
   $("chatp").textContent = `chat ${s.chat.mode}${s.chat.youtube.enabled ? " + YT" : ""} · bot ${s.chat.bot.sent} sent, budget ${s.chat.bot.budgetLeft}`; $("chatp").className = "pill " + (s.chat.mode === "off" ? "" : "ok");
   $("obsp").textContent = "obs " + s.obs.status + (s.obs.cardUp ? " CARD UP" : ""); $("obsp").className = "pill " + (s.obs.cardUp ? "bad" : s.obs.status === "connected" ? "ok" : "");
   renderObs(s.obs);
-  if (s.cam) $("camInfo").textContent = "camera: " + s.cam.mode + (s.cam.returnTo ? ` · return spot ${Math.round(s.cam.returnTo.x)}, ${Math.round(s.cam.returnTo.y)}` : "");
+  if (s.cam) {
+    $("camInfo").textContent = "camera: " + (s.cam.mode === "overhead" ? "iso overhead" : "first person") + (s.cam.busy ? " (switching...)" : "");
+    $("camBtn").textContent = s.cam.mode === "overhead" ? "Back to first person" : "Iso overhead";
+    $("camKey").textContent = s.cam.hotkey;
+  }
   $("camp").textContent = `campaign ${s.vault.campaign} · ${s.vault.dwellers} dwellers · caps ${s.vault.caps}`;
   $("tiers").innerHTML = "<tr><th>Tier</th><th>Package</th><th>Dwellers</th><th>Present</th><th>Waiting</th></tr>" + s.vault.byTier.map((x) => `<tr><td>T${x.tier}</td><td>${esc(x.package)}</td><td>${x.dwellers}</td><td>${x.present}</td><td>${x.waiting}</td></tr>`).join("");
   $("next").textContent = "next: " + (s.vault.next.aiOnly ? "AI-only" : "T" + s.vault.next.tier) + " (" + s.vault.next.why + ")";

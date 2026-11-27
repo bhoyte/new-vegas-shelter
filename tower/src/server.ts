@@ -81,7 +81,7 @@ const desk = new Desk({ vault, say: (p, g, x, k, u) => chat.sayTo(p, g, x, k, u)
 chat = new ChatHub({ dataDir: DATA_DIR, port: PORT, onLine: (m) => desk.onChat(m, Date.now()), alert, feed: pushFeed });
 
 // ---- persisted prefs and autostart ----------------------------------------------------------------
-const PREFS = { openOnStage: true, squadSize: 8 };
+const PREFS = { openOnStage: true, squadSize: 8, camHotkey: "F10" };
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 try { Object.assign(PREFS, JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")).prefs ?? {}); } catch { /* first run */ }
 function saveSettings() {
@@ -168,6 +168,25 @@ async function camLeap() {
   return t ? `back at ${t.x.toFixed(0)}, ${t.y.toFixed(0)}` : "free camera off (no saved spot)";
 }
 
+/** One control: iso overhead <-> first person. A press while a switch is still running is ignored. */
+let camBusy = false;
+async function camToggle(by: string) {
+  if (camBusy) return "busy";
+  camBusy = true;
+  try {
+    const r = cam.mode === "overhead" ? await camLeap() : await camOverhead();
+    pushFeed({ ev: "tower.cam", mode: cam.mode, by, result: r });
+    return r;
+  } finally {
+    camBusy = false;
+  }
+}
+// In-game hotkey: VaultStage watches the key (only while the game is the front window) and reports input.key.
+const camHotkey = () => String(PREFS.camHotkey || "F10");
+function watchKeys() {
+  link.send("input.watch", { keys: [camHotkey()] }, { timeoutMs: 5000 }).then((a) => { if (!a.ok) alert("warn", `input.watch: ${a.err}`); });
+}
+
 // ---- stage events -------------------------------------------------------------------------------
 const stageState = () => (link.lastHb?.state as string | undefined) ?? (link.installed ? "UNKNOWN" : "NOT_INSTALLED");
 link.on("event", (e: StageEvent) => {
@@ -179,6 +198,9 @@ link.on("event", (e: StageEvent) => {
     } catch (err) {
       alert("warn", `mission.end not applied: ${(err as Error).message}`);
     }
+  }
+  if (e.ev === "input.key" && String(e.key) === camHotkey()) {
+    camToggle(`hotkey ${e.key}`).catch((err) => alert("warn", `camera: ${(err as Error).message}`));
   }
   if (e.ev === "stage.hello") {
     stageHello = e;
@@ -192,6 +214,7 @@ link.on("event", (e: StageEvent) => {
 let stageHello: StageEvent | null = null;
 function handshake() {
   link.send("sys.hello", {}, { timeoutMs: 5000 }).then((a) => { if (!a.ok) alert("warn", `sys.hello: ${a.err}`); });
+  watchKeys();
 }
 link.on("stage.lost", (x: { sinceMs: number; bye: string | null }) => {
   alert("warn", x.bye ? `stage gone: the game exited normally (${x.bye})` : "stage lost (no heartbeat for 3 s): the game crashed or was killed");
@@ -227,7 +250,7 @@ function snapshot() {
     chat: chat.summary(false),
     desk: desk.stats,
     obs: obs.view(),
-    cam,
+    cam: { ...cam, hotkey: camHotkey(), busy: camBusy },
     ops: { mode: ops.mode, running: ops.list(40).filter((j) => j.status === "running").length },
     alerts: alerts.slice(-12),
     noteTarget: rec.noteTarget(),
@@ -299,7 +322,7 @@ const API_DOC = {
     "POST /api/obs/items": "{scene?} sources in an OBS scene (loopback only)",
     "POST /api/obs/screenshot": "{source?: scene or source name, width?: 1280, label?} PNG of what OBS renders -> tower/data/snaps/ (loopback only)",
     "POST /api/obs": "{op: setup, url?, password?, card?, auto?} | {op: card} | {op: back} | {op: refresh} | {op: forget} (loopback only)",
-    "POST /api/cam": "{cmd: overhead, back?, up?, pitch?, fov?} lift the view behind/above the player (free camera) | {cmd: leap} back to the player | {cmd: seed, mode, returnTo}",
+    "POST /api/cam": "{cmd: toggle} iso overhead <-> first person (also the in-game hotkey, default F10) | {cmd: overhead, back?, up?, pitch?, fov?} | {cmd: leap} | {cmd: hotkey, key} | {cmd: seed, mode, returnTo}",
     "POST /api/note": "{text, mission?: auto|<id>}",
     "POST /api/stage": "{cmd, args} raw stage command (wiki/stage-protocol.md)",
     "POST /api/ops/jobs": "{name, script} queue a PowerShell job (this PC only); also .agent/queue/<name>.ps1",
@@ -570,6 +593,8 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         const c = String(body?.cmd ?? "");
         if (c === "overhead") return send(res, 200, { ok: true, result: await camOverhead(body ?? {}), cam });
         if (c === "leap") return send(res, 200, { ok: true, result: await camLeap(), cam });
+        if (c === "toggle") return send(res, 200, { ok: true, result: await camToggle(by), cam });
+        if (c === "hotkey") { PREFS.camHotkey = String(body?.key ?? "F10"); saveSettings(); watchKeys(); return send(res, 200, { ok: true, hotkey: camHotkey() }); }
         if (c === "seed") { Object.assign(cam, { mode: body?.mode === "overhead" ? "overhead" : "normal", returnTo: body?.returnTo ?? cam.returnTo }); saveCam(); return send(res, 200, { ok: true, cam }); }
         throw new Error("cmd: overhead {back?, up?, pitch?, fov?} | leap | seed {mode, returnTo}");
       }
