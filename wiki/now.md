@@ -110,6 +110,12 @@
   ceiling, and the camera's height above the feet and the ceiling, and keeps the last 30 in `tower/data/cam-marks.json`
   (scratch, not a database). Mark what works into the wiki here as we go. First mark through the API (first person):
   118 above the feet, ceiling 251 at that spot.
+- **First in-game try:** F10 inside worked (host's screenshot: saloon from above the roof, bar and pool room in
+  view). F11 worked too (two marks recorded), but the host saw nothing happen: the mark showed only in Tower, and
+  Tower's page was dead (a literal newline in the new marks line broke its script, so neither the button nor any
+  panel updated). Fixed the page; `tests/check.sh` now parses the page scripts; a mark now plays `UIMenuOK` in game.
+  Host's two marks (free camera adjusted after F10): 667 above the feet / 411 above the ceiling, 180 back, pitch
+  50.2, fov 70; and 648 / 393, 251 back, pitch 39, fov 70.
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
 

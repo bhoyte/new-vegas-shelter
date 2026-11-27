@@ -280,6 +280,8 @@ async function camMark(by: string) {
   fs.writeFileSync(MARKS_FILE, JSON.stringify(camMarks, null, 1));
   const text = `${cell || cellId || "?"}: camera ${mark.aboveFeet} above the feet${mark.aboveCeiling !== null ? ` (${mark.aboveCeiling} above the ceiling)` : ""}, ${mark.back} back, pitch ${mark.pitch}, fov ${fov}`;
   pushFeed({ ev: "tower.cam.mark", by, text });
+  // the only sign in the game that a mark was taken (the HUD is hidden in iso; 2026-11-27 "nothing happened")
+  await link.send("script.eval", { expr: "PlaySound UIMenuOK" }, { timeoutMs: 5000 }).catch(() => undefined);
   return { mark, text };
 }
 

@@ -68,8 +68,7 @@ function render(s) {
   $("camKey").textContent = c.hotkey || "F10";
   $("markKey").textContent = c.markKey || "F11";
   $("markBtn").disabled = !st.alive;
-  $("marks").textContent = (c.marks || []).slice().reverse().map((m) => `${new Date(m.at).toLocaleTimeString()} ${m.cell || m.cellId}: ${m.aboveFeet} above feet${m.aboveCeiling != null ? ` / ${m.aboveCeiling} above ceiling` : ""}, ${m.back} back, pitch ${m.pitch}, fov ${m.fov}`).join("
-");
+  $("marks").textContent = (c.marks || []).slice().reverse().map((m) => `${new Date(m.at).toLocaleTimeString()} ${m.cell || m.cellId}: ${m.aboveFeet} above feet${m.aboveCeiling != null ? ` / ${m.aboveCeiling} above ceiling` : ""}, ${m.back} back, pitch ${m.pitch}, fov ${m.fov}`).join("\n");
   $("alerts").textContent = s.alerts.slice().reverse().map((a) => `${new Date(a.at).toLocaleTimeString()} [${a.level}] ${a.text}`).join("\n");
 }
 const es = new EventSource(q("/api/stream"));
