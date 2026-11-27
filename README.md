@@ -22,4 +22,4 @@ Right now it's a test bench: one capability at a time, tried in the running game
   PowerShell parse checks).
 - The game side needs FalloutNV.exe 1.4.0.525 (Steam) with xNVSE and the plugins pinned in `wiki/host-stack.md`.
 
-Not affiliated with Bethesda or Obsidian. Fallout: New Vegas is theirs; this repo holds no game files.
+MIT licence (`LICENSE`). Not affiliated with Bethesda or Obsidian. Fallout: New Vegas is theirs; this repo holds no game files.

@@ -1,11 +1,7 @@
 # Now (`new-vegas-shelter`)
 
 ## 2026-11-22 (evening): git, T-01 passed, T-02 built and simulated
-- Git: pushed 2026-11-27 to `github.com/bhoyte/new-vegas-shelter` (**public**), branch `main` (renamed from
-  `master`). Before the first push every commit's email was rewritten to the GitHub noreply address, which is now
-  this repo's `user.email`. Runtime data with tokens and the OBS password stays out (`tower/data/` is ignored); the
-  history was scanned for secrets (only two fake test passwords in `tower/test/obs.test.ts`). `.gitattributes`
-  keeps LF in the repo; `.cmd`/`.bat`/`.ps1` check out CRLF.
+- Git repo initialised and committed locally (pushed later: see 2026-11-27).
 - **T-01 passed** ([`spikes/T-01-tower-copy.md`](spikes/T-01-tower-copy.md)): Tower in `tower/` on port 7078, copied
   from cp2077-live and stripped of CP2077 rounds/catalog/program/camera/bench. Chat (Twitch EventSub, YouTube, mock
   Twitch), OBS card, job runner, supervisor, stage link (v3 files; missing plugin folder = "not installed", nothing
@@ -73,6 +69,11 @@
   ref ID and the game crashed in cell processing (VaultStage not on the stack). One observation, not a conclusion.
 
 ## 2026-11-27: test bench, one thing at a time
+- Git: pushed 2026-11-27 to `github.com/bhoyte/new-vegas-shelter` (**public**), branch `main` (renamed from
+  `master`). Before the first push every commit's email was rewritten to the GitHub noreply address, which is now
+  this repo's `user.email`. Runtime data with tokens and the OBS password stays out (`tower/data/` is ignored); the
+  history was scanned for secrets (only two fake test passwords in `tower/test/obs.test.ts`). `.gitattributes`
+  keeps LF in the repo; `.cmd`/`.bat`/`.ps1` check out CRLF.
 - Host direction: build a test bench like cp2077-live's and add one feature at a time; spawning set aside for now.
   The wiki records what happened and what we learned; it is not a rulebook. Mission flow (and with it how NPCs get
   placed or reset) isn't designed yet, so nothing here decides it.

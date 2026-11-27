@@ -99,7 +99,7 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
   (374 B, `445f7ddd...2e47`). Both **read-only**; copies in `.agent/out/s00-broadcast-save/`. The Vault cell doesn't
   exist yet: this is the boot save for S-01/S-02, replaced by the Vault save after S-07.
 - **Discovered: the game's user folder is `%USERPROFILE%\OneDrive\Documents\My Games\FalloutNV`** (Windows' Documents
-  is redirected to OneDrive). The old `C:\Users\bento\Documents\My Games\FalloutNV` (backed up before any install)
+  is redirected to OneDrive). The old `%USERPROFILE%\Documents\My Games\FalloutNV` (backed up before any install)
   is no longer used. Risk to check before shows: OneDrive syncing saves and INIs while the game runs (locks,
   "restored" old copies). Option: exclude that folder from OneDrive, host's call.
 - **Autosaves:** the in-game options turned off rest/wait/travel, but `bSaveOnInteriorExteriorSwitch=1` stayed on (it
