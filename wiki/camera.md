@@ -4,6 +4,13 @@ Notebook of what we've seen work. Built up as we go (host, 2026-11-27: "we'll st
 we go instead of trying to pre-think everything"). Locales get picked ahead of time; the host sets the camera by hand
 until it looks right and marks it.
 
+## The wide shot (host's guideline, 2026-11-27)
+A guideline to keep in mind, not a rule. The host makes the call on each view.
+- **Framing:** corner to corner. However big the place is, its two furthest opposite corners roughly touch the edges
+  of the screen. This is the standard wide shot for an area. Other shots can be marked too.
+- **Orientation:** whichever way shows the most rooms. The player's facing doesn't matter. Goodsprings Home has five
+  rooms; the chosen angle keeps the three largest in view.
+
 ## How it works today
 - **F10** (or Tower's camera button): iso overhead <-> first person. Outside: 2200 up, 55 deg, fov 30. Inside: a ray
   straight up finds the ceiling and the camera goes 356 above it, 42 deg down, fov 70, back 0.81 x its height
@@ -23,11 +30,9 @@ fov 70 for all. "Above ceiling" = camera height over the first ceiling straight 
 | Prospector Saloon (`GSProspectorSaloonInterior`) | 648 | 393 | 251 | 39 | [view](../raw/camera-marks/20261127T161934-GSProspectorSaloonInterior.jpg): bar, pool room and back rooms |
 | Doc Mitchell's House (`GSDocMitchellHouse`) | 760 | 506 | 664 | 38.8 | [view](../raw/camera-marks/20261127T163119-GSDocMitchellHouse.jpg): whole house, living room to bedrooms |
 | Goodsprings General Store (`GSGeneralStore`) | 504 | 249 | 299 | 49.7 | [view](../raw/camera-marks/20261127T163624-GSGeneralStore.jpg): one room, counter and shopkeeper |
+| Goodsprings Home (`GSHouseInterior04`) | 792 | 602 | 456 | 47.6 | [view](../raw/camera-marks/20261127T165522-GSHouseInterior04.jpg): wide shot, corner to corner; the three largest of five rooms in view; dark, unlit |
 
-## Marked, not called yet
-| Locale (cell) | Above feet | Above ceiling | Back | Pitch | Mark |
-| :--- | ---: | ---: | ---: | ---: | :--- |
-| Goodsprings Home (`GSHouseInterior04`) | 792 | 602 | 456 | 47.6 | [view](../raw/camera-marks/20261127T165522-GSHouseInterior04.jpg): whole house (living room, kitchen, bath, two rooms), dark, unlit |
+The first three came before the wide-shot guideline; Goodsprings Home is the first one framed by it.
 
 ## Observations so far
 - From above, the ceiling and the walls facing away aren't drawn, so the camera over the roof gives a cutaway with
