@@ -84,10 +84,10 @@
   frame, back to first person on the next press. Open questions from the host: rooftop cutaway with interiors
   visible; what iso does across a cell change; where F10 returns you if the cell changed (today: it would SetPos to
   the old cell's coordinates, which is wrong in a new cell).
-- **F10 inside the Prospector saloon:** the exterior shot (2200 up) ended on top of the upper floor, the camera inches
-  from a rug. Added an interior shot: `player.IsInInterior` (evaluates to 1 in the saloon) picks feet +120 (eye
-  ~240 above the floor), 75 deg down, fov 70; outside stays 2200 / 55 / 30. Two-storey rooms will still have the
-  floor above in the way (that's the ceiling cutaway question).
+- **F10 inside the Prospector saloon:** the exterior shot (2200 up) ended with the camera inches from a rug. I first
+  read that as an upper floor; **wrong**: the host says the saloon is single-storey and Goodsprings has no two-storey
+  buildings. What the rug was isn't known. Added an interior shot: `player.IsInInterior` (evaluates to 1 in the
+  saloon) picks feet +120, 75 deg down, fov 70; outside stays 2200 / 55 / 30.
 - **Interior shot seen in the saloon (in front of the bar):** it works, looking steeply down on the bar top and the
   stools, but close. Host asked whether ceiling height can be detected per room. **Yes:** JIP 57.30's
   `GetP2PRayCastRange x1 y1 z1 x2 y2 z2` (a ray between two points; returns the distance from the hit to point 2, 0 if
@@ -101,7 +101,15 @@
   down at an angle into the bar room. The ceiling and the walls facing away aren't drawn from above, so the room
   reads as a cutaway with nothing extra. Measured: camera at (-736.9, -484.4, 4069.0) = **611 above the feet, 356
   above the ceiling** (ceiling at 3713), **493 back** from the player (bearing 245 from the player), **pitch 41.8 deg
-  down**, heading 65.7, **fov 70**. Not wired in; the interior shot still goes under the ceiling.
+  down**, heading 65.7, **fov 70**.
+- **That view is now the interior F10 shot (untried in game):** ray up for the ceiling, camera ceiling +356 (611
+  above the feet if no ceiling is found), back 0.81 x its height, 42 deg, fov 70. The lift uses the measured 118
+  first-person eye height.
+- **Camera marks (host's ask):** set the camera by hand until it looks right, then press **F11** in the game (or
+  "Mark this view" in Tower). Tower measures camera position, pitch, heading, fov, the cell, the player, the
+  ceiling, and the camera's height above the feet and the ceiling, and keeps the last 30 in `tower/data/cam-marks.json`
+  (scratch, not a database). Mark what works into the wiki here as we go. First mark through the API (first person):
+  118 above the feet, ceiling 251 at that spot.
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
 

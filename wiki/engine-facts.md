@@ -51,11 +51,16 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   position as a value (JohnnyGuitar `GetCameraTranslation` writes into named script variables; ShowOff `SetFlyCamera`
   is an empty stub in source). JIP `GetReticlePos <layer>` (array; `(GetReticlePos 6)[0]` works in `script.eval`)
   and `GetReticleRange <layer> <max> 1` (distance from the camera) both cast from the main camera, the free camera
-  included. Layer 15 hits nothing, so it returns the point at max range on the same ray: two points on the ray plus
+  included. Layer 15 usually hits nothing (no hit seen yet), so it returns the point at max range on the same ray: two points on the ray plus
   the distance give the camera position and angle. The check is exact (the two points were 49465.8 apart, as
   predicted). Seen in the saloon: rays from above still hit the ceiling's collision, though the ceiling isn't drawn
   from above.
-- `GetPlayerCamFOV 0` (JohnnyGuitar) returned 70 with the interior shot's `fov 70` set.
+- JohnnyGuitar `GetPlayerCamFOV <0 viewmodel | 1 world | 2 current>` through `script.eval` gave inconsistent readings:
+  0 read 70 under the free camera after `fov 70`; in first person after `fov 75`, 1 read 75 once, then 0, 1 and 2
+  all read 56.76 a minute later. Not understood; Tower records the fov it set instead.
+- **First-person camera height: 118 above the feet** (saloon, two-point reticle method; four ranges on one ray agreed).
+- Cell names: `GetName (player.GetParentCell)` -> "Prospector Saloon", `GetEditorID (player.GetParentCell)` ->
+  "GSProspectorSaloonInterior". `(player.GetParentCell).GetName` doesn't evaluate.
 
 ## Version pin
 

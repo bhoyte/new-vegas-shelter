@@ -81,7 +81,7 @@ const desk = new Desk({ vault, say: (p, g, x, k, u) => chat.sayTo(p, g, x, k, u)
 chat = new ChatHub({ dataDir: DATA_DIR, port: PORT, onLine: (m) => desk.onChat(m, Date.now()), alert, feed: pushFeed });
 
 // ---- persisted prefs and autostart ----------------------------------------------------------------
-const PREFS = { openOnStage: true, squadSize: 8, camHotkey: "F10" };
+const PREFS = { openOnStage: true, squadSize: 8, camHotkey: "F10", camMarkKey: "F11" };
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 try { Object.assign(PREFS, JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")).prefs ?? {}); } catch { /* first run */ }
 function saveSettings() {
@@ -106,7 +106,7 @@ function opsSummary() {
 // ---- camera (S-02e): overhead telephoto view and "leap back to the player" --------------------------------
 // Vanilla console only (script.run): tfc and fov. tfc is a toggle and nothing reports whether the free camera is on,
 // so Tower remembers what it set (data/cam.json) and only toggles what it turned on itself.
-interface CamState { mode: "normal" | "overhead"; returnTo: { x: number; y: number; z: number; heading: number } | null; fov: number; hudHidden?: boolean; fallMin?: number; boot?: string }
+interface CamState { mode: "normal" | "overhead"; returnTo: { x: number; y: number; z: number; heading: number } | null; fov: number; hudHidden?: boolean; fallMin?: number; boot?: string; shotFov?: number }
 const CAM_FILE = path.join(DATA_DIR, "cam.json");
 const cam: CamState = { mode: "normal", returnTo: null, fov: 75 };
 try { Object.assign(cam, JSON.parse(fs.readFileSync(CAM_FILE, "utf8"))); } catch { /* first run */ }
@@ -131,14 +131,14 @@ async function evalNum(expr: string): Promise<number> {
  * player straight back on the ground (the frozen view stays), so nothing falls. HUD hidden.
  * Defaults from the 2026-11-26 shots: 1700 up / 40 deg looked over a roof that hid a third of the frame.
  */
-// Two shots. Outside: high and telephoto (clears rooftops). Inside: the 2200-up shot went through the saloon's upper
-// floor (2026-11-27), so indoors the camera stays under the ceiling, looks steeply down and wider. interior.up is
-// only used when the ceiling ray finds nothing.
-const SHOTS = { exterior: { up: 2200, pitch: 55, fov: 30 }, interior: { up: 120, pitch: 75, fov: 70 } };
-// Inside, the lift comes from the room: a ray straight up (JIP GetP2PRayCastRange, engine-facts.md) finds the ceiling,
-// and the eye goes CEIL_GAP under it. EYE = camera height above the feet in first person: an estimate (the saloon shot
-// at feet +120 sat just under a 254 ceiling), not measured yet.
-const EYE = 120, CEIL_GAP = 20, RAY_UP = 5000;
+// Two shots. Outside: high and telephoto (clears rooftops); inside the 2200-up shot ended inches from a rug
+// (2026-11-27, cause unknown). Inside: the host's hand-flown saloon view (2026-11-27): the camera 356 above the
+// ceiling (the ceiling and far walls aren't drawn from above, so the room reads as a cutaway), 42 deg down, fov 70,
+// back 0.81 x its height above the feet. The ceiling comes from a ray straight up (JIP GetP2PRayCastRange,
+// engine-facts.md); with no ceiling found it uses the saloon's 611 above the feet.
+// EYE = first-person camera height above the feet, measured 118 in the saloon with the two-point reticle method.
+const SHOTS = { exterior: { up: 2200, pitch: 55, fov: 30 }, interior: { aboveCeiling: 356, camNoCeiling: 611, backRatio: 0.81, pitch: 42, fov: 70 } };
+const EYE = 118, RAY_UP = 5000;
 /** Ceiling height above the feet at (x, y), or null when the ray hits nothing within RAY_UP. */
 async function ceilingAbove(x: number, y: number, z: number): Promise<number | null> {
   const top = z + RAY_UP;
@@ -152,21 +152,18 @@ async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?
   const pitch = o.pitch ?? shot.pitch, fov = o.fov ?? shot.fov;
   const x = await evalNum("player.GetPos X"), y = await evalNum("player.GetPos Y"), z = await evalNum("player.GetPos Z"), heading = await evalNum("player.GetAngle Z");
   const r = (heading * Math.PI) / 180;
-  const backFor = (u: number) => o.back ?? Math.round(u / Math.tan((pitch * Math.PI) / 180)); // aim the centre of the view at the player's spot
-  let up = o.up ?? shot.up, ceilNote = "";
-  if (inside && o.up === undefined) {
-    // ceiling over the player, then over the spot the camera moves back to; the lower one wins
-    const overPlayer = await ceilingAbove(x, y, z);
-    if (overPlayer !== null) {
-      up = Math.max(0, Math.round(overPlayer - EYE - CEIL_GAP));
-      const b = backFor(up);
-      const overCam = await ceilingAbove(x - b * Math.sin(r), y - b * Math.cos(r), z);
-      const ceil = overCam !== null ? Math.min(overPlayer, overCam) : overPlayer;
-      up = Math.max(0, Math.round(ceil - EYE - CEIL_GAP));
-      ceilNote = `, ceiling ${Math.round(overPlayer)}${overCam !== null ? ` / ${Math.round(overCam)} at the camera` : ""}`;
-    } else ceilNote = ", no ceiling found";
+  let up: number, back: number, ceilNote = "";
+  if (inside) {
+    const S = SHOTS.interior;
+    const ceil = o.up === undefined ? await ceilingAbove(x, y, z) : null;
+    const camAboveFeet = o.up !== undefined ? o.up + EYE : ceil !== null ? ceil + S.aboveCeiling : S.camNoCeiling;
+    up = Math.round(camAboveFeet - EYE); // the player is lifted; the camera sits EYE above its feet
+    back = o.back ?? Math.round(camAboveFeet * S.backRatio);
+    ceilNote = ceil !== null ? `, ceiling ${Math.round(ceil)} above the feet` : o.up === undefined ? ", no ceiling found" : "";
+  } else {
+    up = o.up ?? SHOTS.exterior.up;
+    back = o.back ?? Math.round(up / Math.tan((pitch * Math.PI) / 180)); // aim the centre of the view at the player's spot
   }
-  const back = backFor(up);
   cam.returnTo = { x, y, z, heading };
   cam.boot = String(link.lastHb?.boot ?? "");
   // 2026-11-27: the lift up and back down killed the player (the landing seems to count from the highest point).
@@ -181,6 +178,7 @@ async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?
   await runLine(`player.SetPos Z ${(z + up).toFixed(1)}`);
   await runLine(`player.SetAngle X ${pitch}`);
   await runLine(`fov ${fov}`);
+  cam.shotFov = fov;
   await runLine("tfc");
   cam.mode = "overhead";
   saveCam();
@@ -226,10 +224,70 @@ async function camToggle(by: string) {
     camBusy = false;
   }
 }
-// In-game hotkey: VaultStage watches the key (only while the game is the front window) and reports input.key.
+// ---- camera marks: "this view looks right here" -------------------------------------------------------------
+// No installed command returns the camera position (engine-facts.md). JIP's reticle commands cast from the main
+// camera (the free camera too): GetReticlePos <layer> <range> gives a point on the view ray and GetReticleRange
+// <layer> <range> 1 its distance from the camera. Layer 15 mostly hits nothing, so it returns the point at that range.
+// Two points at different distances give the camera position and direction. Marks are a scratch list (last 30, in
+// data/cam-marks.json); what works goes into the wiki by hand.
+type V3 = [number, number, number];
+async function reticlePoint(layer: number, range: number): Promise<{ p: V3; d: number }> {
+  const d = await evalNum(`GetReticleRange ${layer} ${range} 1`);
+  const p: V3 = [0, 0, 0];
+  for (const i of [0, 1, 2]) p[i] = await evalNum(`(GetReticlePos ${layer} ${range})[${i}]`);
+  return { p, d };
+}
+async function measureCamera() {
+  const a = await reticlePoint(15, 50), b = await reticlePoint(15, 1000);
+  if (b.d - a.d < 1) throw new Error("couldn't measure the camera (the view ray stops right at the camera)");
+  const v = b.p.map((q, i) => q - a.p[i]) as V3, len = Math.hypot(...v), u = v.map((q) => q / len) as V3;
+  const pos = a.p.map((q, i) => q - u[i] * a.d) as V3;
+  const pitch = (Math.asin(-u[2]) * 180) / Math.PI, heading = ((Math.atan2(u[0], u[1]) * 180) / Math.PI + 360) % 360;
+  let lookAt: { x: number; y: number; z: number; dist: number } | null = null;
+  const hit = await reticlePoint(6, 50000);
+  if (hit.d < 49999) lookAt = { x: hit.p[0], y: hit.p[1], z: hit.p[2], dist: hit.d };
+  return { pos, pitch, heading, lookAt, check: Math.abs(len - (b.d - a.d)) };
+}
+const MARKS_FILE = path.join(DATA_DIR, "cam-marks.json");
+let camMarks: any[] = [];
+try { camMarks = JSON.parse(fs.readFileSync(MARKS_FILE, "utf8")); } catch { /* first run */ }
+async function camMark(by: string) {
+  const m = await measureCamera();
+  const x = await evalNum("player.GetPos X"), y = await evalNum("player.GetPos Y"), z = await evalNum("player.GetPos Z");
+  const heading = await evalNum("player.GetAngle Z");
+  const inside = (await evalNum("player.IsInInterior")) === 1;
+  const str = async (e: string) => { const a = await link.send("script.eval", { expr: e }, { timeoutMs: 5000 }); return a.ok ? String((a.data as any)?.str ?? "") : ""; };
+  const cell = await str("GetName (player.GetParentCell)"), cellId = await str("GetEditorID (player.GetParentCell)");
+  const ceil = await ceilingAbove(x, y, z);
+  // fov: what Tower last set (the console fov command is the only way it changes); JohnnyGuitar's GetPlayerCamFOV
+  // gave inconsistent readings (75, then 56.76 for every mode), so it's kept only as fovRead.
+  const fov = cam.mode === "overhead" ? cam.shotFov ?? cam.fov : cam.fov;
+  const fovRead = await evalNum("GetPlayerCamFOV 1").catch(() => NaN);
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const aboveFeet = m.pos[2] - z;
+  const mark = {
+    at: new Date().toISOString(), by, cell, cellId, inside, camMode: cam.mode,
+    camera: { x: r1(m.pos[0]), y: r1(m.pos[1]), z: r1(m.pos[2]) }, pitch: r1(m.pitch), heading: r1(m.heading), fov, fovRead,
+    player: { x: r1(x), y: r1(y), z: r1(z), heading: r1(heading) },
+    aboveFeet: Math.round(aboveFeet), ceiling: ceil === null ? null : Math.round(ceil), aboveCeiling: ceil === null ? null : Math.round(aboveFeet - ceil),
+    back: Math.round(Math.hypot(m.pos[0] - x, m.pos[1] - y)),
+    bearingFromPlayer: Math.round(((Math.atan2(m.pos[0] - x, m.pos[1] - y) * 180) / Math.PI + 360) % 360),
+    lookAt: m.lookAt && { x: r1(m.lookAt.x), y: r1(m.lookAt.y), z: r1(m.lookAt.z), dist: Math.round(m.lookAt.dist) },
+    check: r1(m.check),
+  };
+  camMarks.push(mark);
+  camMarks = camMarks.slice(-30);
+  fs.writeFileSync(MARKS_FILE, JSON.stringify(camMarks, null, 1));
+  const text = `${cell || cellId || "?"}: camera ${mark.aboveFeet} above the feet${mark.aboveCeiling !== null ? ` (${mark.aboveCeiling} above the ceiling)` : ""}, ${mark.back} back, pitch ${mark.pitch}, fov ${fov}`;
+  pushFeed({ ev: "tower.cam.mark", by, text });
+  return { mark, text };
+}
+
+// In-game hotkeys: VaultStage watches the keys (only while the game is the front window) and reports input.key.
 const camHotkey = () => String(PREFS.camHotkey || "F10");
+const camMarkKey = () => String(PREFS.camMarkKey || "F11");
 function watchKeys() {
-  link.send("input.watch", { keys: [camHotkey()] }, { timeoutMs: 5000 }).then((a) => { if (!a.ok) alert("warn", `input.watch: ${a.err}`); });
+  link.send("input.watch", { keys: [camHotkey(), camMarkKey()] }, { timeoutMs: 5000 }).then((a) => { if (!a.ok) alert("warn", `input.watch: ${a.err}`); });
 }
 
 // ---- stage events -------------------------------------------------------------------------------
@@ -246,6 +304,9 @@ link.on("event", (e: StageEvent) => {
   }
   if (e.ev === "input.key" && String(e.key) === camHotkey()) {
     camToggle(`hotkey ${e.key}`).catch((err) => alert("warn", `camera: ${(err as Error).message}`));
+  }
+  if (e.ev === "input.key" && String(e.key) === camMarkKey()) {
+    camMark(`hotkey ${e.key}`).catch((err) => alert("warn", `camera mark: ${(err as Error).message}`));
   }
   if (e.ev === "stage.hello") {
     stageHello = e;
@@ -304,7 +365,7 @@ function snapshot() {
     chat: chat.summary(false),
     desk: desk.stats,
     obs: obs.view(),
-    cam: { ...cam, hotkey: camHotkey(), busy: camBusy },
+    cam: { ...cam, hotkey: camHotkey(), markKey: camMarkKey(), busy: camBusy, marks: camMarks.slice(-8) },
     ops: { mode: ops.mode, running: ops.list(40).filter((j) => j.status === "running").length },
     alerts: alerts.slice(-12),
     noteTarget: rec.noteTarget(),
@@ -376,7 +437,7 @@ const API_DOC = {
     "POST /api/obs/items": "{scene?} sources in an OBS scene (loopback only)",
     "POST /api/obs/screenshot": "{source?: scene or source name, width?: 1280, label?} PNG of what OBS renders -> tower/data/snaps/ (loopback only)",
     "POST /api/obs": "{op: setup, url?, password?, card?, auto?} | {op: card} | {op: back} | {op: refresh} | {op: forget} (loopback only)",
-    "POST /api/cam": "{cmd: toggle} iso overhead <-> first person (also the in-game hotkey, default F10) | {cmd: overhead, back?, up?, pitch?, fov?} | {cmd: leap} | {cmd: hotkey, key} | {cmd: seed, mode, returnTo}",
+    "POST /api/cam": "{cmd: toggle} iso overhead <-> first person (also the in-game hotkey, default F10) | {cmd: overhead, back?, up?, pitch?, fov?} | {cmd: leap} | {cmd: mark} measure the current camera (also the in-game mark key, default F11) | {cmd: hotkey, key} | {cmd: markkey, key} | {cmd: seed, mode, returnTo}",
     "POST /api/note": "{text, mission?: auto|<id>}",
     "POST /api/stage": "{cmd, args} raw stage command (wiki/stage-protocol.md)",
     "POST /api/ops/jobs": "{name, script} queue a PowerShell job (this PC only); also .agent/queue/<name>.ps1",
@@ -648,6 +709,8 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         if (c === "overhead") return send(res, 200, { ok: true, result: await camOverhead(body ?? {}), cam });
         if (c === "leap") return send(res, 200, { ok: true, result: await camLeap(), cam });
         if (c === "toggle") return send(res, 200, { ok: true, result: await camToggle(by), cam });
+        if (c === "mark") return send(res, 200, { ok: true, ...(await camMark(by)) });
+        if (c === "markkey") { PREFS.camMarkKey = String(body?.key ?? "F11"); saveSettings(); watchKeys(); return send(res, 200, { ok: true, markKey: camMarkKey() }); }
         if (c === "hotkey") { PREFS.camHotkey = String(body?.key ?? "F10"); saveSettings(); watchKeys(); return send(res, 200, { ok: true, hotkey: camHotkey() }); }
         if (c === "seed") {
           const mode = body?.mode === "overhead" ? "overhead" : "normal";

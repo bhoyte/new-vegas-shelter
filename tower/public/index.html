@@ -29,6 +29,9 @@
     <div id="camMode" class="big">?</div>
     <button id="camBtn" onclick="toggleCam()">Iso / first person</button>
     <p class="muted">In the game: press <b id="camKey">F10</b>. First press goes to the iso overhead view (your body hidden), the next back to first person.</p>
+    <button id="markBtn" onclick="markCam()">Mark this view</button>
+    <p class="muted">In the game: press <b id="markKey">F11</b> to note where the camera is now (free camera too). Scratch list; what works goes in the wiki.</p>
+    <pre id="marks"></pre>
   </section>
   <section><h2>Stage</h2><pre id="stageInfo"></pre></section>
   <section><h2>Alerts</h2><pre id="alerts"></pre></section>
@@ -45,6 +48,7 @@ async function post(u, body) {
   return j;
 }
 function toggleCam() { post("/api/cam", { cmd: "toggle" }); }
+function markCam() { post("/api/cam", { cmd: "mark" }); }
 const feedLines = [];
 function addFeed(line) { feedLines.push(line); if (feedLines.length > 200) feedLines.shift(); $("feed").textContent = feedLines.slice().reverse().join("\n"); }
 function render(s) {
@@ -62,6 +66,10 @@ function render(s) {
   $("camBtn").textContent = c.mode === "overhead" ? "Back to first person" : "Go to iso";
   $("camBtn").disabled = !st.alive || !!c.busy;
   $("camKey").textContent = c.hotkey || "F10";
+  $("markKey").textContent = c.markKey || "F11";
+  $("markBtn").disabled = !st.alive;
+  $("marks").textContent = (c.marks || []).slice().reverse().map((m) => `${new Date(m.at).toLocaleTimeString()} ${m.cell || m.cellId}: ${m.aboveFeet} above feet${m.aboveCeiling != null ? ` / ${m.aboveCeiling} above ceiling` : ""}, ${m.back} back, pitch ${m.pitch}, fov ${m.fov}`).join("
+");
   $("alerts").textContent = s.alerts.slice().reverse().map((a) => `${new Date(a.at).toLocaleTimeString()} [${a.level}] ${a.text}`).join("\n");
 }
 const es = new EventSource(q("/api/stream"));
