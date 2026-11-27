@@ -47,6 +47,16 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   Prospector saloon a vertical ray gave ceiling = feet + 254 and floor = feet - 3.5, the same from two start heights.
   Expressions need literal numbers (no arithmetic inside the call was tried).
 
+- **Reading the free camera's position without a getter (2026-11-27):** no installed command returns the camera
+  position as a value (JohnnyGuitar `GetCameraTranslation` writes into named script variables; ShowOff `SetFlyCamera`
+  is an empty stub in source). JIP `GetReticlePos <layer>` (array; `(GetReticlePos 6)[0]` works in `script.eval`)
+  and `GetReticleRange <layer> <max> 1` (distance from the camera) both cast from the main camera, the free camera
+  included. Layer 15 hits nothing, so it returns the point at max range on the same ray: two points on the ray plus
+  the distance give the camera position and angle. The check is exact (the two points were 49465.8 apart, as
+  predicted). Seen in the saloon: rays from above still hit the ceiling's collision, though the ceiling isn't drawn
+  from above.
+- `GetPlayerCamFOV 0` (JohnnyGuitar) returned 70 with the interior shot's `fov 70` set.
+
 ## Version pin
 
 - The decomp is the **Steam** release **1.4.0.525**. Its README: the Steam file as installed has its code encrypted on

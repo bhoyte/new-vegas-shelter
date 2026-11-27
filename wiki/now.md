@@ -97,6 +97,11 @@
   The saloon spot would give feet +114. Tower's feed line for the switch shows the ceiling it found. Couldn't
   measure the eye height: with the game in the background `SetAngle X` didn't register, so the reticle ray read the
   same either way.
+- **Host's own viewpoint in the saloon (free camera flown by hand, screenshot 2026-11-27):** above the roof, looking
+  down at an angle into the bar room. The ceiling and the walls facing away aren't drawn from above, so the room
+  reads as a cutaway with nothing extra. Measured: camera at (-736.9, -484.4, 4069.0) = **611 above the feet, 356
+  above the ceiling** (ceiling at 3713), **493 back** from the player (bearing 245 from the player), **pitch 41.8 deg
+  down**, heading 65.7, **fov 70**. Not wired in; the interior shot still goes under the ceiling.
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
 
