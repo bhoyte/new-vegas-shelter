@@ -124,6 +124,10 @@
   - Ceilings in all three buildings sit 251-256 above the feet. The good views ranged 249-506 above the ceiling and
     pitch 39-50, the higher ones for the bigger buildings. Observed: the camera's heading never followed the
     player's (Doc Mitchell's: camera 124, player 275): the room decides which way looks right.
+- **Marks are kept now (host's call), with a screenshot:** F11 presses Print Screen for the host (only when the game
+  is the front window; `tools/cam-shot.ps1`), converts the new `ScreenShotN.png` to JPEG (~230 KB) and appends the
+  mark to `raw/camera-marks/marks.jsonl`. Today's four F11 marks filed there with the host's own screenshots. Views
+  that work: [`camera.md`](camera.md). Untried: whether the game takes a Print Screen sent by another program.
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
 

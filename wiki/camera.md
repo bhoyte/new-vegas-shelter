@@ -1,0 +1,35 @@
+# Camera: iso views per locale
+
+Notebook of what we've seen work. Built up as we go (host, 2026-11-27: "we'll start to get a sense of what works as
+we go instead of trying to pre-think everything"). Locales get picked ahead of time; the host sets the camera by hand
+until it looks right and marks it.
+
+## How it works today
+- **F10** (or Tower's camera button): iso overhead <-> first person. Outside: 2200 up, 55 deg, fov 30. Inside: a ray
+  straight up finds the ceiling and the camera goes 356 above it, 42 deg down, fov 70, back 0.81 x its height
+  (the host's first saloon view). The host then adjusts with the free camera (`tfc` is on).
+- **F11** (or "Mark this view" in Tower): measures the camera (position, pitch, heading, fov, the cell, the player,
+  the ceiling) and presses Print Screen for a JPEG of the view. Each mark is one line in
+  [`../raw/camera-marks/marks.jsonl`](../raw/camera-marks/marks.jsonl) with its image next to it (append-only, like
+  the rest of `raw/`). A menu click plays in the game when a mark is taken.
+- How the camera is measured, and the commands behind it: [`engine-facts.md`](engine-facts.md) (reticle rays,
+  `GetP2PRayCastRange`).
+
+## Views that work (host's call)
+fov 70 for all. "Above ceiling" = camera height over the first ceiling straight above the player.
+
+| Locale (cell) | Above feet | Above ceiling | Back | Pitch | Mark |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| Prospector Saloon (`GSProspectorSaloonInterior`) | 648 | 393 | 251 | 39 | [view](../raw/camera-marks/20261127T161934-GSProspectorSaloonInterior.jpg): bar, pool room and back rooms |
+| Doc Mitchell's House (`GSDocMitchellHouse`) | 760 | 506 | 664 | 38.8 | [view](../raw/camera-marks/20261127T163119-GSDocMitchellHouse.jpg): whole house, living room to bedrooms |
+| Goodsprings General Store (`GSGeneralStore`) | 504 | 249 | 299 | 49.7 | [view](../raw/camera-marks/20261127T163624-GSGeneralStore.jpg): one room, counter and shopkeeper |
+
+## Observations so far
+- From above, the ceiling and the walls facing away aren't drawn, so the camera over the roof gives a cutaway with
+  nothing extra. Rays still hit the ceiling's collision.
+- Ceilings in all three Goodsprings buildings sit 251-256 above the feet (all single-storey).
+- Bigger buildings wanted the camera higher (Doc Mitchell's 506 over the ceiling vs the store's 249).
+- The camera's heading never followed the player's (Doc Mitchell's: camera 124, player 275). The room decides which
+  way looks right, which is why marks are per locale.
+- The first three screenshots were the host's own Print Screens, 21-74 s after the mark; the view was the free
+  camera's and didn't move in between as far as we know. From now on F11 takes the screenshot itself.

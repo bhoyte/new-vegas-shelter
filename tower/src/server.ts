@@ -228,8 +228,10 @@ async function camToggle(by: string) {
 // No installed command returns the camera position (engine-facts.md). JIP's reticle commands cast from the main
 // camera (the free camera too): GetReticlePos <layer> <range> gives a point on the view ray and GetReticleRange
 // <layer> <range> 1 its distance from the camera. Layer 15 mostly hits nothing, so it returns the point at that range.
-// Two points at different distances give the camera position and direction. Marks are a scratch list (last 30, in
-// data/cam-marks.json); what works goes into the wiki by hand.
+// Two points at different distances give the camera position and direction.
+// Every mark is kept (host, 2026-11-27): one line in raw/camera-marks/marks.jsonl (append-only source material, like
+// the rest of raw/) plus a JPEG of the view, so the numbers can be read next to what they looked like. What works gets
+// summed up in the wiki from there.
 type V3 = [number, number, number];
 async function reticlePoint(layer: number, range: number): Promise<{ p: V3; d: number }> {
   const d = await evalNum(`GetReticleRange ${layer} ${range} 1`);
@@ -248,11 +250,30 @@ async function measureCamera() {
   if (hit.d < 49999) lookAt = { x: hit.p[0], y: hit.p[1], z: hit.p[2], dist: hit.d };
   return { pos, pitch, heading, lookAt, check: Math.abs(len - (b.d - a.d)) };
 }
-const MARKS_FILE = path.join(DATA_DIR, "cam-marks.json");
+const MARKS_DIR = path.join(REPO, "raw", "camera-marks");
+const MARKS_FILE = path.join(MARKS_DIR, "marks.jsonl");
+const GAME_DIR = path.resolve(STAGE_DIR, "..", "..", "..", ".."); // STAGE_DIR = <game>/Data/NVSE/Plugins/VaultStage
 let camMarks: any[] = [];
-try { camMarks = JSON.parse(fs.readFileSync(MARKS_FILE, "utf8")); } catch { /* first run */ }
+try { camMarks = fs.readFileSync(MARKS_FILE, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).slice(-8); } catch { /* none yet */ }
+/** Print Screen for the host (only while the game is in front) and a JPEG copy: tools/cam-shot.ps1. */
+function takeShot(out: string): Promise<{ ok: boolean; png?: string; err?: string }> {
+  return new Promise((resolve) => {
+    const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(REPO, "tools", "cam-shot.ps1"), "-GameDir", GAME_DIR, "-Out", out];
+    const ps = spawn("powershell.exe", args, { windowsHide: true });
+    let text = "";
+    ps.stdout.on("data", (d) => (text += d));
+    ps.on("error", (err) => resolve({ ok: false, err: String(err) }));
+    ps.on("close", () => {
+      try { resolve(JSON.parse(text.trim().split("\n").pop() || "")); } catch { resolve({ ok: false, err: `cam-shot: ${text.trim().slice(0, 200)}` }); }
+    });
+  });
+}
 async function camMark(by: string) {
-  const m = await measureCamera();
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, ""); // 20261127T163624 (UTC)
+  fs.mkdirSync(MARKS_DIR, { recursive: true });
+  const shotTmp = path.join(MARKS_DIR, `${stamp}.jpg`);
+  const shotP = takeShot(shotTmp); // first, while the view is exactly what the host marked
+  const m = await measureCamera().catch(async (err) => { await shotP; fs.rmSync(shotTmp, { force: true }); throw err; });
   const x = await evalNum("player.GetPos X"), y = await evalNum("player.GetPos Y"), z = await evalNum("player.GetPos Z");
   const heading = await evalNum("player.GetAngle Z");
   const inside = (await evalNum("player.IsInInterior")) === 1;
@@ -274,11 +295,17 @@ async function camMark(by: string) {
     bearingFromPlayer: Math.round(((Math.atan2(m.pos[0] - x, m.pos[1] - y) * 180) / Math.PI + 360) % 360),
     lookAt: m.lookAt && { x: r1(m.lookAt.x), y: r1(m.lookAt.y), z: r1(m.lookAt.z), dist: Math.round(m.lookAt.dist) },
     check: r1(m.check),
+    shot: null as string | null, shotErr: undefined as string | undefined,
   };
+  const shot = await shotP;
+  if (shot.ok) {
+    mark.shot = `${stamp}-${cellId || "cell"}.jpg`;
+    fs.renameSync(shotTmp, path.join(MARKS_DIR, mark.shot));
+  } else mark.shotErr = shot.err;
+  fs.appendFileSync(MARKS_FILE, JSON.stringify(mark) + "\n");
   camMarks.push(mark);
-  camMarks = camMarks.slice(-30);
-  fs.writeFileSync(MARKS_FILE, JSON.stringify(camMarks, null, 1));
-  const text = `${cell || cellId || "?"}: camera ${mark.aboveFeet} above the feet${mark.aboveCeiling !== null ? ` (${mark.aboveCeiling} above the ceiling)` : ""}, ${mark.back} back, pitch ${mark.pitch}, fov ${fov}`;
+  camMarks = camMarks.slice(-8);
+  const text = `${cell || cellId || "?"}: camera ${mark.aboveFeet} above the feet${mark.aboveCeiling !== null ? ` (${mark.aboveCeiling} above the ceiling)` : ""}, ${mark.back} back, pitch ${mark.pitch}, fov ${fov}${mark.shot ? `, ${mark.shot}` : ` (no screenshot: ${mark.shotErr})`}`;
   pushFeed({ ev: "tower.cam.mark", by, text });
   // the only sign in the game that a mark was taken (the HUD is hidden in iso; 2026-11-27 "nothing happened")
   await link.send("script.eval", { expr: "PlaySound UIMenuOK" }, { timeoutMs: 5000 }).catch(() => undefined);
@@ -367,7 +394,7 @@ function snapshot() {
     chat: chat.summary(false),
     desk: desk.stats,
     obs: obs.view(),
-    cam: { ...cam, hotkey: camHotkey(), markKey: camMarkKey(), busy: camBusy, marks: camMarks.slice(-8) },
+    cam: { ...cam, hotkey: camHotkey(), markKey: camMarkKey(), busy: camBusy, marks: camMarks },
     ops: { mode: ops.mode, running: ops.list(40).filter((j) => j.status === "running").length },
     alerts: alerts.slice(-12),
     noteTarget: rec.noteTarget(),

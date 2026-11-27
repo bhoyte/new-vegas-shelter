@@ -9,6 +9,7 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`missions.md`](missions.md) — the mission machine, objectives, stat-gated choice beats, template schema, LLM templates.
 - [`vault-rooms.md`](vault-rooms.md) — the Vault lobby: room dioramas, one on air at a time, the shot cycle.
 - [`roadmap.md`](roadmap.md) — spikes with pass conditions; missions first, then the Vault lobby.
+- [`camera.md`](camera.md) — iso views per locale: F10 / F11, the views that work, what we've seen.
 - [`engine-facts.md`](engine-facts.md) — brief's engine claims checked against `fnv_decomp`, with addresses.
 - [`stage-protocol.md`](stage-protocol.md) — Tower ↔ VaultStage protocol v3 (draft).
 - [`host-stack.md`](host-stack.md) — install facts and the stack to pin.

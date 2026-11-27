@@ -30,7 +30,7 @@
     <button id="camBtn" onclick="toggleCam()">Iso / first person</button>
     <p class="muted">In the game: press <b id="camKey">F10</b>. First press goes to the iso overhead view (your body hidden), the next back to first person.</p>
     <button id="markBtn" onclick="markCam()">Mark this view</button>
-    <p class="muted">In the game: press <b id="markKey">F11</b> to note where the camera is now (free camera too). Scratch list; what works goes in the wiki.</p>
+    <p class="muted">In the game: press <b id="markKey">F11</b> to note where the camera is now (free camera too), with a screenshot. Every mark is kept in raw/camera-marks/.</p>
     <pre id="marks"></pre>
   </section>
   <section><h2>Stage</h2><pre id="stageInfo"></pre></section>
@@ -68,7 +68,7 @@ function render(s) {
   $("camKey").textContent = c.hotkey || "F10";
   $("markKey").textContent = c.markKey || "F11";
   $("markBtn").disabled = !st.alive;
-  $("marks").textContent = (c.marks || []).slice().reverse().map((m) => `${new Date(m.at).toLocaleTimeString()} ${m.cell || m.cellId}: ${m.aboveFeet} above feet${m.aboveCeiling != null ? ` / ${m.aboveCeiling} above ceiling` : ""}, ${m.back} back, pitch ${m.pitch}, fov ${m.fov}`).join("\n");
+  $("marks").textContent = (c.marks || []).slice().reverse().map((m) => `${new Date(m.at).toLocaleTimeString()} ${m.cell || m.cellId}: ${m.aboveFeet} above feet${m.aboveCeiling != null ? ` / ${m.aboveCeiling} above ceiling` : ""}, ${m.back} back, pitch ${m.pitch}, fov ${m.fov}${m.shot ? "" : " (no screenshot)"}`).join("\n");
   $("alerts").textContent = s.alerts.slice().reverse().map((a) => `${new Date(a.at).toLocaleTimeString()} [${a.level}] ${a.text}`).join("\n");
 }
 const es = new EventSource(q("/api/stream"));
