@@ -71,8 +71,7 @@ crashed: `EXCEPTION_ACCESS_VIOLATION` on the main thread at `0x0040117A`, inside
 `TESObjectCELL`, `GridCellArray`, `NiCamera`). VaultStage is not on the stack; every command was acked. Log:
 [`S-02-runs/2026-11-26-crash-markfordelete-then-spawn.log`](S-02-runs/2026-11-26-crash-markfordelete-then-spawn.log).
 **Hypothesis (unproven):** the game recycled the freed ID while the deletion was still pending in the cell. The first
-cleanup didn't crash (nothing spawned right after). **Rule until disproven:** in a live session only `Disable`;
-delete at a safe point (cell change), or reuse refs instead of respawning.
+cleanup didn't crash (nothing spawned right after). Not investigated further; spawning is set aside for now.
 
 ## S-02a design
 - Commands (stage protocol v3): `script.run {line}` -> ack ok/err; `script.eval {expr}` -> ack `data: {type, num?,
@@ -96,7 +95,6 @@ delete at a safe point (cell change), or reuse refs instead of respawning.
 | stage after the bad lines | still answers |
 | cost, 50 cached evals | in game median **9 us**, max 38 us; round trip median 31.6 ms, max 47.9 ms |
 
-**Rule from this:** `script.run` cannot tell a typo from a real command. Use it for console-style lines (`moveto`,
-`tfc`, ...) and check anything that matters afterwards with `script.eval` (moved? alive? spawned?), as the SetAngle
-probe does. Lever if missions need errors up front: a compile-checked `script.exec` (CompileScript + CallFunctionAlt);
-not needed yet.
+Observed: `script.run` can't tell a typo from a real command, so its ack alone doesn't prove anything happened;
+`script.eval` can check the effect (as the SetAngle probe does). A compile-checked variant (CompileScript +
+CallFunctionAlt) is possible if that ever matters.

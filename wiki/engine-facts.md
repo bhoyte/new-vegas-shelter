@@ -35,7 +35,7 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   doesn't render at all (OBS game capture shows nothing); the host's machine froze hard once in that state.
 - **Crash (2026-11-26):** `MarkForDelete` on 8 actors, then `PlaceAtMe` in the same cell seconds later reused one of
   the freed ref IDs and the game crashed in cell processing (`0x0040117A`). Hypothesis: freed-ID reuse vs pending
-  deletion. Avoid deleting and respawning in one go (spikes/S-02-squad-fight.md).
+  deletion; not investigated further (spikes/S-02-squad-fight.md).
 - **`TESForm::iFormID` is at +0x0C, the form type at +0x04** (decomp `include/TESForm.h:19-27`, xNVSE `GameForms.h:333`):
   proven by `script.eval player` -> `00000014`, type 59 (S-02a).
 - xNVSE `NVSEConsoleInterface::RunScriptLine2` returns **true for an unknown command**: no error signal from the

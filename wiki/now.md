@@ -66,13 +66,13 @@
   2200 up / 55 deg, no fall, HUD hidden. The game won't render in the background (one hard freeze): frames come from
   the host's Print Screen until a second monitor arrives.
 - **Crash on the 8 vs 8 attempt:** deleting the last fight's actors and spawning new ones right away reused a freed
-  ref ID and the game crashed in cell processing (VaultStage not on the stack). Rule for now: only `Disable` in a
-  live session. Next steps to discuss with the host.
-- **Tomorrow (host: HDMI cable for a second monitor, so the game stays in front):** stop spawning/deleting. Either
-  (a) the planned pool: pre-placed, disabled actors in `VaultShelter.esp` (GECK) that missions enable, move, resurrect
-  and reset, nothing created or deleted mid-session; or (b) for vanilla tests until then, spawn one set once and reuse
-  it (resurrect, heal, move) between fights. Tower should record every ref it spawns either way. Hidden (disabled)
-  refs are normal engine state (vanilla cells hold many) and vanish on reload; not yet probed by us.
+  ref ID and the game crashed in cell processing (VaultStage not on the stack). One observation, not a conclusion.
+
+## 2026-11-27: test bench, one thing at a time
+- Host direction: build a test bench like cp2077-live's and add one feature at a time; spawning set aside for now.
+  The wiki records what happened and what we learned; it is not a rulebook. Mission flow (and with it how NPCs get
+  placed or reset) isn't designed yet, so nothing here decides it.
+- First feature: one camera toggle, iso overhead <-> first person, as a Tower button and an in-game hotkey.
 
 ## Waiting on the host
 1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
