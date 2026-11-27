@@ -92,7 +92,11 @@
   stools, but close. Host asked whether ceiling height can be detected per room. **Yes:** JIP 57.30's
   `GetP2PRayCastRange x1 y1 z1 x2 y2 z2` (a ray between two points; returns the distance from the hit to point 2, 0 if
   nothing in the way) found the saloon ceiling 254 units above the feet at that spot, and the floor 3.5 below (same
-  hit from z+10 and z+140). Not wired into F10 yet.
+  hit from z+10 and z+140). **Now wired into F10 (untried in game):** inside, a ray up over the player and one over
+  the camera spot; the lower ceiling minus 120 (eye height above the feet, an estimate) minus a 20 gap is the lift.
+  The saloon spot would give feet +114. Tower's feed line for the switch shows the ceiling it found. Couldn't
+  measure the eye height: with the game in the background `SetAngle X` didn't register, so the reticle ray read the
+  same either way.
 - Tower's control window is down to Camera, Stage, Alerts, Feed (host: capability now, broadcast later; the broadcast
   API is still there).
 

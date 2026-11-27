@@ -132,16 +132,41 @@ async function evalNum(expr: string): Promise<number> {
  * Defaults from the 2026-11-26 shots: 1700 up / 40 deg looked over a roof that hid a third of the frame.
  */
 // Two shots. Outside: high and telephoto (clears rooftops). Inside: the 2200-up shot went through the saloon's upper
-// floor (2026-11-27), so indoors the camera stays under the ceiling (player feet +120 puts the eye ~240 above the
-// floor, under typical interior ceilings), looks steeply down and wider. Tune per room later.
+// floor (2026-11-27), so indoors the camera stays under the ceiling, looks steeply down and wider. interior.up is
+// only used when the ceiling ray finds nothing.
 const SHOTS = { exterior: { up: 2200, pitch: 55, fov: 30 }, interior: { up: 120, pitch: 75, fov: 70 } };
+// Inside, the lift comes from the room: a ray straight up (JIP GetP2PRayCastRange, engine-facts.md) finds the ceiling,
+// and the eye goes CEIL_GAP under it. EYE = camera height above the feet in first person: an estimate (the saloon shot
+// at feet +120 sat just under a 254 ceiling), not measured yet.
+const EYE = 120, CEIL_GAP = 20, RAY_UP = 5000;
+/** Ceiling height above the feet at (x, y), or null when the ray hits nothing within RAY_UP. */
+async function ceilingAbove(x: number, y: number, z: number): Promise<number | null> {
+  const top = z + RAY_UP;
+  const d = await evalNum(`GetP2PRayCastRange ${x.toFixed(1)} ${y.toFixed(1)} ${(z + 10).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)} ${top.toFixed(1)}`);
+  return d > 0 ? top - d - z : null; // the command returns the distance from the hit to the far point
+}
 async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?: number } = {}) {
   if (cam.mode === "overhead") return "already overhead";
   const inside = (await evalNum("player.IsInInterior")) === 1;
   const shot = inside ? SHOTS.interior : SHOTS.exterior;
-  const up = o.up ?? shot.up, pitch = o.pitch ?? shot.pitch, fov = o.fov ?? shot.fov;
-  const back = o.back ?? Math.round(up / Math.tan((pitch * Math.PI) / 180)); // aim the centre of the view at the player's spot
+  const pitch = o.pitch ?? shot.pitch, fov = o.fov ?? shot.fov;
   const x = await evalNum("player.GetPos X"), y = await evalNum("player.GetPos Y"), z = await evalNum("player.GetPos Z"), heading = await evalNum("player.GetAngle Z");
+  const r = (heading * Math.PI) / 180;
+  const backFor = (u: number) => o.back ?? Math.round(u / Math.tan((pitch * Math.PI) / 180)); // aim the centre of the view at the player's spot
+  let up = o.up ?? shot.up, ceilNote = "";
+  if (inside && o.up === undefined) {
+    // ceiling over the player, then over the spot the camera moves back to; the lower one wins
+    const overPlayer = await ceilingAbove(x, y, z);
+    if (overPlayer !== null) {
+      up = Math.max(0, Math.round(overPlayer - EYE - CEIL_GAP));
+      const b = backFor(up);
+      const overCam = await ceilingAbove(x - b * Math.sin(r), y - b * Math.cos(r), z);
+      const ceil = overCam !== null ? Math.min(overPlayer, overCam) : overPlayer;
+      up = Math.max(0, Math.round(ceil - EYE - CEIL_GAP));
+      ceilNote = `, ceiling ${Math.round(overPlayer)}${overCam !== null ? ` / ${Math.round(overCam)} at the camera` : ""}`;
+    } else ceilNote = ", no ceiling found";
+  }
+  const back = backFor(up);
   cam.returnTo = { x, y, z, heading };
   cam.boot = String(link.lastHb?.boot ?? "");
   // 2026-11-27: the lift up and back down killed the player (the landing seems to count from the highest point).
@@ -151,7 +176,6 @@ async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?
   saveCam();
   await runLine("setgs fJumpFallHeightMin 1000000");
   await runLine("player.SetActorAlpha 0");
-  const r = (heading * Math.PI) / 180;
   await runLine(`player.SetPos X ${(x - back * Math.sin(r)).toFixed(1)}`);
   await runLine(`player.SetPos Y ${(y - back * Math.cos(r)).toFixed(1)}`);
   await runLine(`player.SetPos Z ${(z + up).toFixed(1)}`);
@@ -166,7 +190,7 @@ async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?
   await runLine(`player.SetPos Z ${(z + 20).toFixed(1)}`);
   await runLine("player.SetAngle X 0");
   if (!cam.hudHidden) { await runLine("tm"); cam.hudHidden = true; saveCam(); }
-  return `${inside ? "interior" : "exterior"} overhead: ${back} back, ${up} up, pitch ${pitch}, fov ${fov}, HUD hidden`;
+  return `${inside ? "interior" : "exterior"} overhead: ${back} back, ${up} up${ceilNote}, pitch ${pitch}, fov ${fov}, HUD hidden`;
 }
 /** Back to the player: free camera off, player back where it stood, level, default fov. */
 async function camLeap() {
