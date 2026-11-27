@@ -68,6 +68,11 @@
 - **Crash on the 8 vs 8 attempt:** deleting the last fight's actors and spawning new ones right away reused a freed
   ref ID and the game crashed in cell processing (VaultStage not on the stack). Rule for now: only `Disable` in a
   live session. Next steps to discuss with the host.
+- **Tomorrow (host: HDMI cable for a second monitor, so the game stays in front):** stop spawning/deleting. Either
+  (a) the planned pool: pre-placed, disabled actors in `VaultShelter.esp` (GECK) that missions enable, move, resurrect
+  and reset, nothing created or deleted mid-session; or (b) for vanilla tests until then, spawn one set once and reuse
+  it (resurrect, heal, move) between fights. Tower should record every ref it spawns either way. Hidden (disabled)
+  refs are normal engine state (vanilla cells hold many) and vanish on reload; not yet probed by us.
 
 ## Waiting on the host
 1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
