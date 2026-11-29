@@ -118,6 +118,37 @@ struct NVSEScriptInterface {  // PluginAPI.h:585-622 (no version field; runtime 
 constexpr unsigned kTESForm_FormType = 0x04;
 constexpr unsigned kTESForm_FormID = 0x0C;
 
+// ---- 0.4.0: detection records (rung 3, our plugin reading engine memory; wiki/perception.md) -----------------
+// Every offset is cited twice, the decomp and JIP LN (github.com/jazzisparis/JIP-LN-NVSE nvse/GameProcess.h, which
+// reads the same fields for GetDetectedActors / GetDetectionValue). The probe that proves them: the value at
+// +0x08 must equal script GetDetectionValue for the same pair (perception.md).
+constexpr unsigned char kFormType_ActorRef = 0x3B;     // ACHR, xNVSE GameForms.h enum FormType (59; seen for player)
+constexpr unsigned char kFormType_CreatureRef = 0x3C;  // ACRE (60; seen for bighorners and the raven)
+// MobileObject::pCurrentProcess +0x68 (decomp include/MobileObject.h:24, XBOX_RETAIL_PDB; JIP Actor::baseProcess,
+// and its CanBePushed reads [ecx+0x68]).
+constexpr unsigned kActor_Process = 0x68;
+// BaseProcess (pdb size 0x30): m_eProcessType is the last member but one (+0x28, m_pCachedValues +0x2C;
+// decomp include/BaseProcess.h:1107, PROCESS_TYPE.h: -1 none, 0 high, 1 middle high, 2 middle low, 3 low).
+// JIP: BaseProcess::processLevel +0x28 ("cmp byte ptr [eax+0x28], 0" in CanBePushed).
+constexpr unsigned kProcess_Level = 0x28;
+// HighProcess: BSSimpleList<DetectionViewData*>* at +0x25C (actors it detects) and +0x260 (actors detecting it)
+// (decomp include/HighProcess.h:47-48, PDB offsets; the decomp's element type there is wrong, BaseProcess.h:642
+// gives DetectionViewData. JIP: tList<DetectionData> *detectedActors 25C, *detectingActors 260).
+constexpr unsigned kHigh_Detected = 0x25C;
+constexpr unsigned kHigh_Detecting = 0x260;
+// BSSimpleList node: {T m_item +0x00, BSSimpleList* m_pkNext +0x04} (decomp include/BSSimpleList.h:7-8); the
+// list pointer points at the head node itself.
+constexpr unsigned kList_Item = 0x00;
+constexpr unsigned kList_Next = 0x04;
+// DetectionViewData (JIP's DetectionData, 0x24 bytes; the decomp has no layout, only the level enum
+// BaseProcess.h:425-436: 0 lost, 1 unseen, 2 noticed, 3 seen):
+constexpr unsigned kDet_Actor = 0x00;     // Actor*
+constexpr unsigned kDet_Level = 0x04;     // UInt8 detectionLevel
+constexpr unsigned kDet_Value = 0x08;     // SInt32 detectionValue
+constexpr unsigned kDet_Location = 0x0C;  // NiPoint3 detectedLocation: where it believes the other actor is
+constexpr unsigned kDet_Time = 0x18;      // float fTimeStamp (clock not identified yet)
+constexpr unsigned kDet_InLOS = 0x1E;     // bool inLOS
+
 struct PluginInfo {  // PluginAPI.h:1306-1316
   enum : UInt32 { kInfoVersion = 1 };
   UInt32 infoVersion;

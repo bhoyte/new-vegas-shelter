@@ -163,10 +163,124 @@
 - **Host's idea, not built: a companion site for subscribers** (their dweller, a voice, a look, a diary they read and
   write; lead with value, member benefits later). The tools are plain functions with a scope (`host` / `member`) so
   the site can use the member ones with the viewer bound to the call.
+- **Game on a second display (Insignia TV, DISPLAY5, right of the Samsung main) gets no input.** The game runs
+  full screen there through a `D3DProxyWindow` (FalloutNV's, covering 1920,0 to 3072,864). Its real window, the one
+  that must have focus for mouse, keyboard and controller, sits as a 39-pixel strip below the main screen (-3,1083 to
+  1923,1122). Clicking the picture on the TV doesn't focus the game; Alt+Tab to "Fallout: New Vegas" should. My first
+  read (Windows squashed the window) was wrong: `.agent/done/001-fnv-window-back.ps1` moved the real window to 0,0
+  and it went straight back to the strip. That strip is how a D3D9 full-screen game on another monitor looks. The TV's
+  desktop was 1152x864 at **30 Hz**; the host also saw a lag scrolling text on the main screen (cause not shown;
+  the 30 Hz display is the first suspect). Whatever the setup, FNV only reads input while it has focus.
+  Second suspect for the scroll lag: Stewie's Tweaks `bPreventInactiveWindowScrolling = 1` ("prevent scroll-wheel
+  affecting windows outside NV"; how it works isn't documented). Test: is the lag there with the game closed?
+  Borderless windowed would fix the focus problem, but no installed plugin offers it (checked NVTF.ini, Stewie's,
+  JohnnyGuitar.ini on 2026-11-28); it needs OneTweak or a borderless utility (host's OK to install). NVTF's
+  `bUseFlipModel` would help a windowed game's latency.
+  **Looked up 2026-11-28:** OneTweak for FNV (Nexus 59266, 2.0.1.1, 88 KB, 2015, 680k downloads; borderless window,
+  double cursor fix, process priority; needs the game set to windowed). AltTabFix (Nexus 97897) is hidden on Nexus
+  right now. ModdingLinked's guide: windowed D3D9 is always vsynced with extra latency unless NVTF
+  `bUseFlipModel=1`; keep that as a separate step. Staged, not run: `tools/fnv-install-onetweak.ps1` (backup and
+  manifests 12/13, copies the DLL, sets `bFull Screen=0` and `iLocation` to the second display in both Documents
+  copies; the game reads the OneDrive one, saved 2026-11-28). The host downloads the archive from Nexus first.
+  **Installed 2026-11-28** (details in `host-stack.md`): the first run stopped at the read-only `Fallout.ini`; the DLL
+  and the `FalloutPrefs.ini` changes had already gone in, and I took the after manifest by hand (only the 2 OneTweak
+  files changed). The script now skips read-only files. The second display is now a different Samsung (`SAM7016`,
+  4K) at **3840x2160, 30 Hz, 300% scaling** (Windows reported it as 1280x720 to the script); the game draws
+  1920x1080, so it should be set to 1920x1080 at 60 Hz, 100%.
+  **First boot with OneTweak (host, 2026-11-28 11:53):** `nvse.log` "OneTweak.dll ... loaded correctly"; the window
+  is borderless (style 0x14000000, no caption) and focused. The host had made the Samsung the main display
+  (DISPLAY2 at 0,0; the other screen now sits left at -1920), and OneTweak put the window at 0,0 covering it
+  (1280x720 in scaled units = the whole 4K screen at 300%). OneTweak.ini (written on first run) has its own
+  `WindowPosX/Y=0` and autodetected size, so it decides the place, not `iLocation`. Its defaults: `Active=true` in
+  background, priority above normal when focused, below normal when not. Whether the picture is sharp at 300% isn't
+  checked; 1920x1080 at 100% avoids the question.
+- **OneDrive folder removed (2026-11-28, 13:37; it's in the Recycle Bin).** Documents and Pictures were moved by the
+  script below (host ran `-Do` at 12:09). Then a scratch job merged `OneDrive\Desktop` (DaVinci Resolve's media,
+  cache and project backups) into the real Desktop and repointed Resolve's settings and 26 shortcuts. It checked
+  every file (identical, or newer at home) and recycled the folder. Details and backup are in `host-stack.md`.
+  Found along the way:
+  - **Steam had the old path:** it was started before the move and wrote `steam_autocloud.vdf` into the OneDrive copy
+    at 13:30. Restart Steam (or sign out) so its Steam Cloud syncs the local saves folder.
+  - **My Games was safe:** the local copy had more Fallout 4 and Oblivion files than OneDrive had.
+  - **A script bug:** a PowerShell function returning `, @(...)` hands `foreach` one array, not its items. Assign
+    it to a variable first.
+- **Moving Documents and Pictures out of the OneDrive folder (done, see above).** `tools/move-documents-home.ps1`
+  (look only by default; `-Do` backs up both registry keys and the 2 files it replaces, copies with robocopy `/XO`,
+  checks every file by hash, then repoints `Personal`/`My Pictures` and their known-folder GUIDs; `-Undo` restores
+  the registry). Look-only run: Documents 71 files 687 MB (only clashes: the old local `FalloutPrefs.ini` and
+  `RendererInfo.txt`, both older), Pictures 12 files 33 MB. Needs the game closed, then a sign-out. A
+  `{754AC886-...}` value points at `Desktop\Desktop`: left alone (not part of this).
+- **Lesson: Tower's job runner runs a file the moment it lands in `.agent/queue/`** (it ran that script before I
+  parse-checked it). Write and check jobs elsewhere, then copy them in.
+
+## 2026-11-28: NPC perception, first pass (script commands only)
+- Host picked the topic, "best in class"; membership rules set aside for now.
+- Surveyed vanilla, xNVSE, JIP LN, JohnnyGuitar and ShowOff (sources on GitHub; GitHub `main`/`dev` can be newer
+  than our pinned builds, so each command was checked by compiling it in game), plus the decomp headers. The GECK
+  wiki sits behind a bot check and couldn't be read.
+- **Proven in game** ([`perception.md`](perception.md)):
+  - Only fully processed actors perceive, 10 of them out to 6500.
+  - Line of sight isn't detection: two bighorners had it and hadn't noticed.
+  - Detection values move every few seconds (the settler went -17 -> 42 -> -13).
+  - Procedures follow JIP's numbering (7 wander, 46 use idle marker, 17 done).
+  - Package editor IDs read cleanly.
+  - `GetPointInNavMesh` gives the nearest walkable point.
+- **Built:** `tower/src/perception.ts` and three tools: `npc_perception`, `npc_scene`, `nav_nearest`. `game_ref` now
+  names packages and procedures. `tower/test/perception.test.ts` uses a fake game shaped like today's Goodsprings.
+  All checks pass, and all three tools were tried on the running game.
+- **Out of reach for script commands** (next rung, VaultStage):
+  - where an NPC believes a target is, and when (`DetectionData`);
+  - hearing (detection events);
+  - navmesh cover bits;
+  - a path query that doesn't move the actor.
+
+- **VaultStage 0.4.0 built (host: "Yes, build it"): `npc.detection`** reads an actor's detection records from its
+  HighProcess: level, value, line of sight, where it believes the other actor is, and a timestamp. Offsets are cited
+  twice and every read is guarded ([`perception.md`](perception.md)). Tower's `npc_perception` shows them as "What
+  it believes", or says "needs VaultStage 0.4.0" with the old plugin (seen live). 67 + 11 native tests, all checks
+  pass. **Not installed yet:** the game was running.
+
+## 2026-11-29: detection records proven in game
+- The host installed VaultStage 0.4.0 and relaunched. Tower wasn't running after the restart, so I started
+  `START-TOWER.cmd` minimized.
+- **`npc.detection` works.** The record value equaled script `GetDetectionValue` in 6 of 6 pairs. A seen target is
+  placed exactly. A lost one keeps its last fix and drifts (237 → 309 off; the settler placed Victor 5441 off).
+  The stamp is real-time seconds at the last fix, zero point unknown. No exceptions.
+- Tower now shows never-placed records as a count, sorts seen first, and gives `staleBy` (how much older a fix is
+  than the actor's newest). Details in [`perception.md`](perception.md).
+- Open: the clock's zero point; levels 1 and 2 never seen yet; record `inLOS` vs script `GetLOS` disagree for
+  ravens; an NPC seeing the player wasn't tested: the host stood in plain view, but no NPC was close enough to notice (the game's word for that is "hidden"; Tower now says "unnoticed").
+
+## 2026-11-29: the Goodsprings tour (host walked, Tower logged)
+- `tools/tour-logger.mjs` polled Tower every 3-5 s for 6.5 minutes:
+  - the porch;
+  - the general store (talked to Chet);
+  - outside (talked to Easy Pete);
+  - the Pip-Boy (equipped a Weathered 10mm Pistol);
+  - the schoolhouse (fought giant mantis nymphs);
+  - back out.
+  - The log is in `.agent/out/tour-20261129/`; the write-up is in [`perception.md`](perception.md).
+- **Proven:** an NPC that sees the player places them exactly. Chet at 119 and Easy Pete at 90 had the player 0 off
+  while talking. Walking away, Pete's fix fell behind (82, then 198 off), and he lost the player at 2453 with his
+  last fix 680 off.
+- **Corrected:** records of the player keep the engine level at 0 even while detected and in sight. Tower now labels
+  from the value (`detects` / `lost`) and keeps the raw `engineLevel`.
+- **Corrected:** an actor in another cell is 3.4e38 away (FLT_MAX); Tower says "elsewhere".
+- **Broken: every screenshot failed** ("no new screenshot within 6000 ms"): the game was in front, but no
+  `ScreenShotN.png` was written. The last one that worked was 2026-11-27; OneTweak went in on 2026-11-28 (suspect, not
+  proven). OBS wasn't running, so its screenshot route wasn't tried.
+- **Fixed (host: "Yes, fix them"):** `tools/cam-shot.ps1` now copies the game window's pixels from the screen. The
+  window is borderless, 3840x2160 at 0,0; the process is made DPI aware first. It writes a 1920-wide JPEG in about 0.4 s,
+  with no key press and no PNG in the game folder. It still refuses unless the game is in front.
+  - Tested on the pause menu with `-AllowBackground`, then during play (18:29): 3 of 3 clean 1920x1080 frames with
+    the HUD, about 0.8 s per `game_screenshot` round trip.
+  - `-PrintScreen` keeps the old way. Why the key stopped working isn't known.
+  - It's used by F11 marks, `game_screenshot` and the tour logger.
 
 ## Waiting on the host
-1. OneDrive and the game folder: exclude `OneDrive\Documents\My Games\FalloutNV` from sync before shows? (host's call)
-2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Confirm.
+1. ~~OneDrive and the game folder~~ Done 2026-11-28: OneDrive folder removed. Host: restart Steam (or sign out), then
+   open DaVinci Resolve once to check it finds its media and projects.
+2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Set aside by the host (2026-11-28).
 
 ## Next physical step
 S-02 (squad fight at one vanilla location): the first game commands (`mission.load`, spawning pool NPCs with

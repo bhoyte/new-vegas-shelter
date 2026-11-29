@@ -35,6 +35,7 @@ is also sent as a `stage.state {state}` event.
 | `room.release` | `room` | S-07 |
 | `script.run` | `line` (console/script line; runs on the main thread; **acks ok even for an unknown command**: verify with `script.eval`); refused while `LOADING`; ack `data {us}` | S-02a |
 | `script.eval` | `expr` (one expression); ack `data {us, type: number/form/string/array/invalid, num?, form_id? (hex), form_type?, str?}`; refused while `LOADING` | S-02a |
+| `npc.detection` | `expr` (an expression naming an actor, e.g. `(BuildRef 0 1068810)`); ack `data {us, process (-1 none, 0 high, 1-3 lower), detected[], detecting[]}`, each record `{form_id, level (0 lost, 1 unseen, 2 noticed, 3 seen), value, pos [x,y,z] (the last position fix: where this actor believes the other is; 0,0,0 = never placed; null for NaN), time (real-time seconds at that fix, zero point unknown; null = never placed), los}`; only a high process has records; `not an actor` / exception errors; refused while `LOADING` | 0.4.0, perception |
 | `mission.load` | `mission_id`, `template` (resolved ids), `squad[] {user, name, special, package, day_labor}` | S-02 |
 | `mission.bell` / `mission.recall` | none | S-02 |
 | `mission.beat` | `beat`, `option`, `actor` (user who acts) | S-04 |

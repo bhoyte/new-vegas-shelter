@@ -11,6 +11,7 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`roadmap.md`](roadmap.md) — spikes with pass conditions; missions first, then the Vault lobby.
 - [`camera.md`](camera.md) — iso views per locale: F10 / F11, the views that work, what we've seen.
 - [`tools.md`](tools.md) — Tower's MCP tools for agents: the list, scopes (host / member), what they found.
+- [`perception.md`](perception.md) — what NPCs perceive: detection, sight, activity, navmesh; proven readers and the gaps.
 - [`engine-facts.md`](engine-facts.md) — brief's engine claims checked against `fnv_decomp`, with addresses.
 - [`stage-protocol.md`](stage-protocol.md) — Tower ↔ VaultStage protocol v3 (draft).
 - [`host-stack.md`](host-stack.md) — install facts and the stack to pin.

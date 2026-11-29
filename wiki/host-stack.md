@@ -98,15 +98,27 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
   `Save 2   Courier  Goodsprings  00 43 29.fos` (2,111,726 B, SHA-256 `bf6d38ae...ef24`) + xNVSE co-save `.nvse`
   (374 B, `445f7ddd...2e47`). Both **read-only**; copies in `.agent/out/s00-broadcast-save/`. The Vault cell doesn't
   exist yet: this is the boot save for S-01/S-02, replaced by the Vault save after S-07.
-- **Discovered: the game's user folder is `%USERPROFILE%\OneDrive\Documents\My Games\FalloutNV`** (Windows' Documents
-  is redirected to OneDrive). The old `%USERPROFILE%\Documents\My Games\FalloutNV` (backed up before any install)
-  is no longer used. Risk to check before shows: OneDrive syncing saves and INIs while the game runs (locks,
-  "restored" old copies). Option: exclude that folder from OneDrive, host's call.
+- **The game's user folder is `%USERPROFILE%\Documents\My Games\FalloutNV`** (since 2026-11-28). Until then Windows
+  had Documents redirected to `%USERPROFILE%\OneDrive\Documents` and the game used that copy. The OneDrive app was
+  uninstalled, and the host doesn't want OneDrive on this PC, so on 2026-11-28 Documents and Pictures were moved home
+  (`tools/move-documents-home.ps1 -Do`, 12:09). The OneDrive Desktop folder (DaVinci Resolve's media root, cache
+  and project backups, `Desktop\Davinci_Resolve Videos`) was merged into the real Desktop, newer copy winning, and
+  Resolve's 4 settings files and 26 shortcuts were repointed. Every OneDrive file was then checked: identical or
+  newer at home. `%USERPROFILE%\OneDrive` went to the **Recycle Bin** at 13:37. Backup:
+  `.agent/out/onedrive-removal-20261128-133656` (the Resolve prefs, the shortcuts, the 10 replaced Desktop files,
+  and the script). The game booted at 13:30 from the local folder.
+  `Fallout.ini` is **read-only** (since 2026-11-22 here); tools leave it alone.
+- **OneTweak for FNV 2.0.1.1** (Nexus 59266, 2015), 2026-11-28, for a borderless window on the second display.
+  Archive `OneTweak for Fallout New Vegas-59266-.rar` (90,213 B, SHA-256 `8F7EBA2FD1553A34C06C993BF1757F5C594561C3DCFD12C1207032194DA4BDB2`).
+  Manifest `12 -> 13`: exactly 2 files added, `Data\NVSE\plugins\OneTweak.dll` (204,288 B, `19146AA482CCAAA0...`)
+  and `OneTweak.ini` (an 81-byte placeholder; filled on first run). `FalloutPrefs.ini` (OneDrive copy): `bFull Screen=0`,
+  `iLocation X=1920`, `iLocation Y=0`. Script: `tools/fnv-install-onetweak.ps1` (backup `s00-backup-12-before-onetweak`).
+  Undo: delete the two files, `bFull Screen=1`. Not yet booted with it.
 - **Autosaves:** the in-game options turned off rest/wait/travel, but `bSaveOnInteriorExteriorSwitch=1` stayed on (it
   wrote an `autosave.fos.bak` at the first door). Set to 0 in `FalloutPrefs.ini` (only that line; original kept in
   `.agent/out/s00-broadcast-save/`). The stage moves the player between cells, so this one matters.
 - Backup and manifests: `tools/fnv-manifest.ps1` (`.agent/out/manifest-*.csv`, `.agent/out/s00-backup-*`, git-ignored).
-  Note: Windows' Documents is redirected to OneDrive here; the game uses `%USERPROFILE%\Documents\My Games\FalloutNV`.
+  Note: the game uses `%USERPROFILE%\Documents` (the OneDrive folder is gone since 2026-11-28; see above).
 
 ## Build side (installed 2026-11-26, for S-01)
 - **Visual Studio 2022 Build Tools 17.14.45** (winget `Microsoft.VisualStudio.2022.BuildTools`, installer hash verified

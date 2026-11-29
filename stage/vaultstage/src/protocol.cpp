@@ -144,6 +144,37 @@ std::vector<std::string> Stage::onCommand(const std::string& line) {
     out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "eval failed" : err, data));
     return out;
   }
+  if (cmd == "npc.detection") {
+    std::string expr = args ? args->getStr("expr") : "";
+    if (expr.empty()) { out.push_back(ack(sid, seq, cmd, false, "args.expr required")); return out; }
+    if (expr.size() > 400) { out.push_back(ack(sid, seq, cmd, false, "too long (400 chars max)")); return out; }
+    if (state == "LOADING") { out.push_back(ack(sid, seq, cmd, false, "loading")); return out; }
+    if (!scripts.detect) { out.push_back(ack(sid, seq, cmd, false, "unsupported")); return out; }
+    DetectResult r;
+    std::string err;
+    double t0 = clock_.sinceBoot();
+    bool ok = scripts.detect(expr, r, err);
+    long long us = (long long)((clock_.sinceBoot() - t0) * 1e6);
+    // engine memory can hold anything: a NaN or infinity becomes null, never invalid JSON
+    auto fnum = [](float f) { return f == f && f < 3e38f && f > -3e38f ? json::num(f) : std::string("null"); };
+    auto list = [&](const std::vector<DetectEntry>& es) {
+      std::string s = "[";
+      for (size_t i = 0; i < es.size(); i++) {
+        const DetectEntry& e = es[i];
+        char hex[16];
+        std::snprintf(hex, sizeof hex, "%08X", e.formId);
+        if (i) s += ",";
+        s += "{\"form_id\":\"" + std::string(hex) + "\",\"level\":" + std::to_string(e.level) + ",\"value\":" +
+             std::to_string(e.value) + ",\"pos\":[" + fnum(e.x) + "," + fnum(e.y) + "," + fnum(e.z) +
+             "],\"time\":" + fnum(e.time) + ",\"los\":" + (e.los ? "true" : "false") + "}";
+      }
+      return s + "]";
+    };
+    std::string data = "{\"us\":" + std::to_string(us) + ",\"process\":" + std::to_string(r.process) +
+                       ",\"detected\":" + list(r.detected) + ",\"detecting\":" + list(r.detecting) + "}";
+    out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "detection failed" : err, ok ? data : ""));
+    return out;
+  }
   out.push_back(ack(sid, seq, cmd, false, "unknown_command"));
   return out;
 }

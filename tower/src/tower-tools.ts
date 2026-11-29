@@ -5,6 +5,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Toolbox, ToolError, type Game, type Tool, evalNum, evalStr, evalForm, refExpr, refsNear, formTypeName } from "./tools.ts";
 import type { Vault } from "./vault.ts";
+import { perceive, describe, scene, navNearest, procedureName } from "./perception.ts";
 
 export interface Deps {
   game: Game;
@@ -127,7 +128,7 @@ export function buildTools(d: Deps): Toolbox {
     game({
       name: "game_ref", title: "One reference in detail", scope: "host", readOnly: true,
       input: { type: "object", properties: { ref: { type: "string", description: "Runtime form id in hex, e.g. 0010A2B3 or FF00131C" } }, required: ["ref"], additionalProperties: false },
-      description: "One reference: kind, base object, name, editor ID, position, distance, disabled; for actors also health, dead, in combat, combat target, current AI package and procedure (numbers), and whether the player and the actor have line of sight to each other. Fields the game won't answer come back null.",
+      description: "One reference: kind, base object, name, editor ID, position, distance, disabled; for actors also health, dead, in combat, combat target, current AI package (editor ID) and procedure (by name), and whether the player and the actor have line of sight to each other. Fields the game won't answer come back null.",
       run: async (a) => {
         const e = refExpr(String(a.ref));
         const num = (x: string) => evalNum(g, x).catch(() => null);
@@ -144,7 +145,9 @@ export function buildTools(d: Deps): Toolbox {
           const tgt = await evalForm(g, `${e}.GetCombatTarget`);
           Object.assign(out, {
             health: await num(`${e}.GetAV Health`), dead: await num(`${e}.GetDead`), inCombat: await num(`${e}.IsInCombat`), combatTarget: tgt && !/^0+$/.test(tgt.id) ? tgt.id : null,
-            package: await num(`${e}.GetCurrentAIPackage`), procedure: await num(`${e}.GetCurrentAIProcedure`),
+            // the package by editor ID: GetCurrentAIPackage's number doesn't follow the engine's package enum (36 for
+            // sandbox packages, 2026-11-28); procedures are named from JIP's eProcedure (perception.ts)
+            package: (await evalStr(g, `GetEditorID (${e}.GetCurrentPackage)`)) || null, procedure: procedureName(await num(`${e}.GetCurrentAIProcedure`)),
             playerSeesIt: await num(`player.GetLOS ${e}`), itSeesPlayer: await num(`${e}.GetLOS player`),
           });
         }
@@ -154,7 +157,7 @@ export function buildTools(d: Deps): Toolbox {
     game({
       name: "game_screenshot", title: "Screenshot of the game", scope: "host", readOnly: true,
       input: { type: "object", properties: { label: { type: "string", description: "Short tag for the file name" } }, additionalProperties: false },
-      description: "What the game shows right now, as a JPEG (Print Screen in the game, so only while the game is the front window). Kept in tower/data/snaps/.",
+      description: "What the game shows right now, as a 1920-wide JPEG copied from the game window (only while the game is the front window: it does not render in the background). Kept in tower/data/snaps/.",
       run: async (a) => {
         fs.mkdirSync(d.snapsDir, { recursive: true });
         const tag = String(a.label ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
@@ -162,6 +165,33 @@ export function buildTools(d: Deps): Toolbox {
         const r = await d.shot(file);
         if (!r.ok) throw new ToolError(`no screenshot: ${r.err}`);
         return { text: `screenshot ${path.basename(file)}`, data: { file }, images: [jpeg(file)] };
+      },
+    }),
+
+    // ---- perception (perception.ts; wiki/perception.md) ----
+    game({
+      name: "npc_perception", title: "What one NPC perceives", scope: "host", readOnly: true,
+      input: { type: "object", properties: { ref: { type: "string", description: "The actor's runtime form id in hex (from npc_scene or game_refs_near)" }, max: { type: "integer", minimum: 1, maximum: 40, default: 12, description: "At most this many actors per list" } }, required: ["ref"], additionalProperties: false },
+      description: "One actor's senses right now, from the engine: whether the game is running its senses (only fully processed actors detect anything), what it's doing (package editor ID, AI procedure by name, combat, fleeing, sneaking), whether it detects the player (the engine's detection value, line of sight both ways, how far it would turn to face them), who it detects and who detects it, its combat targets and allies, the light on it, and whether it stands on navmesh. Detection changes second to second: a snapshot. Not available: hearing, where it believes a target is, cover.",
+      run: async (a) => { const p = await perceive(g, String(a.ref), { max: a.max }); return { text: describe(p), data: p as any }; },
+    }),
+    game({
+      name: "npc_scene", title: "Who knows about whom", scope: "host", readOnly: true,
+      input: { type: "object", properties: { radius: { type: "number", minimum: 1, maximum: 50000, default: 8000, description: "Only actors this close to the player" }, limit: { type: "integer", minimum: 1, maximum: 60, default: 20 } }, additionalProperties: false },
+      description: "Every actor the game is fully processing near the player (the ones whose senses run), closest first: name, distance, AI procedure, package, in combat, whether it detects or sees the player, and whom it detects. Plus the player's detection state (unnoticed / caution / detected / danger) and who detects them. Use npc_perception for one actor in depth.",
+      run: async (a) => {
+        const s = await scene(g, { radius: a.radius, limit: a.limit });
+        const lines = s.actors.map((x) => `${x.name ?? x.editorId ?? x.ref} (${x.ref}) ${x.dist === null ? "elsewhere (another cell)" : `${x.dist} away`}: ${x.dead ? "dead" : x.procedure ?? "?"}${x.inCombat ? ", in combat" : ""}${(x.detectsPlayer ?? 0) > 0 ? ", detects the player" : x.seesPlayer ? ", has line of sight to the player but doesn't detect them" : ""}${x.detects.some((o) => o.ref !== "00000014") ? `; detects ${x.detects.filter((o) => o.ref !== "00000014").map((o) => `${o.name} (${o.ref})`).join(", ")}` : ""}`);
+        return { text: [`${s.processed} actors fully processed; player ${s.player.state === "unnoticed" ? "unnoticed (no one detects them)" : s.player.state ?? "?"}${s.player.sneaking ? " (sneaking)" : ""}.`, ...lines].join("\n"), data: s as any };
+      },
+    }),
+    game({
+      name: "nav_nearest", title: "Nearest walkable point", scope: "host", readOnly: true,
+      input: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, z: { type: "number" }, max: { type: "number", minimum: 1, maximum: 5000, default: 256, description: "Search this far" } }, required: ["x", "y", "z"], additionalProperties: false },
+      description: "The nearest point on the navmesh (where NPCs can walk) to a position, and how far it is; none if nothing within `max`. Loaded cells only. Within a few units means NPCs can stand there; inside a rock in Goodsprings the nearest navmesh was 143 away.",
+      run: async (a) => {
+        const r = await navNearest(g, { x: a.x, y: a.y, z: a.z }, a.max);
+        return { text: r ? `navmesh ${r.dist} away at ${r.point.x}, ${r.point.y}, ${r.point.z}` : `no navmesh within ${a.max}`, data: { found: !!r, ...(r ?? {}) } as any };
       },
     }),
 

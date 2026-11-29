@@ -12,7 +12,7 @@
 namespace vs {
 
 constexpr int kProtocol = 3;
-constexpr const char* kVersion = "0.3.0";  // 0.2.0 script.run/eval; 0.3.0 input.watch -> input.key
+constexpr const char* kVersion = "0.4.0";  // 0.2.0 script.run/eval; 0.3.0 input.watch -> input.key; 0.4.0 npc.detection
 
 // The game side of script.run / script.eval (plugin.cpp: xNVSE console + script interfaces; tests: a fake).
 struct EvalResult {
@@ -22,9 +22,24 @@ struct EvalResult {
   int formType = 0;
   std::string str;
 };
+// npc.detection: one actor's detection records, read from its HighProcess (plugin.cpp, nvse_abi.h offsets).
+struct DetectEntry {
+  unsigned formId = 0;  // the other actor
+  int level = 0;        // 0 lost, 1 unseen, 2 noticed, 3 seen
+  int value = 0;        // the detection number (script GetDetectionValue)
+  float x = 0, y = 0, z = 0;  // where this actor believes the other one is
+  float time = 0;       // the record's timestamp (raw engine clock)
+  bool los = false;     // line of sight at the last update
+};
+struct DetectResult {
+  int process = -1;  // -1 none, 0 high (only high has records), 1-3 lower
+  std::vector<DetectEntry> detected, detecting;  // whom it detects; who detects it
+};
 struct ScriptHost {
   std::function<bool(const std::string& line, std::string& err)> run;
   std::function<bool(const std::string& expr, EvalResult& out, std::string& err)> eval;
+  // expr names the actor (e.g. "(BuildRef 0 1068810)"); false + err if it isn't an actor or a read faults
+  std::function<bool(const std::string& expr, DetectResult& out, std::string& err)> detect;
 };
 
 // Key names Tower may ask VaultStage to watch -> Windows virtual-key codes (0 = unknown name).

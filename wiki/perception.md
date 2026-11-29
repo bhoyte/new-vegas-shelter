@@ -1,0 +1,179 @@
+# NPC perception: what the game knows about who sees whom
+
+Started 2026-11-28 (host: "lets do npc perception, best in class"). The aim is NPCs as close to SkyrimNet's as we
+can get (`now.md`, 2026-11-27): an NPC's words and choices should come from what it could plausibly know, so an
+agent needs to ask the game "what does this NPC perceive right now?". This page records what the engine answers,
+what we proved, and what's still out of reach.
+
+## The tools (Tower, `tower/src/perception.ts`)
+- `npc_perception {ref}`: one actor right now. Whether the game is running its senses, what it's doing (package
+  editor ID, AI procedure by name, combat, fleeing, sneaking), the player (detection value, line of sight both ways,
+  how far it would turn to face them), whom it detects and who detects it, combat targets and allies, light on it,
+  navmesh under its feet. It answers in plain lines plus the full data.
+- `npc_scene {radius, limit}`: every actor the game fully processes, closest first, with whom each detects, plus
+  the player's detection state (unnoticed / caution / detected / danger; the game calls 0 "hidden", but it only means no one detects the player). It takes 1.5 s for 10 actors.
+- `nav_nearest {x, y, z, max}`: the nearest navmesh point to a position, or none within `max`.
+- `game_ref` now gives the package by editor ID and the procedure by name.
+
+All of it uses script commands only (ADR-004 rung 2): vanilla, xNVSE, JIP LN 57.30, JohnnyGuitar 5.28. No offsets
+are used here.
+
+## What we proved in game (Goodsprings, outside, daytime, 2026-11-28)
+- **Only fully processed actors perceive.** These are JIP `GetActorProcessingLevel` 0 ("high process"); 10 actors
+  were at that level, out to 6500 units. A disabled settler read -1, detection value -100 ("no data"), and no lists.
+  So "who could know" starts with the game's own list (`GetActorsByProcessingLevel 0`).
+- **Line of sight isn't detection.** Two bighorners had line of sight to the player (`GetLOS` 1) at 3872 and 6506
+  units with detection values -25 and -35: they had not noticed. A raven at 2584 with line of sight had value 4,
+  detected. The settler raking 1528 away went from -17 (no sight) to 42 (in sight) within a minute, then back to -13.
+  Detection is a number the engine moves every few seconds. Read it as a snapshot, never as a fact that stays true.
+- **Detection value** (JIP `GetDetectionValue`, the engine's `DetectionData +0x08`): > 0 detected, <= 0 not, and
+  -100 means no data. `GetDetectedActors` / `GetDetectingActors` are the actor's own lists (HighProcess `+0x25C` /
+  `+0x260`, the same offsets in JIP's `GameProcess.h` and the decomp's `HighProcess.h`, PDB-sourced), filtered to
+  value > 0. The player appears in NPCs' "detected by" lists: the engine keeps detection data for the player too.
+- **`GetDetectionLevel` reads one way only.** `player.GetDetectionLevel X` was 3 for the settler and the raven
+  (both seeing the player) and 0 for a far bighorner: it reports how well X detects the player. Called the other way
+  (`X.GetDetectionLevel player`) it read 0 even while X detected the player. Tower uses the player form only.
+- **Vanilla `GetDetected`** agreed with the detection value (raven 1 at value 4, the settler 0 at -17, 1 at 42).
+- **Procedures** (vanilla `GetCurrentAIProcedure`) follow JIP's `eProcedure` order. Seen: 7 wander (bighorners,
+  raven), 46 use idle marker (the settler at a `DefaultRakingMarker`), 17 done (Easy Pete in
+  `EasyPeteChairPackage8x4`). The decomp's `PACKAGE_PROCEDURE_TYPE` enum is a different, internal order: don't use it
+  for script numbers.
+- **Packages by editor ID** (xNVSE `GetCurrentPackage`): `GSSettlerSandbox`, `GSSettlerAAMSandbox6x16`,
+  `EasyPeteChairPackage8x4`, `DefaultSandboxEditorLocation512`. These are worth more than any number: vanilla
+  `GetCurrentAIPackage` gave 36 for every sandbox package and 14 for the chair package, which matches neither JIP's
+  nor the decomp's package enum.
+- **Light:** JIP `GetActorLightAmount` 100 on everyone in daylight, and `GetLightAmountAtPoint` 100 at the player.
+  The scale and night values haven't been measured yet.
+- **Navmesh** (JohnnyGuitar `GetPointInNavMesh x y z 0 <max>`): returns [x, y, z, distance] of the nearest navmesh
+  point within `<max>`, or no array. Measured:
+  - 0.4 under the player on the road.
+  - 1001.9 from a point 1000 straight up.
+  - Nothing within 50 of that point.
+  - 142.6 from a point inside a rock.
+  - **94.8 from the raking settler's feet:** the crop field may have no navmesh, so the settler stands off it at its
+    marker. That's a guess, not checked.
+  It searches loaded cells only.
+- **Facing:** vanilla `GetHeadingAngle` (degrees to turn to face the target): the settler read -101.5 to the
+  player. Whether the engine's detection uses a view cone wasn't tested.
+- Empty JIP arrays come back as no array (`ar_Size` -1), not an empty one.
+- `GetCurrentFurnitureRef` (JohnnyGuitar) returned 5.3e-318, a form ID's bits read as a number, so it's unusable
+  through `script.eval`. Not used.
+
+## Proven 2026-11-29: the detection records (VaultStage 0.4.0, Goodsprings, outside Doc Mitchell's)
+- **The offsets are right.** In every pair compared in the same read, the record's `value` equaled script
+  `GetDetectionValue`:
+  - raven → player: -27 = -27;
+  - settler → player: -31 = -31;
+  - Victor → player: -35 = -35;
+  - three readers → a perched raven: 86 = 86, 4 = 4 and 39 = 39.
+  So the actor pointer at +0x00, the value at +0x08 and the list walk are all correct. No exceptions in the log.
+- **Levels:** records with value > 0 read 3 "seen"; every one at <= 0 read 0 "lost". No 1 or 2 has been seen yet.
+- **Location = the last position fix.** A seen target is placed exactly where it is (0 off).
+  - A lost one keeps its old spot and drifts: a bighorner's record of a settler stayed at the same point while the
+    settler walked away, 237 then 309 off.
+  - The settler placed Victor 5441 off.
+  - This is the "I saw you over there" data.
+- **Never placed:** a record of a target the actor never located has position (0, 0, 0) and a NaN stamp. Tower
+  shows these as a count, not as "73,000 units off".
+- **The stamp (+0x18) is the time of the last position fix, in real-time seconds.** Over five reads about 7 s apart
+  it rose by about 7 each time; the game clock rose about 215 game-seconds (timescale 30).
+  - A stationary target isn't re-stamped: a perched raven kept -19.36 while seen.
+  - A lost target's stamp freezes: 131.81.
+  - The zero point isn't the save load (297 s after load the stamps were near 230), so it's still unknown. It may
+    be a clock that pauses, or another start. Records restored from the save carry negative stamps.
+  - Tower reports `staleBy`: how much older a fix is than the actor's freshest record.
+- **Line of sight differs:** the record's `inLOS` was true for raven pairs where script `GetLOS` said 0. That's the
+  engine's own sight flag against the script's check; which one detection uses isn't known.
+- Cost: one `npc.detection` call is a single main-thread read of up to 2 × 64 records; `npc_perception` with names
+  and positions answers in 1-2 s.
+
+## The Goodsprings tour (2026-11-29, 17:40-17:46, host walking, `tools/tour-logger.mjs`)
+The host walked from Doc Mitchell's porch to the general store (Chet), out to Easy Pete, through the Pip-Boy (a
+Weathered 10mm Pistol), into the schoolhouse (a fight with giant mantis nymphs) and back out. Every 3-5 s the
+logger recorded the player and the three nearest NPCs. The log is in `.agent/out/tour-20261129/` (not in git).
+- **An NPC that sees you places you exactly.**
+  - Chet, 119 away in the store: detection 21, in sight, 0 off, for the whole conversation.
+  - Easy Pete noticed the player at 306 away (value 129). At 90 away, talking, he read 154, 0 off.
+- **Walking away, the fix lags, then freezes.** Pete still detected the player, but his record trailed: 82, then 198
+  off. He lost the player at 2453, with his last fix 680 off. That's the "I saw you head off that way" data, and it
+  behaves the way it should.
+- **Line of sight still isn't noticing.** On the porch a settler 2992 away had line of sight and read -3. A raven
+  noticed the player at 2636. Bighorners noticed at 2232-2612 once the player was out in the open.
+- **Fights read high.** The mantis nymphs read 36-246 at 300-600 away, and their fixes trailed by 0-31 units.
+- **The player record's level isn't the level.** For records of the player, `+0x04` read 0 in every read, even at
+  value 154 and in sight. NPC-to-NPC records read 3 at value > 0. Tower labels from the value now ("detects" /
+  "lost") and keeps the raw number as `engineLevel`. Maybe the player is tracked elsewhere; not investigated.
+- **Conversations:** `MenuMode 1009` marks dialogue. The crosshair ref when it opens is the person being talked to
+  (Chet, Easy Pete). What was said isn't read yet.
+- **Another cell:** from inside the store, outdoor actors were still processed but read -100, with distance 3.4e38
+  (FLT_MAX). Tower reports these as "elsewhere".
+- **Known about the player through script:**
+  - the outfit by name and editor ID (`Vault 21 Jumpsuit`, `VaultSuit21`), each slot through `GetEquippedObject`;
+  - the weapon and whether it's drawn;
+  - health, level, karma and caps;
+  - sneaking, combat, first person;
+  - the cell, the hour and the weather (`NVWastelandClear`);
+  - the open menu.
+  Colour isn't in the data.
+- **Screenshots failed on every event:** Print Screen no longer reached the game. Fixed the same day: the screenshot
+  is now a copy of the game window from the screen (`tools/cam-shot.ps1`, `now.md`).
+
+## Toward SkyrimNet-level awareness (gaps the tour showed, not decided)
+1. **Looks:** outfit names are exact, colours are missing. One vision description per outfit, cached by editor ID
+   ("blue vault jumpsuit, yellow 21 on the back"). Same for NPCs' own outfits.
+2. **What it saw you do:** we have the facts (weapon drawn, sneaking, entered a building, talked to Chet). We still
+   need to tie each one to the NPCs that detected the player at that moment, and keep them as that NPC's memories.
+3. **What was said:** the dialogue topic and response text aren't read yet. Find a JIP, JohnnyGuitar or ShowOff
+   dialogue reader or event, or go to plugin work.
+4. **Hearing:** the schoolhouse gunfight. Did anyone outside hear it? That needs the plugin (detection events),
+   above.
+5. **Memory that lasts:** each NPC keeps facts by itself: "last saw the Courier at 10:20, by the store, gun out".
+   This is MOSS-ZETA's slow loop: update only when something changes, and treat "nothing new" as a normal answer.
+
+## How it was built (VaultStage 0.4.0, 2026-11-28)
+The "it last saw you by the truck" data, the best single lever for believable NPC talk. Script can't read it, so
+VaultStage reads it (ADR-004 rung 3).
+- **What it reads:** the command is `npc.detection` (`stage-protocol.md`); Tower's `npc_perception` shows it as
+  "What it believes".
+  - Each record gives the level (lost / unseen / noticed / seen), the value, line of sight, the location it holds
+    for the other actor, and a timestamp.
+  - Unlike JIP's lists, it includes the records with value <= 0, so "it lost track of you" shows too.
+  - Tower adds how far the believed spot is from where the other actor really is.
+- **Offsets** (each from two sources, in `stage/vaultstage/src/nvse_abi.h`):
+  - actor process `+0x68` (decomp `MobileObject.h:24`, PDB);
+  - process level `+0x28` (`BaseProcess.h:1107`);
+  - the lists at HighProcess `+0x25C` / `+0x260` (`HighProcess.h:47-48`, PDB);
+  - list node `{item, next}` (`BSSimpleList.h:7-8`);
+  - the record, from JIP's `DetectionData` (0x24 bytes): `level +0x04`, `value +0x08`, `location +0x0C`,
+    `fTimeStamp +0x18`, `inLOS +0x1E`. The decomp has the level enum only (`BaseProcess.h:425-436`).
+- **Safety:**
+  - The actor comes from a script expression, so no lookup address is needed.
+  - Every read sits in `__try`, so a bad offset fails the command, not the game.
+  - At most 64 records and 512 nodes are walked per list.
+  - Tower still answers without the plugin and says "needs VaultStage 0.4.0".
+- **Install:** `tools/install-vaultstage.ps1` with the game closed. It backs up the old DLL to
+  `.agent/out/vaultstage-backup-*`; `-Undo` puts it back.
+- **The probe** (run 2026-11-29, results above):
+  1. **Values:** passed.
+  2. **Position:** proven with seen ravens and bighorners. The player was in plain view on Doc Mitchell's porch, not
+     sneaking, but no NPC was close: the nearest, a raven, was 562 away without line of sight, the settlers 3000+.
+     So no record of the player was "seen". The game's state for that is "hidden" (no one detects you); I first
+     misread it as the player being out of sight. Still to test: stand next to an NPC.
+  3. **Clock:** real-time rate, zero point open.
+
+## What the game knows that script can't reach
+1. ~~Where an NPC believes a target is~~: built, see above.
+2. **Hearing.** NPCs react to detection events (`DetectionEvent`: sound level, position, time, location ref; JIP
+   `GameProcess.h`, the struct is 0x1C bytes). No script command reads them, so it's plugin work. Today Tower can only
+   estimate "could have heard": distance, the same floor (z difference), and a doorway between them.
+3. **Cover.** Navmesh triangles carry cover bits (`0x0FBE0000`, decomp `include/NavMeshTriangle.h:16`) and combat
+   uses `CombatCoverMap`. No script reader exists.
+4. **"Can it walk there?" without moving it.** JohnnyGuitar `PathToPoint` / `PathToRef` set a real path goal (the
+   actor moves), and JIP `GetTargetUnreachable` reports a failed path after the fact. A side-effect-free query would
+   need the engine's `PathingRequest` (decomp has `PathingRequest*.h`).
+
+## Ideas this opens (not decided)
+- NPC lines that name what they actually noticed ("you've been standing by that truck a while"), gated on
+  detection > 0 and line of sight.
+- Stealth beats on the show: chat sees the player's detection state and who's closest to noticing.
+- For our own squad NPCs, perception tells the director who should react first.

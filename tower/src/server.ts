@@ -257,7 +257,7 @@ const MARKS_FILE = path.join(MARKS_DIR, "marks.jsonl");
 const GAME_DIR = path.resolve(STAGE_DIR, "..", "..", "..", ".."); // STAGE_DIR = <game>/Data/NVSE/Plugins/VaultStage
 let camMarks: any[] = [];
 try { camMarks = fs.readFileSync(MARKS_FILE, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).slice(-8); } catch { /* none yet */ }
-/** Print Screen for the host (only while the game is in front) and a JPEG copy: tools/cam-shot.ps1. */
+/** A JPEG of the game window copied from the screen (only while the game is in front): tools/cam-shot.ps1. */
 function takeShot(out: string): Promise<{ ok: boolean; png?: string; err?: string }> {
   return new Promise((resolve) => {
     const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(REPO, "tools", "cam-shot.ps1"), "-GameDir", GAME_DIR, "-Out", out];
@@ -446,6 +446,7 @@ const tools = buildTools({
   game: {
     eval: (expr) => link.send("script.eval", { expr }, { timeoutMs: 5000 }) as any,
     run: (line) => link.send("script.run", { line }, { timeoutMs: 5000 }),
+    detection: (expr) => link.send("npc.detection", { expr }, { timeoutMs: 5000 }) as any, // VaultStage 0.4.0+
   },
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),

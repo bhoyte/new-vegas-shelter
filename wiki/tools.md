@@ -18,6 +18,7 @@ tool and stay one.
 | :--- | :--- |
 | Tower | `tower_brief`, `tower_events` (feed, long-poll), `tower_note` |
 | Game | `game_status`, `game_eval` (one expression), `game_run` (one console line; compiled first, refuses save/quit), `game_player`, `game_refs_near`, `game_ref`, `game_screenshot` |
+| Perception | `npc_perception` (one actor's senses; with VaultStage 0.4.0 also what it believes: where it places others), `npc_scene` (who detects whom), `nav_nearest` (nearest navmesh point); see [`perception.md`](perception.md) |
 | Camera | `cam_status`, `cam_toggle` (F10), `cam_overhead`, `cam_leap`, `cam_mark` (F11, returns the picture), `cam_marks` |
 | Vault | `vault_summary`, `vault_dwellers`, `vault_missions`, `vault_rules`, `dweller_get` |
 

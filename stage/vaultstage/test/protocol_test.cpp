@@ -1,5 +1,6 @@
 // Native tests for the protocol layer (no game): build\protocol_test.exe, run by tools\build-vaultstage.cmd.
 #include <cstdio>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -160,6 +161,44 @@ int main() {
     CHECK(!parse(b[0]).get("ok")->b && parse(b[0]).getStr("err") == "unknown key: F99" && ks.watchKeys.size() == 2);
     ks.onCommand(R"({"sid":"k","seq":3,"cmd":"input.watch","args":{"keys":[]}})");
     CHECK(ks.watchKeys.empty());
+  }
+
+  // npc.detection through a fake host: records as JSON, NaN as null, refusals and errors
+  {
+    vs::Stage dt("b4", vs::Clock{[&] { return now; }, [&] { return since; }});
+    auto one = [&](const std::string& line) { auto o = dt.onCommand(line); return o.empty() ? json::Value{} : parse(o[0]); };
+    json::Value un = one(R"({"sid":"d","seq":1,"cmd":"npc.detection","args":{"expr":"player"}})");
+    CHECK(!un.get("ok")->b && un.getStr("err") == "unsupported");
+    dt.scripts.detect = [](const std::string& expr, vs::DetectResult& r, std::string& err) {
+      if (expr == "(BuildRef 0 1)") { err = "not an actor (form type 32)"; return false; }
+      if (expr == "(BuildRef 0 2)") { r.process = -1; return true; }
+      r.process = 0;
+      vs::DetectEntry e;
+      e.formId = 0x14; e.level = 3; e.value = 42; e.x = -72075.f; e.y = 2309.5f; e.z = 8377.f; e.time = 1234.5f; e.los = true;
+      r.detected.push_back(e);
+      e.formId = 0x14C448; e.level = 1; e.value = -24; e.x = std::numeric_limits<float>::quiet_NaN(); e.los = false;
+      r.detecting.push_back(e);
+      return true;
+    };
+    json::Value a = one(R"J({"sid":"d","seq":2,"cmd":"npc.detection","args":{"expr":"(BuildRef 0 1068810)"}})J");
+    CHECK(a.get("ok") && a.get("ok")->b);
+    const json::Value* d = a.get("data");
+    CHECK(d && d->getNum("process") == 0);
+    const json::Value* det = d ? d->get("detected") : nullptr;
+    CHECK(det && det->arr.size() == 1 && det->arr[0].getStr("form_id") == "00000014" && det->arr[0].getNum("level") == 3 &&
+          det->arr[0].getNum("value") == 42 && det->arr[0].get("los")->b && det->arr[0].getNum("time") == 1234.5);
+    CHECK(det && det->arr[0].get("pos")->arr.size() == 3 && det->arr[0].get("pos")->arr[1].num == 2309.5);
+    const json::Value* by = d ? d->get("detecting") : nullptr;
+    CHECK(by && by->arr.size() == 1 && by->arr[0].getStr("form_id") == "0014C448" && by->arr[0].get("pos")->arr[0].type == json::Value::Null);
+    json::Value low = one(R"J({"sid":"d","seq":3,"cmd":"npc.detection","args":{"expr":"(BuildRef 0 2)"}})J");
+    CHECK(low.get("ok")->b && low.get("data")->getNum("process") == -1 && low.get("data")->get("detected")->arr.empty());
+    json::Value bad = one(R"J({"sid":"d","seq":4,"cmd":"npc.detection","args":{"expr":"(BuildRef 0 1)"}})J");
+    CHECK(!bad.get("ok")->b && bad.getStr("err") == "not an actor (form type 32)" && !bad.get("data"));
+    json::Value miss = one(R"({"sid":"d","seq":5,"cmd":"npc.detection","args":{}})");
+    CHECK(miss.getStr("err") == "args.expr required");
+    dt.state = "LOADING";
+    json::Value ld = one(R"({"sid":"d","seq":6,"cmd":"npc.detection","args":{"expr":"player"}})");
+    CHECK(ld.getStr("err") == "loading");
   }
 
   std::printf("protocol_test: %d passed, %d failed\n", g_pass, g_fail);

@@ -73,6 +73,23 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - Cell names: `GetName (player.GetParentCell)` -> "Prospector Saloon", `GetEditorID (player.GetParentCell)` ->
   "GSProspectorSaloonInterior". `(player.GetParentCell).GetName` doesn't evaluate.
 
+- **Perception readers (2026-11-28, Goodsprings):** detection value, detection lists, `GetLOS`, `GetDetected`,
+  `player.GetDetectionLevel X`, procedures (JIP's `eProcedure` order, not the decomp's `PACKAGE_PROCEDURE_TYPE`),
+  package editor IDs, light, `GetPointInNavMesh`. Proven values and caveats are in [`perception.md`](perception.md).
+  The HighProcess detection-list offsets `+0x25C` / `+0x260` agree between JIP's `GameProcess.h` and the decomp
+  (`include/HighProcess.h:47-48`, PDB).
+- **Proven 2026-11-29 (VaultStage 0.4.0 `npc.detection`):**
+  - The layout is right: actor process `+0x68`, process level `+0x28`, HighProcess detection lists `+0x25C` /
+    `+0x260` (`BSSimpleList` {item, next}).
+  - JIP's `DetectionData` layout holds: value `+0x08` equaled script `GetDetectionValue` in 6 of 6 pairs; level
+    `+0x04` reads 3 for value > 0 and 0 otherwise.
+  - Location `+0x0C` is the last position fix: (0, 0, 0) if the target was never placed.
+  - Time `+0x18` is real-time seconds at that fix, NaN if never placed; its zero point is unknown.
+  - **Except for records of the player:** `+0x04` read 0 in every read on the tour, even at value 154 and in sight.
+    Don't use the level; use the value.
+  - Script `GetDistance` returns 3.40282e+38 (FLT_MAX) for an actor in another cell.
+  - Details in [`perception.md`](perception.md).
+
 ## Version pin
 
 - The decomp is the **Steam** release **1.4.0.525**. Its README: the Steam file as installed has its code encrypted on

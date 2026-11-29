@@ -98,9 +98,14 @@ export function checkArgs(s: Schema, args: unknown): Record<string, any> {
 // ---- game helpers -------------------------------------------------------------------------------------------
 // script.eval ack data (stage-protocol.md): {type: number/form/string/array/invalid, num?, form_id? (hex), form_type?, str?}
 export interface EvalData { type: string; num?: number; form_id?: string; form_type?: number; str?: string }
+/** npc.detection ack data (VaultStage 0.4.0, stage-protocol.md): an actor's raw detection records. */
+export interface DetectionRecord { form_id: string; level: number; value: number; pos: (number | null)[]; time: number | null; los: boolean }
+export interface DetectionData { us: number; process: number; detected: DetectionRecord[]; detecting: DetectionRecord[] }
 export interface Game {
   eval(expr: string): Promise<{ ok: boolean; err?: string; data?: EvalData }>;
   run(line: string): Promise<{ ok: boolean; err?: string }>;
+  /** VaultStage 0.4.0+; an older plugin answers unknown_command. */
+  detection?(expr: string): Promise<{ ok: boolean; err?: string; data?: DetectionData }>;
 }
 
 /** Form type codes, xNVSE GameForms.h `enum FormType` (FalloutNV 1.4.0.525). Only the ones a ref's base can be. */
