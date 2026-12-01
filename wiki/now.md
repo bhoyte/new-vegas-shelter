@@ -290,8 +290,18 @@
   (`vault-rep.md` section 5). A caps ledger per viewer is new work.
 - Found: xNVSE `SetName` names a base form, so named threats need their own base forms unless a per-ref name command
   exists. Unchecked.
-- Nothing else changed: ADR-001 and the Vault pages stand until the host accepts ADR-005. Its open questions are at
-  the end of the page.
+- **Host's answers, same day (folded into ADR-005):** three levels. Everyone 1x caps, attack only. Followers (YouTube
+  subscribe, Twitch follow) 2x and can aid defenders. Paying monthly (Twitch sub / YouTube membership, never on the
+  website; rolls out once eligible) 3x, protagonists, companion site, `jev`-censored voiced lines, memory. Nobody aids
+  their own protagonist. Caps expire every stream. Vault Rep goes (protagonists get veterancy); the Vault is an
+  occasional siege location. A downed protagonist is taken: sits out the next stream, back with a scar, a nemesis,
+  one step of veterancy lost; optional hardcore retirement. Rescue pot set aside as premature.
+- **Checked: YouTube shows a channel only its public subscribers** (API `mySubscribers` and Studio alike), and
+  subscriptions are private by default. Sources:
+  [subscriptions.list](https://developers.google.com/youtube/v3/docs/subscriptions/list),
+  [Check your recent subscribers](https://support.google.com/youtube/answer/7280745). A viewer signing in once and
+  asking about their own subscription works whatever their setting. Host to pick (ADR-005, Open).
+- Nothing else changed: ADR-001 and the Vault pages stand until the host accepts ADR-005.
 
 ## Waiting on the host
 1. ~~OneDrive and the game folder~~ Done 2026-11-28: OneDrive folder removed. Host: restart Steam (or sign out), then
