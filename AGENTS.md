@@ -15,7 +15,7 @@
    - Game objects only on the main thread (xNVSE `MainGameLoop` drain). IO threads never touch them.
 5. **State:** Tower's database is the source of truth. The game boots the broadcast save and is never saved during a
    show (`ADR-003`).
-6. **Models (`ADR-002`):** code measures, runs combat and owns Vault Rep, because those numbers must be exact. Models
+6. **Models (`ADR-002`):** code measures, runs combat and owns caps, kill credit and siege outcomes (`ADR-005`), because those numbers must be exact. Models
    classify (`jev`) and write and voice content. Nothing about models is settled (host, 2026-11-27): live generation,
    generated voices and text made from chatter's comments are all on the table when they give viewers a reason to
    come back. Immersion and ownership matter most.

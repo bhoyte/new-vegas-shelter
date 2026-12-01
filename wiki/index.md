@@ -5,10 +5,9 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 ## Working memory
 - [`now.md`](now.md) — current state and the next physical step.
 - [`../HANDOFF.md`](../HANDOFF.md) — handoff to Claude Code.
-- [`vault-rep.md`](vault-rep.md) — enlisting, Vault Rep, tiers, packages, candidates vs citizens, the draft, caps.
-- [`missions.md`](missions.md) — the mission machine, objectives, stat-gated choice beats, template schema, LLM templates.
-- [`vault-rooms.md`](vault-rooms.md) — the Vault lobby: room dioramas, one on air at a time, the shot cycle.
-- [`roadmap.md`](roadmap.md) — spikes with pass conditions; missions first, then the Vault lobby.
+- [`sieges.md`](sieges.md) — the siege machine: shape, template schema, threat and aid menus, director budget, engine questions.
+- [`audience.md`](audience.md) — two levels, caps and pots, named threats, protagonists (taken, scars, veterancy, seats), set-aside ideas.
+- [`roadmap.md`](roadmap.md) — spikes with pass conditions; the siege first (S-10 to S-13), protagonists after eligibility.
 - [`camera.md`](camera.md) — iso views per locale: F10 / F11, the views that work, what we've seen.
 - [`tools.md`](tools.md) — Tower's MCP tools for agents: the list, scopes (host / member), what they found.
 - [`perception.md`](perception.md) — what NPCs perceive: detection, sight, activity, navmesh; proven readers and the gaps.
@@ -16,23 +15,23 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`stage-protocol.md`](stage-protocol.md) — Tower ↔ VaultStage protocol v3 (draft).
 - [`host-stack.md`](host-stack.md) — install facts and the stack to pin.
 - [`review-2026-11-21-brief.md`](review-2026-11-21-brief.md) — review of the original brief (history; the design has moved on).
-- [`dialogue.md`](dialogue.md) — superseded by choice beats in missions.md.
+- Superseded (history stubs): [`vault-rep.md`](vault-rep.md), [`missions.md`](missions.md), [`vault-rooms.md`](vault-rooms.md), [`dialogue.md`](dialogue.md).
 - [`glossary.md`](glossary.md) — terms.
 
 ## Decisions
-- [`ADR-001`](decisions/ADR-001-show-format-and-core-loop.md) — ACCEPTED (revised): missions are the show, the Vault is the lobby.
+- [`ADR-001`](decisions/ADR-001-show-format-and-core-loop.md) — SUPERSEDED 2026-12-01 by ADR-005: missions are the show, the Vault is the lobby.
 - [`ADR-002`](decisions/ADR-002-models-and-viewer-text.md) — ACCEPTED (revised): `jev` classifies, LLM writes templates offline, code measures.
 - [`ADR-003`](decisions/ADR-003-control-plane-and-state.md) — ACCEPTED (flexible): reuse Tower; SQLite source of truth; broadcast save + hydrate.
 - [`ADR-004`](decisions/ADR-004-engine-ladder.md) — ACCEPTED (gives way to discovered truths): data first, hooks last.
-- [`ADR-005`](decisions/ADR-005-siege-format.md) — PROPOSED 2026-12-01: chat is the siege, NPCs defend; everyone attacks or aids; paying members are protagonists. Would replace ADR-001.
+- [`ADR-005`](decisions/ADR-005-siege-format.md) — ACCEPTED 2026-12-01: chat is the siege, NPCs defend; everyone attacks or aids; paying members are protagonists.
 
 ## Spikes (`spikes/`)
 - [`T-01`](spikes/T-01-tower-copy.md) — Tower copied to `tower/` on port 7078. PASSED 2026-11-22.
 - [`S-00`](spikes/S-00-install-list.md) — game stack installed, pinned and booted to the baseline save. PASSED 2026-11-26.
   Build tools installed too (MSVC x86, CMake, xNVSE source, fnv_decomp in `ref/`).
 - [`S-01`](spikes/S-01-stage-bridge.md) — VaultStage plugin: file bridge, heartbeat, handshake. PASSED 2026-11-26 (OBS card: mock only).
-- [`T-02`](spikes/T-02-vault-sim.md) — Vault model + 200-viewer simulation. PASSED at launch scale 2026-11-22;
-  the 30-min "left out" number is tracked as the audience grows.
+- [`T-02`](spikes/T-02-vault-sim.md) — Vault model + 200-viewer simulation. PASSED at launch scale 2026-11-22.
+  Built for the old design; its draft rules now rotate protagonist seats.
   Raw outputs in [`spikes/T-02-runs/`](spikes/T-02-runs/).
 
 ## Lineage

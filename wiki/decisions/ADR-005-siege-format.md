@@ -1,178 +1,59 @@
 # ADR-005: The siege (chat attacks, NPCs defend)
 
-- **Status:** PROPOSED 2026-12-01 (host's idea, laid out in a phone session; nothing built). Revised the same day with
-  the host's answers on levels, protagonist death, caps, Vault Rep and the Vault. Revised again: the follower level
-  is dropped (checking YouTube subscribers is too much friction); everyone can aid.
-- **Would replace:** ADR-001's "missions are the show, the Vault is the lobby", and with it most of
-  [`vault-rep.md`](../vault-rep.md), [`missions.md`](../missions.md) and [`vault-rooms.md`](../vault-rooms.md).
-  Those pages stay as written until the host accepts this.
+- **Status:** ACCEPTED 2026-12-01 (host). Proposed and revised the same day in a phone session.
+- **Replaces:** [`ADR-001`](ADR-001-show-format-and-core-loop.md) (missions are the show, the Vault is the lobby).
+- **Detail lives in:** [`sieges.md`](../sieges.md) (the format) and [`audience.md`](../audience.md) (levels, caps,
+  named threats, protagonists). This page keeps the decision and the reasons.
 - A notebook, not marching orders. Change it when the show teaches something.
 
-## Why rethink
-The Vault design makes every viewer a dweller first. Enlisting is free, but it's still a commitment, and every hook
-built on it (VR, caps, bets, nemeses) serves people who have already signed up. Most of an audience never will. The
-host's turn, 2026-12-01: stop making everyone a dweller and go the other way.
+## Why
+- The Vault design made every viewer a dweller first. Enlisting was free, but it was still a commitment, and every
+  hook built on it (VR, caps, bets, nemeses) served people who had already signed up. Most of an audience never will.
+  Host, 2026-12-01: stop making everyone a dweller and go the other way.
+- T-02 showed seats are the bottleneck: at 200 viewers many who enlisted got no mission that stream. The attacking
+  side of a siege has no seats. Anyone in chat is playing the moment they type.
 
-- **The good guys are NPCs** defending a place. **Chat is the siege.**
-- Same format every time, in familiar New Vegas places: a caravan and its guards holding off raiders; an NCR
-  detachment lost in Great Khan territory; scavengers trapped in a dead RobCo facility.
-- Viewers get caps and spend them on waves of violence and chaos, or on help for the defenders. Paying earns more
-  and makes you a protagonist.
-
-A second reason: T-02 showed seats are the bottleneck (at 200 viewers many who enlist get no mission that stream).
-The attacking side has no seats. Anyone in chat is playing the moment they type.
-
-## Two levels (host, 2026-12-01)
-| | Caps | Attack (fund waves) | Aid (fund help for NPCs and protagonists) | Protagonist, companion site, voiced lines, memory |
-| :--- | :--- | :--- | :--- | :--- |
-| **Everyone** | 1x | yes | yes | no |
-| **Paying monthly** (Twitch sub; YouTube channel membership) | 3x | yes | yes, except for their own protagonist | yes |
-
-- **Everyone picks a side, every lull.** Anyone in chat can fund the siege or the defence, with nothing to sign up
-  for. Saving the caravan is the hook for people we haven't sold yet, and it costs them nothing.
-- **Only paying members are protagonists.** That brings everything: a protagonist seat, the companion site,
-  persistent memory, nemeses, the diary, the look and voice, and **voiced lines**: a member types a line, `jev`
-  censors it and rewrites it in lore, TTS speaks it (through OBS first; voice inside the game isn't proven).
-- **No payment on the website.** Monthly payment is a Twitch sub or a YouTube channel membership only. Twitch subs
-  need Affiliate and YouTube memberships need the Partner Program, so **launch is the everyone level**. The paid
-  level rolls out once the channel is eligible.
-- **Protagonists can't help themselves.** A member can't fund aid while their protagonist is in the siege, so nobody
-  pays to protect their own character. Everyone else can help them.
-- **Paying members are seen in chat with no extra step:** Twitch marks subscribers on every chat message (the
-  subscriber badge; EventSub has sub events), and YouTube's chat data flags channel members (`isChatSponsor`).
-
-## The format: one machine, many sieges
-Same rule as the missions design: every siege is the same machine with different data. No per-siege scripts.
-
-### A siege (first guess: 12-20 min)
-1. **Setup** (iso establishing shot): the place, the defenders, the protagonists by name, what they're short of.
-   The threat menu, the aid menu and the pots open.
-2. **Lull, then wave**, 3-5 times. In each lull (30-60 s) pots fill and defenders reposition. When the lull ends, the
-   funded threats spawn **off camera** at the template's spawn markers and push in; funded aid lands at the same time.
-3. **Last stand:** the final wave gets everything chat saved up.
-4. **Result:** defenders hold (they win) or fall (chat wins). Results card: who held, who fell, which named threats
-   did the damage, who funded them, who sent help.
-
-**This fixes latency for free.** Lulls are the input windows (30 s or more, AGENTS.md rule 7). Threats and aid land at
-the next wave, not the next second, so 2-8 s of stream delay never matters.
-
-### Template (data, validated against the census)
-```json
-{
-  "id": "caravan-mojave-road-01",
-  "scenario": "A Crimson Caravan wagon broke an axle on the road south of Primm.",
-  "location": {"cell": "<census id>", "hold": "<marker>", "spawns": ["<marker>", "<marker>"]},
-  "defenders": {"garrison": [{"npc": "<census id>", "count": 4}], "protagonist_seats": 3},
-  "threat_menu": ["traps", "raiders", "cazadors", "deathclaw"],
-  "aid_menu": ["supply drop", "medic", "reinforcements"],
-  "waves": 4,
-  "budget": {"attack": [300, 500, 800, 1200], "aid": [100, 150, 200, 250]},
-  "lines": {"setup": "...", "held": "...", "fell": "..."}
-}
-```
-- **The menus fit the place.** The Khan scenario sells Khan raiding parties, the RobCo facility sells malfunctioning
-  robots. Chat buys chaos, but it's lore-accurate chaos, and every template feels different.
-- An LLM writes templates offline from the census; a validator checks them; the host approves (as ADR-002).
-- **The Vault is an occasional set piece:** a siege template whose location is a Vault. Nothing else of the Vault
-  stays.
-
-## Caps
-- **Earned by chatting**, no enlisting: a bonus for your first line of a stream, then a trickle while present
-  (presence is already tracked: chatted in the last 15 min). Paying members earn 3x.
-- **Spent only by pooling.** Each threat and each aid is a shared pot shown on screen as a filling bar. Plain words
-  count ("send the deathclaw", "get them a medic"): `jev` maps free text to a pot, as it maps text to choice-beat
-  options today.
-- **Nobody buys the outcome:** one viewer can put in at most ~25% of a pot (first guess).
-- **Caps expire at the end of every stream** (host, 2026-12-01). Every stream starts even; no hoarding; a newcomer
-  matters as much as a regular.
-- **Never bought with money, never cashed out, never won.** Caps buy chaos or help; there's no prize. That keeps us
-  clear of gambling problems (still check each platform's rules before launch).
-- Tower's database holds a caps ledger per viewer per stream: every change has a reason. Today caps are one
-  Vault-wide number (`meta` in `tower/src/vault.ts`) that nobody spends, so this is new work.
-
-### The director budget (the balance knob)
-Each wave has an attack budget and an aid budget from the template. Chat can't spend past either. **Attack overflow
-rolls into the next wave**, so a chat that saves up builds to a huge last stand: a climax without any script. Code
-tunes the budgets between sieges toward a target hold rate (first guess: defenders hold ~50-60%). If defenders always
-win, chat feels powerless. If they always fall, nobody roots for them. The aid budget stays smaller than the attack
-budget so the defence can swing a siege but not make it safe.
-
-## Ownership (the loop that brings people back)
-- **Free viewers own the villains.** A funded threat takes the top funder's name: "@Kel's Deathclaw". Its kills are
-  credited to it and to everyone who funded it. **A named threat that survives a siege comes back:** "@Kel's
-  Deathclaw, 3 sieges, 7 kills". A season's Most Wanted board. A free viewer comes back next week because their
-  monster is still out there.
-- **Anyone can be the cavalry.** Aid is credited the same way: "@Mara's supply drop kept the medic alive."
-- **Members own the heroes.** A protagonist is a named defender (a pool NPC with its own base form) with persistent
-  memory from the perception work: what it saw, who it lost, **which named threat downed it**. That threat becomes its
-  nemesis and is weighted to show up in that member's next sieges.
-- **Free viewers make villains for paying members.** The conflict between the two groups is the content, and
-  neither side needs the other to sign up for anything.
-
-## Protagonists (paid level, after eligibility)
-- **Downed means taken, at a price** (host, 2026-12-01). The character always comes back; the price is time and
-  scars, never what members pay for. Memories, the diary and the character itself are never lost.
-  - Taken in a way that fits the scenario: the Khans take prisoners, the robots drag scavengers into the facility.
-  - They **sit out the next stream**, then come back with a **scar** (a permanent mark in their story and on the
-    site, maybe a small lasting trait), a **nemesis** (the named threat that took them), and **one step of veterancy
-    lost** (they lose earned gear, not the character).
-  - **Optional hardcore:** a member can choose a final last stand. If they fall, the character retires as a legend
-    (a set piece, a grave, a lasting place on the site) and they start a new protagonist. Never forced.
-- **Veterancy, not Vault Rep.** VR goes with the Vault. A protagonist's veterancy is sieges held; it unlocks better
-  gear packages. No tiers to keep apart.
-- **Standing orders, not controls** (latency): stance (hold the line, fall back, protect the medic), loadout
-  between sieges, and decisions put to a vote in the lull ("blow the bridge?"). The game's AI does the fighting.
-- **More members than seats:** the T-02 draft code (fresh-first, session wait) carries over to rotate members
-  through protagonist seats.
-- **The companion site:** the protagonist's diary, memories, nemeses, scars, look and voice (the host's earlier idea,
-  see [`tools.md`](../tools.md)). No payment on it.
-
-### Set aside
-- **A follower level** (YouTube subscribe / Twitch follow for 2x caps and aid): host, 2026-12-01: too much
-  friction. YouTube shows a channel only its public subscribers (private is the default; `subscriptions.list`
-  `mySubscribers` and Studio alike), so checking needs each viewer to sign in once and grant our app access, which
-  needs Google's app review, a public page, and rechecks for unsubscribes. Everyone can aid instead.
-- **Rescue pot** (others fund a taken protagonist's return in the same stream): host, 2026-12-01: premature. Revisit
-  once protagonists exist.
+## Decision
+1. **The good guys are NPCs defending a place; chat is the siege.** Same machine every time, different data, in
+   familiar New Vegas places: a caravan and its guards holding off raiders, an NCR detachment lost in Great Khan
+   territory, scavengers trapped in a dead RobCo facility.
+2. **A siege is waves with lulls between them.** Lulls (30-60 s) are the input windows, so 2-8 s of stream delay
+   never matters. A director budget per wave keeps it winnable; saved-up caps build to a last stand.
+3. **Two levels.** Everyone gets caps and can fund attacks or aid. Paying monthly members (Twitch sub, YouTube
+   channel membership; never payment on the website) earn 3x and are the only ones who can be protagonists, with the
+   companion site, persistent memory and voiced lines. A protagonist's owner can't aid them.
+4. **Caps are votes, not money.** Earned by chatting, pooled into shared pots, at most ~25% of a pot per viewer,
+   expire every stream, never bought, cashed out or won.
+5. **Ownership on both sides.** Free viewers own named villains that come back if they survive; members own the
+   heroes. A villain that takes a hero becomes that hero's nemesis.
+6. **Protagonists come back at a price.** Taken, they sit out the next stream and return with a scar, a nemesis and
+   one step of veterancy lost. Memories, the diary and the character are never lost. Retirement is opt-in.
+7. **Vault Rep goes.** So do tiers, candidates, citizens, `!<stat>` enlisting and the Vault lobby. The Vault is an
+   occasional siege location.
+8. **Launch is the everyone level.** Protagonists roll out once the channel is eligible (Twitch Affiliate, YouTube
+   Partner Program).
 
 ## What carries over, what goes
 | Piece | Fate |
 | :--- | :--- |
 | Tower, VaultStage, stage protocol, OBS card | Kept as is. |
 | Iso camera, interior cutaways, camera marks | Kept. A defended interior (the RobCo facility) reads well as a cutaway. |
-| Perception (detection records, believed positions) | Kept, and more central: protagonists' memories, nemeses, and the enemy's-eye overlay. |
-| MCP tools | Kept. |
-| Spawning (`PlaceAtMe` from leveled lists), `GetKiller` | Kept; it's the core of waves and aid now. |
-| Templates + census + validator (S-05) | Kept, as siege templates. |
-| `jev` on choice beats | Becomes free text to pots, members' lull votes, and the censor for voiced lines. |
-| Draft (fresh-first, session wait) | Kept, only for protagonist seats. |
-| Vault Rep, tiers, candidates, citizens | Go. Protagonists have veterancy instead. |
-| `!<stat>` enlisting | Goes. |
-| Vault lobby dioramas (S-07, S-08) | Dropped. The Vault is an occasional siege location. Between sieges the show stays at the place (camp, results card), so no cell change. |
+| Perception (detection records, believed positions) | Kept, and more central: protagonists' memories, nemeses, the enemy's-eye overlay. |
+| MCP tools | Kept. The Vault tools need replacing. |
+| Spawning (`PlaceAtMe` from leveled lists), `GetKiller` | Kept; the core of waves and aid. |
+| Templates + census + validator | Kept, as siege templates. |
+| `jev` | Free text to pots, members' lull votes, the censor for voiced lines. |
+| Draft (fresh-first, session wait) | Kept, only to rotate members through protagonist seats. |
+| Vault Rep, tiers, candidates, citizens, bobbleheads | Gone. Protagonists have veterancy instead. |
+| `!<stat>` enlisting | Gone. |
+| Vault lobby dioramas | Gone. Between sieges the show stays at the place. |
 
-## Engine questions to answer (not proven)
-- **How many actors fight at once before fps drops.** Waves stack up; measure at Goodsprings first.
-- **Cleanup.** Deleting the last fight's actors and spawning at once crashed the game once (a freed ref ID reused).
-  Leave bodies until the siege ends, then clean up off air. Measure before trusting it.
-- **Attackers push in, defenders hold.** Spawned raiders need a package to travel to the hold marker; defenders need
-  guard/sandbox packages on it.
-- **Names.** xNVSE `SetName` names a base form, so every ref of that base shares it. A named threat needs its own base
-  form (like the dweller pool) unless a per-ref name command exists. Check JIP, JohnnyGuitar and ShowOff.
-- **Kill credit.** `GetKiller` named 2 of 6 in the first fight and 4 of 4 later (S-02). An `OnDeath`/`OnHit` handler
-  may make it exact.
-- **Handles in the game** (named threats, credits, voiced lines) need a filter before they go on screen or on air.
+## Set aside
+- **A follower level** (YouTube subscribe / Twitch follow for 2x caps and aid): too much friction. YouTube shows a
+  channel only its public subscribers, and private is the default. Checking would need each viewer to sign in once
+  and grant our app access, which needs Google's app review, a public page and rechecks for unsubscribes.
+  Everyone can aid instead. Details in [`audience.md`](../audience.md).
+- **Rescue pot** for a taken protagonist: premature. Revisit once protagonists exist.
 
-## Roadmap if accepted
-Launch needs steps 1-4 (the everyone level). Step 5 waits for Affiliate / the Partner Program.
-1. **Siege 0** (replaces S-02's goal): 4 defenders at one Goodsprings spot vs one spawned raider wave pushing to a hold
-   marker, cleanup off air. Proven when: 6 sieges on autopilot, 0 crashes, readable from iso.
-2. **Waves and pots:** mock chat fills attack and aid pots in the lulls; the director budgets;
-   overflow to the last stand; the 3x for members. Tower-only first (simulate it like T-02), then live.
-3. **Named threats and credited aid:** naming by top funder, kill credit, survivors saved and brought back;
-   member flag read from chat on Twitch and YouTube.
-4. **Siege templates:** census, validator, three scenarios (caravan, NCR detachment, trapped scavengers).
-5. **Protagonists:** pool defenders bound to paying members, memory, nemesis weighting, taken-and-returned, voiced
-   lines, companion site.
-
-## Open (host)
-Nothing right now.
+## Revisit when
+Real shows give the hold rate, how many viewers fund anything, and whether named villains bring people back.

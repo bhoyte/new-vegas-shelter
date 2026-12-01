@@ -305,21 +305,26 @@
   public page and rechecks). Now two levels: everyone (1x, attack and aid) and paying members (3x, protagonists and
   everything else). Protagonists still can't aid themselves. Members are flagged in chat on both platforms with no
   extra step.
-- Nothing else changed: ADR-001 and the Vault pages stand until the host accepts ADR-005.
+- **ADR-005 accepted (host), pages rewritten:** new [`sieges.md`](sieges.md) and [`audience.md`](audience.md);
+  `vault-rep.md`, `missions.md`, `vault-rooms.md` are stubs now (old text at commit `da6f166`); glossary and roadmap
+  rewritten (S-10 Siege 0 to S-13 templates for launch, S-14 to S-16 protagonists after eligibility); ADR-001
+  superseded; ADR-002/003, AGENTS.md rule 6, README and HANDOFF note the change.
+- **The code still runs the Vault design:** `tower/src/vault.ts`, `desk.ts`, `sim.ts`, the Vault MCP tools and the
+  stage protocol's `room.*` / `dweller.*` commands. Nothing changed there yet.
 
 ## Waiting on the host
 1. ~~OneDrive and the game folder~~ Done 2026-11-28: OneDrive folder removed. Host: restart Steam (or sign out), then
    open DaVinci Resolve once to check it finds its media and projects.
-2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Set aside by the host (2026-11-28).
+2. ~~Lapsed membership at rollover~~ Moot since ADR-005 (no candidates or citizens).
 
 ## Next physical step
-S-02 (squad fight at one vanilla location): the first game commands (`mission.load`, spawning pool NPCs with
-packages, kill attribution, `mission.end`) and the first engine work that needs decomp citations. Tower-side prep
-(`mission.load` / `mission.end` wiring, a stage simulator for rehearsals without the game) can go first.
+**S-10 Siege 0** ([`roadmap.md`](roadmap.md)): 4 garrison defenders on guard packages at one Goodsprings hold marker
+vs one raider wave spawned off camera, pushing in; bodies left until the end, cleanup off air. Needs the game.
+Tower-only work that can go first: **S-11** (caps ledger, pots, director budgets) as a simulation like T-02.
 
 ## Open (ask when it matters)
-Exact VR awards; how membership is read on each platform; MVP formula (coded: damage + 100 x objective actions,
-survivors only, ties by kills then VR).
+First prices, budgets and the target hold rate (S-11 sets starting values to tune); season length for Most Wanted;
+how many protagonist seats a siege has. VR awards and the MVP formula went with ADR-005.
 
 ## Earlier
 - 2026-11-22 afternoon: design simplified: missions are the show, the Vault is the lobby (see vault-rep, missions,
