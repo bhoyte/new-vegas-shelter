@@ -24,6 +24,7 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`ADR-002`](decisions/ADR-002-models-and-viewer-text.md) — ACCEPTED (revised): `jev` classifies, LLM writes templates offline, code measures.
 - [`ADR-003`](decisions/ADR-003-control-plane-and-state.md) — ACCEPTED (flexible): reuse Tower; SQLite source of truth; broadcast save + hydrate.
 - [`ADR-004`](decisions/ADR-004-engine-ladder.md) — ACCEPTED (gives way to discovered truths): data first, hooks last.
+- [`ADR-005`](decisions/ADR-005-siege-format.md) — PROPOSED 2026-12-01: chat is the siege, NPCs defend; members are protagonists. Would replace ADR-001.
 
 ## Spikes (`spikes/`)
 - [`T-01`](spikes/T-01-tower-copy.md) — Tower copied to `tower/` on port 7078. PASSED 2026-11-22.

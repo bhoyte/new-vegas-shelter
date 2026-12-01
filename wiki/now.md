@@ -277,6 +277,22 @@
   - `-PrintScreen` keeps the old way. Why the key stopped working isn't known.
   - It's used by F11 marks, `game_screenshot` and the tour logger.
 
+## 2026-12-01: reorientation proposed (phone session, no game work)
+- Discussed hooks for the people who only watch. Host: stop making everyone a dweller. **Chat is the siege; the
+  good guys are NPCs** defending a place (a caravan, an NCR detachment in Khan territory, scavengers in a RobCo
+  facility), same format every time. Everyone gets caps to fund waves, subscribers get more, members are protagonists
+  with the companion site and persistent memory.
+- Laid out as [`ADR-005`](decisions/ADR-005-siege-format.md) (PROPOSED). Main points: lulls between waves are the
+  input windows (latency solved); caps pool into on-screen pots, max ~25% per viewer; a director budget per wave with
+  overflow into the last stand; free viewers own named villains that come back, members own the heroes, and a
+  villain that downs a hero becomes its nemesis.
+- Found: today caps are one Vault-wide number (`meta` in `tower/src/vault.ts`), and nobody spends them
+  (`vault-rep.md` section 5). A caps ledger per viewer is new work.
+- Found: xNVSE `SetName` names a base form, so named threats need their own base forms unless a per-ref name command
+  exists. Unchecked.
+- Nothing else changed: ADR-001 and the Vault pages stand until the host accepts ADR-005. Its open questions are at
+  the end of the page.
+
 ## Waiting on the host
 1. ~~OneDrive and the game folder~~ Done 2026-11-28: OneDrive folder removed. Host: restart Steam (or sign out), then
    open DaVinci Resolve once to check it finds its media and projects.
