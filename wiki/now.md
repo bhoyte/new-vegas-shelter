@@ -301,6 +301,10 @@
   [subscriptions.list](https://developers.google.com/youtube/v3/docs/subscriptions/list),
   [Check your recent subscribers](https://support.google.com/youtube/answer/7280745). A viewer signing in once and
   asking about their own subscription works whatever their setting. Host to pick (ADR-005, Open).
+- **Then the follower level was dropped (host):** too much friction (the sign-in check needs Google's app review, a
+  public page and rechecks). Now two levels: everyone (1x, attack and aid) and paying members (3x, protagonists and
+  everything else). Protagonists still can't aid themselves. Members are flagged in chat on both platforms with no
+  extra step.
 - Nothing else changed: ADR-001 and the Vault pages stand until the host accepts ADR-005.
 
 ## Waiting on the host

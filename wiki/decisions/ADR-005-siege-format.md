@@ -1,7 +1,8 @@
 # ADR-005: The siege (chat attacks, NPCs defend)
 
 - **Status:** PROPOSED 2026-12-01 (host's idea, laid out in a phone session; nothing built). Revised the same day with
-  the host's answers on levels, protagonist death, caps, Vault Rep and the Vault.
+  the host's answers on levels, protagonist death, caps, Vault Rep and the Vault. Revised again: the follower level
+  is dropped (checking YouTube subscribers is too much friction); everyone can aid.
 - **Would replace:** ADR-001's "missions are the show, the Vault is the lobby", and with it most of
   [`vault-rep.md`](../vault-rep.md), [`missions.md`](../missions.md) and [`vault-rooms.md`](../vault-rooms.md).
   Those pages stay as written until the host accepts this.
@@ -15,41 +16,30 @@ host's turn, 2026-12-01: stop making everyone a dweller and go the other way.
 - **The good guys are NPCs** defending a place. **Chat is the siege.**
 - Same format every time, in familiar New Vegas places: a caravan and its guards holding off raiders; an NCR
   detachment lost in Great Khan territory; scavengers trapped in a dead RobCo facility.
-- Viewers get caps and spend them on waves of violence and chaos. Following earns more and lets you help the
-  defenders; paying earns more again and makes you a protagonist.
+- Viewers get caps and spend them on waves of violence and chaos, or on help for the defenders. Paying earns more
+  and makes you a protagonist.
 
 A second reason: T-02 showed seats are the bottleneck (at 200 viewers many who enlist get no mission that stream).
 The attacking side has no seats. Anyone in chat is playing the moment they type.
 
-## Three levels (host, 2026-12-01)
+## Two levels (host, 2026-12-01)
 | | Caps | Attack (fund waves) | Aid (fund help for NPCs and protagonists) | Protagonist, companion site, voiced lines, memory |
 | :--- | :--- | :--- | :--- | :--- |
-| **Everyone** | 1x | yes | no | no |
-| **Follower** (YouTube subscribe; Twitch follow) | 2x | yes | yes, by choice | no |
+| **Everyone** | 1x | yes | yes | no |
 | **Paying monthly** (Twitch sub; YouTube channel membership) | 3x | yes | yes, except for their own protagonist | yes |
 
-- **Following is the hook for people we haven't sold yet.** It costs nothing and changes what you can do: follow and
-  you can save the caravan. No website or anything else for followers.
-- **Paying monthly** brings everything: a protagonist seat, the companion site, persistent memory, nemeses, the diary,
-  the look and voice, and **voiced lines**: a member types a line, `jev` censors it and rewrites it in lore, TTS
-  speaks it (through OBS first; voice inside the game isn't proven).
+- **Everyone picks a side, every lull.** Anyone in chat can fund the siege or the defence, with nothing to sign up
+  for. Saving the caravan is the hook for people we haven't sold yet, and it costs them nothing.
+- **Only paying members are protagonists.** That brings everything: a protagonist seat, the companion site,
+  persistent memory, nemeses, the diary, the look and voice, and **voiced lines**: a member types a line, `jev`
+  censors it and rewrites it in lore, TTS speaks it (through OBS first; voice inside the game isn't proven).
 - **No payment on the website.** Monthly payment is a Twitch sub or a YouTube channel membership only. Twitch subs
-  need Affiliate and YouTube memberships need the Partner Program, so **launch is everyone + followers**. The paid
+  need Affiliate and YouTube memberships need the Partner Program, so **launch is the everyone level**. The paid
   level rolls out once the channel is eligible.
-- **Nobody aids their own protagonist.** A member can't fund aid while their protagonist is in the siege, so nobody
-  pays to protect their own character.
-
-### Who followed
-- **Twitch:** the follower list is readable with a moderator token (`moderator:read:followers`, Get Channel
-  Followers); Tower already has EventSub for new follows.
-- **YouTube: the list exists, but we only see part of it.** The channel owner, signed in, can list subscribers
-  through the Data API (`subscriptions.list`, `mySubscribers`), and Studio shows recent ones. Both show **only
-  subscribers who made their subscriptions public**, and subscriptions are private by default. So a script reading
-  the list misses most subscribers. Checked 2026-12-01 against Google's API reference and help page (sources in
-  `now.md`); not tried on our channel yet.
-- **Reliable YouTube route (not decided):** a one-time check where the viewer signs in with Google on a tiny link
-  page and we ask YouTube "does this account subscribe to us?" (`subscriptions.list` with `mine` and
-  `forChannelId`). That works whatever their privacy setting is. It isn't the companion site, but it is a page.
+- **Protagonists can't help themselves.** A member can't fund aid while their protagonist is in the siege, so nobody
+  pays to protect their own character. Everyone else can help them.
+- **Paying members are seen in chat with no extra step:** Twitch marks subscribers on every chat message (the
+  subscriber badge; EventSub has sub events), and YouTube's chat data flags channel members (`isChatSponsor`).
 
 ## The format: one machine, many sieges
 Same rule as the missions design: every siege is the same machine with different data. No per-siege scripts.
@@ -88,7 +78,7 @@ the next wave, not the next second, so 2-8 s of stream delay never matters.
 
 ## Caps
 - **Earned by chatting**, no enlisting: a bonus for your first line of a stream, then a trickle while present
-  (presence is already tracked: chatted in the last 15 min). Followers earn 2x, paying members 3x.
+  (presence is already tracked: chatted in the last 15 min). Paying members earn 3x.
 - **Spent only by pooling.** Each threat and each aid is a shared pot shown on screen as a filling bar. Plain words
   count ("send the deathclaw", "get them a medic"): `jev` maps free text to a pot, as it maps text to choice-beat
   options today.
@@ -105,14 +95,14 @@ Each wave has an attack budget and an aid budget from the template. Chat can't s
 rolls into the next wave**, so a chat that saves up builds to a huge last stand: a climax without any script. Code
 tunes the budgets between sieges toward a target hold rate (first guess: defenders hold ~50-60%). If defenders always
 win, chat feels powerless. If they always fall, nobody roots for them. The aid budget stays smaller than the attack
-budget so followers can swing a siege but not make it safe.
+budget so the defence can swing a siege but not make it safe.
 
 ## Ownership (the loop that brings people back)
 - **Free viewers own the villains.** A funded threat takes the top funder's name: "@Kel's Deathclaw". Its kills are
   credited to it and to everyone who funded it. **A named threat that survives a siege comes back:** "@Kel's
   Deathclaw, 3 sieges, 7 kills". A season's Most Wanted board. A free viewer comes back next week because their
   monster is still out there.
-- **Followers can be the cavalry.** Aid is credited the same way: "@Mara's supply drop kept the medic alive."
+- **Anyone can be the cavalry.** Aid is credited the same way: "@Mara's supply drop kept the medic alive."
 - **Members own the heroes.** A protagonist is a named defender (a pool NPC with its own base form) with persistent
   memory from the perception work: what it saw, who it lost, **which named threat downed it**. That threat becomes its
   nemesis and is weighted to show up in that member's next sieges.
@@ -138,6 +128,10 @@ budget so followers can swing a siege but not make it safe.
   see [`tools.md`](../tools.md)). No payment on it.
 
 ### Set aside
+- **A follower level** (YouTube subscribe / Twitch follow for 2x caps and aid): host, 2026-12-01: too much
+  friction. YouTube shows a channel only its public subscribers (private is the default; `subscriptions.list`
+  `mySubscribers` and Studio alike), so checking needs each viewer to sign in once and grant our app access, which
+  needs Google's app review, a public page, and rechecks for unsubscribes. Everyone can aid instead.
 - **Rescue pot** (others fund a taken protagonist's return in the same stream): host, 2026-12-01: premature. Revisit
   once protagonists exist.
 
@@ -169,17 +163,16 @@ budget so followers can swing a siege but not make it safe.
 - **Handles in the game** (named threats, credits, voiced lines) need a filter before they go on screen or on air.
 
 ## Roadmap if accepted
-Launch needs steps 1-4 (everyone + followers). Step 5 waits for Affiliate / the Partner Program.
+Launch needs steps 1-4 (the everyone level). Step 5 waits for Affiliate / the Partner Program.
 1. **Siege 0** (replaces S-02's goal): 4 defenders at one Goodsprings spot vs one spawned raider wave pushing to a hold
    marker, cleanup off air. Proven when: 6 sieges on autopilot, 0 crashes, readable from iso.
-2. **Waves and pots:** mock chat fills attack and aid pots in the lulls; level multipliers; the director budgets;
-   overflow to the last stand. Tower-only first (simulate it like T-02), then live.
+2. **Waves and pots:** mock chat fills attack and aid pots in the lulls; the director budgets;
+   overflow to the last stand; the 3x for members. Tower-only first (simulate it like T-02), then live.
 3. **Named threats and credited aid:** naming by top funder, kill credit, survivors saved and brought back;
-   follower check on Twitch and YouTube.
+   member flag read from chat on Twitch and YouTube.
 4. **Siege templates:** census, validator, three scenarios (caravan, NCR detachment, trapped scavengers).
 5. **Protagonists:** pool defenders bound to paying members, memory, nemesis weighting, taken-and-returned, voiced
    lines, companion site.
 
 ## Open (host)
-1. **YouTube followers:** accept that only public subscribers are seen, or add the one-time sign-in check (a small
-   page, not the companion site)?
+Nothing right now.
