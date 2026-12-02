@@ -1,0 +1,18 @@
+{
+  "about": "P3: the same 1000-unit spot at noon and at midnight, 20 s each, 3 trials. Records the light on the stimulus too.",
+  "needs": "0.4.0",
+  "steps": [
+    { "do": "player", "detect": false },
+    { "do": "each", "in": [1, 2, 3], "var": "trial", "steps": [
+      { "do": "each", "in": [12, 0], "var": "h", "steps": [
+        { "do": "time", "hour": "$h" },
+        { "do": "place", "role": "stimulus", "from": "subject", "dist": 1000, "angle": 0 },
+        { "do": "face", "role": "subject", "toward": "stimulus" },
+        { "do": "wait", "secs": 2 },
+        { "do": "watch", "secs": 20, "every": 1, "label": "t$trial-h$h" }
+      ] }
+    ] },
+    { "do": "time", "hour": 12 },
+    { "do": "reset" }
+  ]
+}

@@ -12,6 +12,10 @@ A guideline to keep in mind, not a rule. The host makes the call on each view.
   rooms; the chosen angle keeps the three largest in view.
 
 ## How it works today
+- **Shots relative to NPCs** (2026-12-01, the bench): `camPose` in `server.ts` puts the free camera at an absolute eye
+  pose with `camOverhead`'s mechanics. The bench computes `pov` (at an NPC's eyes, 25 forward, looking its way),
+  `closeup`, `two` (side-on to two actors) and `overhead` from the actors' positions and headings
+  ([`spikes/B-01`](spikes/B-01-perception-bench.md)). Not tried in game yet.
 - **F10** (or Tower's camera button): iso overhead <-> first person. Outside: 2200 up, 55 deg, fov 30. Inside: a ray
   straight up finds the ceiling and the camera goes 356 above it, 42 deg down, fov 70, back 0.81 x its height
   (the host's first saloon view). The host then adjusts with the free camera (`tfc` is on).

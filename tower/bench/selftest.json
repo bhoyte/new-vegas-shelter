@@ -1,0 +1,113 @@
+{
+ "about": "P0: two settler copies 500 apart, the player made undetectable, held on their marks, read for 6 s, then the NPC's-eye and side-on shots. Pass twice in a row before anything else.",
+ "needs": "0.4.0",
+ "steps": [
+  {
+   "do": "player",
+   "detect": false
+  },
+  {
+   "do": "spawn",
+   "role": "subject",
+   "base": "GSSettlerAM",
+   "dist": 300
+  },
+  {
+   "do": "spawn",
+   "role": "stimulus",
+   "base": "GSSettlerAAM",
+   "dist": 600
+  },
+  {
+   "do": "place",
+   "role": "stimulus",
+   "from": "subject",
+   "dist": 500,
+   "angle": 0
+  },
+  {
+   "do": "face",
+   "role": "subject",
+   "toward": "stimulus"
+  },
+  {
+   "do": "hold",
+   "role": "subject",
+   "on": true
+  },
+  {
+   "do": "hold",
+   "role": "stimulus",
+   "on": true
+  },
+  {
+   "do": "marks"
+  },
+  {
+   "do": "wait",
+   "secs": 3
+  },
+  {
+   "do": "watch",
+   "secs": 6,
+   "every": 1,
+   "label": "p0"
+  },
+  {
+   "do": "expect",
+   "field": "process",
+   "eq": 0,
+   "note": "the subject's senses run (high process)"
+  },
+  {
+   "do": "expect",
+   "field": "dist",
+   "note": "the actual distance was measured (placement is 500; the engine may settle it closer)",
+   "exists": true
+  },
+  {
+   "do": "expect",
+   "field": "value",
+   "exists": true,
+   "note": "a detection value came back"
+  },
+  {
+   "do": "expect",
+   "field": "record",
+   "exists": true,
+   "of": "any",
+   "note": "the subject keeps a record of the stimulus"
+  },
+  {
+   "do": "cam",
+   "shot": "pov"
+  },
+  {
+   "do": "wait",
+   "secs": 1
+  },
+  {
+   "do": "snap",
+   "label": "pov"
+  },
+  {
+   "do": "cam",
+   "shot": "two"
+  },
+  {
+   "do": "wait",
+   "secs": 1
+  },
+  {
+   "do": "snap",
+   "label": "two"
+  },
+  {
+   "do": "cam",
+   "shot": "leap"
+  },
+  {
+   "do": "reset"
+  }
+ ]
+}

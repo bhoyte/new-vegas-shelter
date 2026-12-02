@@ -1,0 +1,16 @@
+{
+  "about": "P6: seen at 500 for 10 s, then moved 2500 away behind the subject; 60 s of how the record's believed position, value and stamp decay. 3 trials.",
+  "needs": "0.4.0",
+  "steps": [
+    { "do": "player", "detect": false },
+    { "do": "each", "in": [1, 2, 3], "var": "trial", "steps": [
+      { "do": "reset" },
+      { "do": "place", "role": "stimulus", "from": "subject", "dist": 500, "angle": 0 },
+      { "do": "face", "role": "subject", "toward": "stimulus" },
+      { "do": "watch", "secs": 10, "every": 1, "label": "t$trial-seen" },
+      { "do": "place", "role": "stimulus", "from": "subject", "dist": 2500, "angle": 180, "face": false },
+      { "do": "watch", "secs": 60, "every": 1, "label": "t$trial-gone" }
+    ] },
+    { "do": "reset" }
+  ]
+}

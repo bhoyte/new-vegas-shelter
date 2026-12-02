@@ -17,8 +17,11 @@ tool and stay one.
 | Group | Tools |
 | :--- | :--- |
 | Tower | `tower_brief`, `tower_events` (feed, long-poll), `tower_note` |
-| Game | `game_status`, `game_eval` (one expression), `game_run` (one console line; compiled first, refuses save/quit), `game_player`, `game_refs_near`, `game_ref`, `game_screenshot` |
+| Game | `game_status`, `game_eval` (one expression; it runs, side effects included), `game_run` (one console line, run once; refuses save/quit), `game_player`, `game_refs_near`, `game_ref`, `game_screenshot` |
+| World | `world_events` (lines NPCs said, overheard subtitles, deaths, process changes; VaultStage 0.5.0) |
 | Perception | `npc_perception` (one actor's senses; with VaultStage 0.4.0 also what it believes: where it places others), `npc_scene` (who detects whom), `nav_nearest` (nearest navmesh point); see [`perception.md`](perception.md) |
+| Bench | `bench_status`, `bench_roster` (the bench's actors as the game sees them), `bench_run` (a recipe or ad-hoc steps: spawn, place, remove, clear, kill, revive, ...), `bench_result`, `bench_reset`; see [`spikes/B-01`](spikes/B-01-perception-bench.md) |
+| Mind | `npc_packet` (everything one NPC knows, as plain lines), `npc_mind` (that packet to an OpenRouter model: a thought and a line; key in `tower/data/openrouter.json`) |
 | Camera | `cam_status`, `cam_toggle` (F10), `cam_overhead`, `cam_leap`, `cam_mark` (F11, returns the picture), `cam_marks` |
 | Vault | `vault_summary`, `vault_dwellers`, `vault_missions`, `vault_rules`, `dweller_get` |
 

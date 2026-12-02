@@ -1,0 +1,63 @@
+{
+ "about": "P1: the stimulus straight ahead at 4000 down to 250 units (far first, so a near sighting can't carry over), 20 s each, 3 trials. Time to detect, the value curve, the record's believed position.",
+ "needs": "0.4.0",
+ "steps": [
+  {
+   "do": "player",
+   "detect": false
+  },
+  {
+   "do": "each",
+   "in": [
+    1,
+    2,
+    3
+   ],
+   "var": "trial",
+   "steps": [
+    {
+     "do": "each",
+     "in": [
+      4000,
+      2000,
+      1000,
+      500,
+      250
+     ],
+     "var": "d",
+     "steps": [
+      {
+       "do": "place",
+       "role": "stimulus",
+       "from": "subject",
+       "dist": "$d",
+       "angle": 0
+      },
+      {
+       "do": "face",
+       "role": "subject",
+       "toward": "stimulus"
+      },
+      {
+       "do": "watch",
+       "secs": 20,
+       "every": 1,
+       "label": "t$trial-d$d"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "do": "expect",
+   "field": "value",
+   "gt": 0,
+   "of": "any",
+   "label": "t1-d250",
+   "note": "seen at 250"
+  },
+  {
+   "do": "reset"
+  }
+ ]
+}

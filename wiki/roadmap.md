@@ -18,7 +18,12 @@ Two tracks run in parallel: **Tower** (no game needed) and **Stage** (needs the 
 
 Also proven along the way, outside the old plan: script commands from Tower (S-02a), the iso camera and interior
 cutaways ([`camera.md`](camera.md)), NPC perception and detection records ([`perception.md`](perception.md)), Tower's
-MCP tools ([`tools.md`](tools.md)).
+MCP tools ([`tools.md`](tools.md)), and what NPCs say (VaultStage 0.5.0, `world_events`).
+
+**B-01 Perception bench** ([`spikes/B-01`](spikes/B-01-perception-bench.md), host 2026-12-01: no broadcasting for now).
+One NPC through a battery of perception recipes (sight, view cone, light, sneak, memory, then occlusion, hearing,
+social, threat) on a cp2077-style bench, plus the NPC packet and a model's take on it. Feeds S-10 and S-15. Proven when
+`selftest` passes twice in game and each battery recipe has a run file and a write-up in `perception.md`.
 
 ## Stage 1: the siege (launch needs all of it)
 | Spike | Builds | Proven when |

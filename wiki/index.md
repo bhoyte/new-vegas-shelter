@@ -30,6 +30,7 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`S-00`](spikes/S-00-install-list.md) — game stack installed, pinned and booted to the baseline save. PASSED 2026-11-26.
   Build tools installed too (MSVC x86, CMake, xNVSE source, fnv_decomp in `ref/`).
 - [`S-01`](spikes/S-01-stage-bridge.md) — VaultStage plugin: file bridge, heartbeat, handshake. PASSED 2026-11-26 (OBS card: mock only).
+- [`B-01`](spikes/B-01-perception-bench.md) — the perception bench: one NPC, recipes, a battery of experiments. P0 green in game 2026-12-01; battery 1 run (sight ladder, memory); light, view cone, sneak need an open spot.
 - [`T-02`](spikes/T-02-vault-sim.md) — Vault model + 200-viewer simulation. PASSED at launch scale 2026-11-22.
   Built for the old design; its draft rules now rotate protagonist seats.
   Raw outputs in [`spikes/T-02-runs/`](spikes/T-02-runs/).

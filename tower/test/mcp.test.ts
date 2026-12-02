@@ -112,13 +112,13 @@ test("game tools refuse while the game isn't connected; Tower tools still answer
   assert.equal((await tool("tower_brief", {}, d)).result.content[0].text, "TOWER BRIEF test");
 });
 
-test("game_run: compiles first, refuses unknown commands and saving", async () => {
+test("game_run: runs the line once by default; check refuses unknown commands; saving is refused", async () => {
   const log: string[] = [];
   const d = deps({ game: fakeGame(log) });
-  assert.match((await tool("game_run", { line: "nonsense here" }, d)).result.content[0].text, /doesn't know/);
+  assert.match((await tool("game_run", { line: "nonsense here", check: true }, d)).result.content[0].text, /doesn't know/);
   assert.ok(!log.includes("run nonsense here"));
-  assert.equal((await tool("game_run", { line: "nonsense here", check: false }, d)).result.isError, false);
-  assert.ok(log.includes("run nonsense here"));
+  assert.equal((await tool("game_run", { line: "nonsense here" }, d)).result.isError, false);
+  assert.equal(log.filter((l) => l === "run nonsense here").length, 1);
   assert.match((await tool("game_run", { line: "save mysave" }, d)).result.content[0].text, /refused/);
 });
 

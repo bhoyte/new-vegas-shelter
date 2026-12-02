@@ -1,0 +1,16 @@
+{
+  "about": "P2: 750 away, the stimulus at 0-180 degrees off the subject's facing, 15 s each, 3 trials. Is there a view cone, and how wide?",
+  "needs": "0.4.0",
+  "steps": [
+    { "do": "player", "detect": false },
+    { "do": "reset" },
+    { "do": "each", "in": [1, 2, 3], "var": "trial", "steps": [
+      { "do": "each", "in": [0, 30, 60, 90, 120, 150, 180], "var": "a", "steps": [
+        { "do": "reset", "role": "subject" },
+        { "do": "place", "role": "stimulus", "from": "subject", "dist": 750, "angle": "$a" },
+        { "do": "watch", "secs": 15, "every": 1, "label": "t$trial-a$a" }
+      ] }
+    ] },
+    { "do": "reset" }
+  ]
+}

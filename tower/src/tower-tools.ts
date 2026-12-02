@@ -7,11 +7,17 @@ import { Toolbox, ToolError, type Game, type Tool, evalNum, evalStr, evalForm, r
 import type { Vault } from "./vault.ts";
 import { perceive, describe, scene, navNearest, procedureName } from "./perception.ts";
 import { line as worldLine, type WorldLog, type WorldEntry } from "./world-events.ts";
+import { brief as pairBrief, type Bench, type Run } from "./bench.ts";
+import { packet, think } from "./mind.ts";
 
 export interface Deps {
   game: Game;
   /** What NPCs said, overheard lines, deaths (VaultStage 0.5.0). Optional so tests can leave it out. */
   world?: WorldLog;
+  /** The perception bench (B-01). Optional so tests can leave it out. */
+  bench?: Bench;
+  /** tower/data/openrouter.json: {key, model}, filled in by the host (npc_mind). */
+  mindConfig?: string;
   gameUp(): boolean;
   stage(): Record<string, unknown>;
   brief(): string;
@@ -81,8 +87,8 @@ export function buildTools(d: Deps): Toolbox {
     }),
     game({
       name: "game_run", title: "Run a console line", scope: "host", readOnly: false,
-      input: { type: "object", properties: { line: { type: "string", description: "A console/script line, e.g. player.moveto SunnyRef, tfc, setgs fJumpFallHeightMin 600" }, check: { type: "boolean", default: true, description: "Compile it as an expression first so an unknown command fails instead of silently doing nothing" } }, required: ["line"], additionalProperties: false },
-      description: "Run one console line in the game (main thread). The game acks even an unknown command, so by default the line is compiled first and refused if the game doesn't know it. Console lines accept runtime ref ids directly (FF001234.Disable). Don't save the game.",
+      input: { type: "object", properties: { line: { type: "string", description: "A console/script line, e.g. player.moveto SunnyRef, tfc, setgs fJumpFallHeightMin 600" }, check: { type: "boolean", default: false, description: "Also evaluate it as an expression first so an unknown command fails. Careful: evaluating RUNS the line, so with check it runs twice (toggles like tdetect or tfc cancel out)" } }, required: ["line"], additionalProperties: false },
+      description: "Run one console line in the game (main thread), once. The game acks even an unknown command, so a misspelled line does nothing without an error; check what it changed. Console lines accept runtime ref ids directly (FF001234.Disable). Don't save the game.",
       run: async (a) => {
         const line = String(a.line);
         if (/^\s*(save|qqq|quitgame)\b/i.test(line)) throw new ToolError("refused: saving or quitting the game goes through the host");
@@ -197,6 +203,24 @@ export function buildTools(d: Deps): Toolbox {
         return { text: r ? `navmesh ${r.dist} away at ${r.point.x}, ${r.point.y}, ${r.point.z}` : `no navmesh within ${a.max}`, data: { found: !!r, ...(r ?? {}) } as any };
       },
     }),
+    ...benchTools(d),
+    game({
+      name: "npc_packet", title: "What one NPC knows", scope: "host", readOnly: true,
+      input: { type: "object", properties: { ref: { type: "string", description: "The NPC's ref id (hex)" }, minutes: { type: "integer", minimum: 1, maximum: 600, default: 30, description: "How far back its heard lines go" } }, required: ["ref"], additionalProperties: false },
+      description: "Everything one NPC could know right now, and nothing else: its senses and beliefs (detection, the engine's records of where others are), the lines it said or heard (world_events), its own state, the place, the hour, the weather. As plain lines (what npc_mind gives a model) plus the data.",
+      run: async (a) => { const p = await packet(g, String(a.ref), { world: d.world, minutes: a.minutes }); return { text: p.text, data: p as any }; },
+    }),
+    game({
+      name: "npc_mind", title: "Ask a model what the NPC thinks", scope: "host", readOnly: true,
+      input: { type: "object", properties: { ref: { type: "string" }, model: { type: "string", description: "An OpenRouter model id; default: the one in tower/data/openrouter.json, else openrouter/auto" } }, required: ["ref"], additionalProperties: false },
+      description: "Builds the NPC's packet (npc_packet) and sends it to a model through OpenRouter, which answers in character with an inner thought and a line it would say, using only the packet. A check on perception: does it sound aware? Needs the host's key in tower/data/openrouter.json.",
+      run: async (a) => {
+        if (!d.mindConfig) throw new ToolError("this Tower has no model config");
+        const p = await packet(g, String(a.ref), { world: d.world });
+        const r = await think(p, { configFile: d.mindConfig, model: a.model });
+        return { text: [`${p.name ?? p.ref} (${r.model}, ${r.ms} ms)`, `thinks: ${r.thought}`, `says: ${r.says ?? "(nothing)"}`].join("\n"), data: { thought: r, packet: p.text } as any };
+      },
+    }),
     {
       name: "world_events", title: "What was said and what happened", scope: "host", readOnly: true,
       input: {
@@ -299,4 +323,62 @@ export function buildTools(d: Deps): Toolbox {
     },
   ];
   return new Toolbox().add(...tools);
+}
+
+/** One run in a few lines: status, checks, the last samples, the step log's failures. */
+function runText(r: Run): string {
+  const lines = [`${r.name} (${r.id}): ${r.status}${r.error ? ` - ${r.error}` : ""}; checks ${r.checks.pass} pass, ${r.checks.fail} fail; ${r.samples.length} samples, ${r.snaps.length} snapshots`];
+  for (const row of r.log.filter((x) => !x.ok || x.step.startsWith("expect")).slice(-12)) lines.push(`  ${row.ok ? "ok  " : "FAIL"} ${row.t}s ${row.step}${row.note ? " -> " + row.note : ""}`);
+  for (const s of r.samples.slice(-5)) lines.push(`  ${s.t}s ${s.label ?? ""} ${pairBrief(s.pair)}`);
+  return lines.join("\n");
+}
+
+function benchTools(d: Deps): Tool[] {
+  const need = () => { if (!d.bench) throw new ToolError("this Tower has no bench"); return d.bench; };
+  return [
+    {
+      name: "bench_status", title: "Perception bench: roles, recipes, runs", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "The perception bench (B-01): the roles it owns (subject, stimulus: ref, base, marks), the recipes in tower/bench, the step kinds a recipe can use, the run going now and recent runs.",
+      run: async () => { const s = need().status(); return { text: `${s.roles.length} roles (${s.roles.map((r) => `${r.role} ${r.ref}`).join(", ") || "none"}); ${s.recipes.length} recipes (${s.recipes.map((r) => r.name).join(", ")}); running: ${s.running ? s.running.name : "nothing"}; plugin ${s.plugin ?? "?"}`, data: s as any }; },
+    },
+    {
+      name: "bench_roster", title: "The bench's actors as the game sees them", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "Every role now: where it stands, dead, disabled, health, in combat, held, how far off its marks. Change the scene with bench_run steps (spawn, place, remove, clear, kill, revive, reset).",
+      run: async () => {
+        const rs = await need().roster();
+        const text = rs.length ? rs.map((r) => `${r.role} ${r.ref} (${r.name || r.base}): ${[r.dead ? "dead" : `hp ${r.health ?? "?"}`, r.disabled ? "disabled" : null, r.combat ? "in combat" : null, r.held ? "held" : null, r.offMark != null ? `${r.offMark} off mark` : "no marks"].filter(Boolean).join(", ")}`).join("\n") : "no roles";
+        return { text, data: { roles: rs } as any };
+      },
+    },
+    {
+      name: "bench_run", title: "Run a bench recipe", scope: "host", readOnly: false,
+      input: {
+        type: "object",
+        properties: {
+          recipe: { type: "string", description: "A recipe name from bench_status" },
+          name: { type: "string", description: "Name for ad-hoc steps" },
+          steps: { type: "array", items: { type: "object" }, description: "Ad-hoc steps instead of a recipe: [{do: 'sample'}, ...] (step kinds in bench_status)" },
+          wait: { type: "integer", minimum: 0, maximum: 600, default: 60, description: "Wait up to this many seconds for it to finish" },
+        },
+        additionalProperties: false,
+      },
+      description: "Start a bench recipe or ad-hoc steps; returns the run when it finishes or after `wait` (then use bench_result). One run at a time. Snapshots need the game in front.",
+      run: async (a) => { const r = await need().run({ recipe: a.recipe, name: a.name, steps: a.steps, wait: a.wait ?? 60 }); return { text: runText(r), data: { id: r.id, status: r.status, checks: r.checks } as any }; },
+    },
+    {
+      name: "bench_result", title: "One bench run", scope: "host", readOnly: true,
+      input: { type: "object", properties: { id: { type: "string" }, samples: { type: "boolean", default: false, description: "Include every sample" } }, required: ["id"], additionalProperties: false },
+      description: "A bench run by id: status, checks, step log, the last samples (all of them with samples: true), snapshots, world events during it.",
+      run: async (a) => {
+        const r = need().getRun(String(a.id));
+        if (!r) throw new ToolError(`no run ${a.id}`);
+        return { text: runText(r), data: (a.samples ? r : { ...r, samples: r.samples.slice(-10) }) as any };
+      },
+    },
+    {
+      name: "bench_reset", title: "Stop and reset the bench", scope: "host", readOnly: false, input: NO_ARGS,
+      description: "Stop the run going now, then put every role back on its marks, full health, out of combat.",
+      run: async () => { const r = await need().reset(); return { text: runText(r) }; },
+    },
+  ];
 }

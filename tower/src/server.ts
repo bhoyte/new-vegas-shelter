@@ -23,6 +23,8 @@ import { Vault, RULES, PACKAGES, JOBS, type MissionEnd, type Special } from "./v
 import { Desk, HOW_TO } from "./desk.ts";
 import { buildTools } from "./tower-tools.ts";
 import { WorldLog, isWorldEvent } from "./world-events.ts";
+import { createBench } from "./bench.ts";
+import { packet, think } from "./mind.ts";
 import type { Game } from "./tools.ts";
 import { handleMcp } from "./mcp.ts";
 
@@ -215,6 +217,42 @@ async function camLeap() {
   return t ? `back at ${t.x.toFixed(0)}, ${t.y.toFixed(0)}` : "free camera off (no saved spot)";
 }
 
+/**
+ * The free camera at an absolute pose: eye position, heading, pitch (down is positive), fov. For the bench's shots
+ * relative to NPCs (bench.ts camShot: pov, closeup, two, overhead). Same mechanics as camOverhead: the player is put at
+ * the camera spot, the view frozen with tfc, then the player goes back where it stood. From overhead it switches the
+ * free camera off first (the player is already back on its spot, so returnTo is kept).
+ */
+async function camPose(p: { x: number; y: number; z: number; heading: number; pitch: number; fov: number }) {
+  if (cam.mode === "overhead") { await runLine("tfc"); cam.mode = "normal"; saveCam(); }
+  else {
+    const [x, y, z, heading] = await Promise.all(["player.GetPos X", "player.GetPos Y", "player.GetPos Z", "player.GetAngle Z"].map(evalNum));
+    cam.returnTo = { x, y, z, heading };
+    cam.boot = String(link.lastHb?.boot ?? "");
+    cam.fallMin = await evalNum("GetNumericGameSetting fJumpFallHeightMin");
+  }
+  const t = cam.returnTo!;
+  saveCam();
+  await runLine("setgs fJumpFallHeightMin 1000000");
+  await runLine("player.SetActorAlpha 0");
+  await runLine(`player.SetPos X ${p.x.toFixed(1)}`);
+  await runLine(`player.SetPos Y ${p.y.toFixed(1)}`);
+  await runLine(`player.SetPos Z ${(p.z - EYE).toFixed(1)}`);
+  await runLine(`player.SetAngle Z ${p.heading.toFixed(1)}`);
+  await runLine(`player.SetAngle X ${p.pitch.toFixed(1)}`);
+  await runLine(`fov ${p.fov}`);
+  cam.shotFov = p.fov;
+  await runLine("tfc");
+  cam.mode = "overhead";
+  saveCam();
+  await runLine(`player.SetPos X ${t.x.toFixed(1)}`);
+  await runLine(`player.SetPos Y ${t.y.toFixed(1)}`);
+  await runLine(`player.SetPos Z ${(t.z + 20).toFixed(1)}`);
+  await runLine("player.SetAngle X 0");
+  if (!cam.hudHidden) { await runLine("tm"); cam.hudHidden = true; saveCam(); }
+  return `camera at ${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)}, heading ${p.heading}, pitch ${p.pitch}, fov ${p.fov}`;
+}
+
 /** One control: iso overhead <-> first person. A press while a switch is still running is ignored. */
 let camBusy = false;
 async function camToggle(by: string) {
@@ -332,6 +370,21 @@ const game: Game = {
 };
 /** What NPCs said, overheard lines, deaths (VaultStage 0.5.0, JohnnyGuitar messages): world-events.ts. */
 const world = new WorldLog(game, path.join(DATA_DIR, "world-events.jsonl"));
+/** OpenRouter key and model for npc_mind (mind.ts); the host fills it in, tower/data is gitignored. */
+const MIND_CONFIG = path.join(DATA_DIR, "openrouter.json");
+/** The perception bench (B-01): recipes in tower/bench, runs in data/bench (bench.ts). */
+const bench = createBench({
+  game, world,
+  stageAlive: () => link.stageAlive,
+  pluginVersion: () => (stageHello?.vaultstage as string | undefined) ?? null,
+  shot: (out) => takeShot(out),
+  cam: { pose: (p) => camPose(p), leap: () => camLeap() },
+  boot: () => (link.lastHb?.boot as string | undefined) ?? null,
+  think: async (ref, model) => think(await packet(game, ref, { world }), { configFile: MIND_CONFIG, model }),
+  dataDir: path.join(DATA_DIR, "bench"),
+  recipeDir: path.join(ROOT, "bench"),
+  notify: (r) => broadcast("bench", { id: r.id, name: r.name, status: r.status, steps: r.log.length, samples: r.samples.length, checks: r.checks, last: r.log[r.log.length - 1] ?? null, pair: r.samples[r.samples.length - 1]?.pair ?? null }),
+});
 const stageState = () => (link.lastHb?.state as string | undefined) ?? (link.installed ? "UNKNOWN" : "NOT_INSTALLED");
 link.on("event", (e: StageEvent) => {
   pushFeed(e);
@@ -461,6 +514,8 @@ async function feedSince(since: number, waitS: number) {
 const tools = buildTools({
   game,
   world,
+  bench,
+  mindConfig: MIND_CONFIG,
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
   brief: () => brief(),
@@ -533,6 +588,11 @@ const API_DOC = {
     "POST /api/obs/items": "{scene?} sources in an OBS scene (loopback only)",
     "POST /api/obs/screenshot": "{source?: scene or source name, width?: 1280, label?} PNG of what OBS renders -> tower/data/snaps/ (loopback only)",
     "POST /api/obs": "{op: setup, url?, password?, card?, auto?} | {op: card} | {op: back} | {op: refresh} | {op: forget} (loopback only)",
+    "GET /api/bench": "the perception bench: roles, recipes (tower/bench), step kinds, recent runs (B-01)",
+    "GET /api/bench/run?id=&wait=": "one run (waits up to wait s while it is still going)",
+    "GET /api/bench/roster": "every role as the game sees it now: position, dead, disabled, health, combat, held, distance off its marks",
+    "POST /api/bench/run": "{recipe} or {name?, steps[]}, wait? (s): start a run; returns it when done or after wait",
+    "POST /api/bench/stop | /api/bench/reset": "stop the run | stop, then put every role back on its marks",
     "POST /api/cam": "{cmd: toggle} iso overhead <-> first person (also the in-game hotkey, default F10) | {cmd: overhead, back?, up?, pitch?, fov?} | {cmd: leap} | {cmd: mark} measure the current camera (also the in-game mark key, default F11) | {cmd: hotkey, key} | {cmd: markkey, key} | {cmd: seed, mode, returnTo}",
     "POST /api/note": "{text, mission?: auto|<id>}",
     "POST /api/stage": "{cmd, args} raw stage command (wiki/stage-protocol.md)",
@@ -663,6 +723,21 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
     if (p === "/api") return send(res, 200, API_DOC);
     if (p === "/api/brief") return send(res, 200, brief(), "text/plain");
     if (p === "/api/state") return send(res, 200, snapshot());
+    if (p === "/api/bench") return send(res, 200, bench.status());
+    if (p === "/api/bench/roster") return send(res, 200, link.stageAlive ? { roles: await bench.roster().catch(() => bench.roles()) } : { roles: bench.roles(), offline: true });
+    if (p === "/api/bench/run") {
+      const id = String(url.searchParams.get("id") ?? "");
+      const wait = Math.min(120, Number(url.searchParams.get("wait") ?? 0));
+      for (let i = 0; i < wait * 4 && bench.current()?.id === id; i++) await new Promise((r) => setTimeout(r, 250));
+      const r = bench.getRun(id);
+      return r ? send(res, 200, r) : send(res, 404, { error: "no such run" });
+    }
+    if (p.startsWith("/api/bench/snaps/")) {
+      const f = path.join(DATA_DIR, "bench", "snaps", path.basename(p));
+      if (!fs.existsSync(f)) return send(res, 404, { error: "no such snapshot" });
+      res.writeHead(200, { "content-type": "image/jpeg", "cache-control": "no-store" });
+      return res.end(fs.readFileSync(f));
+    }
     if (p === "/api/overlay") return send(res, 200, overlayView());
     if (p === "/api/chat") return send(res, 200, chat.summary(true));
     if (p === "/api/ops") return send(res, 200, opsSummary());
@@ -817,6 +892,12 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
         }
         throw new Error("cmd: overhead {back?, up?, pitch?, fov?} | leap | seed {mode, returnTo}");
       }
+      case "/api/bench/run":
+        return send(res, 200, await bench.run({ recipe: body?.recipe, name: body?.name, steps: body?.steps, wait: body?.wait }));
+      case "/api/bench/stop":
+        return send(res, 200, await bench.stop());
+      case "/api/bench/reset":
+        return send(res, 200, await bench.reset());
       case "/api/note":
         return send(res, 200, { ok: true, note: rec.note(String(body?.text ?? "").slice(0, 2000), by, String(body?.mission ?? "auto")) });
       case "/api/stage":

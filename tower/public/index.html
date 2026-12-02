@@ -20,11 +20,60 @@
   pre { margin: 0; white-space: pre-wrap; font: 12px/1.35 Consolas, monospace; max-height: 380px; overflow: auto; }
   .muted { color: #7f8f6c; } .big { font-size: 18px; margin: 4px 0 10px; }
   .wide { grid-column: span 2; }
+  .bench { display: grid; grid-template-columns: 380px 1fr; gap: 12px; }
+  .recipes button { font-size: 13px; padding: 5px 10px; margin: 0 6px 6px 0; }
+  .thumbs img { height: 90px; margin: 4px 4px 0 0; border: 1px solid #2c3324; cursor: pointer; }
+  svg { background: #0e100b; border: 1px solid #2c3324; }
+  .scene { margin: 4px 0 10px; padding: 8px; border: 1px solid #2c3324; }
+  .scene h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: 1px; color: #9cb37f; }
+  .scene input, .scene select { background: #12140f; color: #d8e6c8; border: 1px solid #4b5a3a; padding: 3px 5px; font-size: 13px; }
+  .scene button, .roster button { font-size: 12px; padding: 3px 8px; margin: 2px 2px; }
+  .roster { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 13px; }
+  .roster td { padding: 3px 6px; border-top: 1px solid #2c3324; vertical-align: middle; }
+  .chip { display: inline-block; padding: 0 6px; margin: 0 3px 0 0; border-radius: 8px; background: #2a3022; font-size: 11px; }
+  .chip.bad { background: #7a2a22; } .chip.warn { background: #6a5520; } .chip.ok { background: #2f5e2a; }
+  .row { margin: 4px 0; }
 </style>
 </head>
 <body>
 <header><b>NV TOWER</b><span id="stage" class="pill">stage ?</span></header>
 <main>
+  <section class="wide"><h2>Perception bench</h2>
+    <div class="bench">
+      <div>
+        <svg id="map" width="380" height="380" viewBox="-190 -190 380 380"></svg>
+        <div class="muted">Top down, north up, centred on the subject (yellow, with its facing). Line to the stimulus: green = line of sight. Hollow ring: where the subject believes the stimulus is.</div>
+      </div>
+      <div>
+        <div class="scene"><h3>SCENE</h3>
+          <div class="row">Spawn <input id="spRole" list="roleNames" value="subject" size="9" title="role name">
+            as <input id="spBase" list="bases" value="GSSettlerAM" size="15" title="base NPC: editor ID or form id">
+            by <select id="spNear"><option value="">the player</option></select>
+            <input id="spDist" value="400" size="4" title="distance"> away
+            <button onclick="spawnRole()">Spawn</button></div>
+          <div class="row">Put <select id="plRole"></select> <input id="plDist" value="500" size="4"> away from
+            <select id="plFrom"></select> at <input id="plAngle" value="0" size="3">&deg; (0 = in front)
+            <label><input type="checkbox" id="plFace" checked> facing it</label> <button onclick="placeRole()">Place</button></div>
+          <table class="roster" id="roster"></table>
+          <div class="row">
+            <button onclick="act([{do:'marks'}],'marks')" title="the roles' marks = where they stand now">Marks = here</button>
+            <button onclick="act([{do:'reset'}],'reset')" title="back on marks, full health, out of combat (key R)">Reset all</button>
+            <button onclick="clearScene()" title="Disable + MarkForDelete every role">Clear scene</button>
+            <button id="plBtn" onclick="togglePlayer()" title="tdetect + alpha: NPCs don't perceive the player">Hide player</button>
+            <button onclick="act([{do:'cam',shot:'leap'}],'leap')" title="free camera off, back to first person">Camera back</button>
+            <button onclick="act([{do:'snap',label:'ui'}],'snap')" title="screenshot (key S); the game must be in front">Snap</button>
+          </div>
+          <datalist id="roleNames"><option value="subject"><option value="stimulus"><option value="extra1"><option value="extra2"></datalist>
+          <datalist id="bases"><option value="GSSettlerAM"><option value="GSSettlerAAM"><option value="VarNCRTrooper"><option value="VarPowderGangerAll"></datalist>
+        </div>
+        <div class="big" id="live">idle</div>
+        <div class="recipes" id="recipes"></div>
+        <button onclick="benchStop()">Stop</button>
+        <pre id="lastRun"></pre>
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+    </div>
+  </section>
   <section><h2>Camera</h2>
     <div id="camMode" class="big">?</div>
     <button id="camBtn" onclick="toggleCam()">Iso / first person</button>
@@ -71,7 +120,126 @@ function render(s) {
   $("marks").textContent = (c.marks || []).slice().reverse().map((m) => `${new Date(m.at).toLocaleTimeString()} ${m.cell || m.cellId}: ${m.aboveFeet} above feet${m.aboveCeiling != null ? ` / ${m.aboveCeiling} above ceiling` : ""}, ${m.back} back, pitch ${m.pitch}, fov ${m.fov}${m.shot ? "" : " (no screenshot)"}`).join("\n");
   $("alerts").textContent = s.alerts.slice().reverse().map((a) => `${new Date(a.at).toLocaleTimeString()} [${a.level}] ${a.text}`).join("\n");
 }
+// ---- bench ----
+function drawMap(p) {
+  const m = $("map");
+  if (!p || !p.subjectPos) { m.innerHTML = '<text x="0" y="0" fill="#7f8f6c" text-anchor="middle">no reading yet</text>'; return; }
+  const s = p.subjectPos, believed = p.record && p.record.at ? Math.hypot(p.record.at.x - s.x, p.record.at.y - s.y) : 0;
+  const scale = Math.min(8000, Math.ceil((Math.max(500, p.dist || 0, believed) * 1.25) / 500) * 500); // centre to edge
+  const k = 180 / scale, X = (x) => (x - s.x) * k, Y = (y) => -(y - s.y) * k;
+  const h = (s.heading * Math.PI) / 180;
+  let out = `<circle r="${(scale / 2) * k}" fill="none" stroke="#2c3324"/><text x="4" y="${-(scale / 2) * k - 4}" fill="#4b5a3a" font-size="10">${scale / 2}</text>`;
+  out += `<line x1="0" y1="0" x2="${Math.sin(h) * 40}" y2="${-Math.cos(h) * 40}" stroke="#f2b632" stroke-width="2"/><circle r="6" fill="#f2b632"/>`;
+  if (p.stimulusPos) {
+    const tx = X(p.stimulusPos.x), ty = Y(p.stimulusPos.y);
+    out += `<line x1="0" y1="0" x2="${tx}" y2="${ty}" stroke="${p.los ? "#5fbf4a" : "#7a2a22"}" stroke-dasharray="${p.los ? "" : "4 4"}"/><circle cx="${tx}" cy="${ty}" r="6" fill="#d8e6c8"/>`;
+  }
+  if (p.record && p.record.at) out += `<circle cx="${X(p.record.at.x)}" cy="${Y(p.record.at.y)}" r="10" fill="none" stroke="#9cb37f" stroke-width="2"/>`;
+  m.innerHTML = out;
+}
+const pairLine = (p) => p ? `value ${p.value ?? "?"} · ${p.dist ?? "?"} away · sight ${p.los ? "yes" : "no"} · facing ${p.facing ?? "?"}° · ${p.record ? (p.record.at ? `believes it ${p.record.off} off` : "never placed it") : "no record"}` : "";
+function runSummary(r) {
+  if (!r) return "";
+  const lines = r.log.filter((x) => !x.ok || x.step.startsWith("expect")).slice(-10).map((x) => `${x.ok ? "ok  " : "FAIL"} ${x.step}${x.note ? " -> " + x.note : ""}`);
+  return [`${r.name}: ${r.status}${r.error ? " - " + r.error : ""} · checks ${r.checks.pass} pass, ${r.checks.fail} fail · ${r.samples.length} samples`, ...lines].join("\n");
+}
+async function benchRefresh() {
+  const b = await (await fetch(q("/api/bench"))).json();
+  $("recipes").innerHTML = b.recipes.map((r) => `<button title="${(r.about || "").replace(/"/g, "&quot;")}" data-r="${r.name}">${r.name}</button>`).join("");
+  for (const el of $("recipes").querySelectorAll("button")) el.onclick = () => benchRun(el.dataset.r);
+  const last = b.history[0];
+  if (b.running) $("live").textContent = `running ${b.running.name}...`;
+  else if (last) {
+    const r = await (await fetch(q("/api/bench/run?id=" + encodeURIComponent(last.id)))).json();
+    $("lastRun").textContent = runSummary(r);
+    $("thumbs").innerHTML = r.snaps.map((f) => `<img src="${q("/api/bench/snaps/" + f)}" onclick="window.open(this.src)">`).join("");
+    drawMap(r.samples.length ? r.samples[r.samples.length - 1].pair : null);
+  }
+}
+function benchRun(name) { $("live").textContent = `starting ${name}...`; post("/api/bench/run", { recipe: name, wait: 0 }); }
+function benchStop() { post("/api/bench/stop", {}).then(benchRefresh); }
+function benchReset() { post("/api/bench/reset", {}).then(benchRefresh); }
+// ---- scene (spawn, place, per-role controls; every button is a one-off bench run) ----
+let roster = [], playerHidden = false;
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+async function act(steps, label) {
+  $("live").textContent = `${label}...`;
+  const r = await post("/api/bench/run", { name: "ui-" + label, steps, wait: 30 });
+  if (r && r.status && r.status !== "done") $("live").textContent = `${label}: ${r.status}${r.error ? " - " + r.error : ""}`;
+  else if (r && r.log) { const last = r.log[r.log.length - 1]; $("live").textContent = `${label}: done${last && last.note ? " - " + last.note : ""}`; }
+  else if (r && r.error) $("live").textContent = `${label}: ${r.error}`;
+  rosterRefresh();
+  return r;
+}
+function spawnRole() {
+  const role = $("spRole").value.trim(), base = $("spBase").value.trim(), near = $("spNear").value, dist = Number($("spDist").value) || 400;
+  if (!role || !base) return;
+  act([{ do: "spawn", role, base, dist, ...(near ? { near } : {}) }, { do: "marks", role }], "spawn " + role);
+}
+function placeRole() {
+  const role = $("plRole").value, from = $("plFrom").value;
+  if (!role || !from || role === from) return;
+  act([{ do: "place", role, from, dist: Number($("plDist").value) || 500, angle: Number($("plAngle").value) || 0, face: $("plFace").checked }, { do: "marks", role }], "place " + role);
+}
+function clearScene() { if (confirm("Delete every role from the game (Disable + MarkForDelete)?")) act([{ do: "clear" }], "clear"); }
+function togglePlayer() { playerHidden = !playerHidden; act([{ do: "player", detect: !playerHidden, alpha: playerHidden ? 0 : 1 }], playerHidden ? "hide player" : "show player"); $("plBtn").textContent = playerHidden ? "Show player" : "Hide player"; }
+function roleAct(i, what) {
+  const r = roster[i]; if (!r) return;
+  const role = r.role;
+  const m = {
+    pov: [{ do: "cam", shot: "pov", role }], close: [{ do: "cam", shot: "closeup", role }], over: [{ do: "cam", shot: "overhead", role }],
+    reset: [{ do: "reset", role }], hold: [{ do: "hold", role, on: !r.held }],
+    kill: [{ do: r.dead ? "revive" : "kill", role }], hide: [{ do: "remove", role, how: "disable" }], del: [{ do: "remove", role }],
+  }[what];
+  if (what === "del" && !confirm(`Delete ${role} (${r.ref}) from the game?`)) return;
+  act(m, `${what} ${role}`);
+}
+function chips(r) {
+  const c = [];
+  if (r.dead) c.push('<span class="chip bad">dead</span>');
+  if (r.disabled) c.push('<span class="chip warn">disabled</span>');
+  if (r.combat) c.push('<span class="chip bad">combat</span>');
+  if (r.held) c.push('<span class="chip">held</span>');
+  if (r.offMark != null && r.offMark > 40) c.push(`<span class="chip warn">${r.offMark} off mark</span>`);
+  if (!c.length) c.push('<span class="chip ok">on mark</span>');
+  if (r.health != null && !r.dead) c.push(`<span class="chip">hp ${Math.round(r.health)}</span>`);
+  return c.join("");
+}
+function renderRoster() {
+  const opts = roster.map((r) => `<option value="${esc(r.role)}">${esc(r.role)}</option>`).join("");
+  const keep = (id, extra) => { const el = $(id), v = el.value; el.innerHTML = extra + opts; if ([...el.options].some((o) => o.value === v)) el.value = v; };
+  keep("spNear", '<option value="">the player</option>');
+  keep("plRole", "");
+  keep("plFrom", "");
+  if ($("plFrom").value === $("plRole").value && roster.length > 1) $("plFrom").value = roster.find((r) => r.role !== $("plRole").value).role;
+  $("roster").innerHTML = roster.length ? roster.map((r, i) => `<tr><td><b>${esc(r.role)}</b><br><span class="muted">${esc(r.name || r.base)} ${esc(r.ref)}</span></td><td>${chips(r)}</td><td>
+    <button onclick="roleAct(${i},'pov')" title="the camera at its eyes">POV</button><button onclick="roleAct(${i},'close')">Close-up</button><button onclick="roleAct(${i},'over')">Overhead</button>
+    <button onclick="roleAct(${i},'reset')">Reset</button><button onclick="roleAct(${i},'hold')">${r.held ? "Release" : "Hold"}</button><button onclick="roleAct(${i},'kill')">${r.dead ? "Revive" : "Kill"}</button>
+    <button onclick="roleAct(${i},'hide')" title="Disable only">Hide</button><button onclick="roleAct(${i},'del')" title="Disable + MarkForDelete">Delete</button></td></tr>`).join("")
+    : '<tr><td class="muted">no roles: spawn one above, or run selftest</td></tr>';
+}
+let rosterBusy = false;
+async function rosterRefresh() {
+  if (rosterBusy) return;
+  rosterBusy = true;
+  try { const j = await (await fetch(q("/api/bench/roster"))).json(); roster = j.roles || []; renderRoster(); } catch {} finally { rosterBusy = false; }
+}
+setInterval(() => { if (!document.hidden) rosterRefresh(); }, 2500);
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest && e.target.closest("input,select,textarea")) return;
+  if (e.key === "r" || e.key === "R") act([{ do: "reset" }], "reset");
+  if (e.key === "s" || e.key === "S") act([{ do: "snap", label: "ui" }], "snap");
+});
+rosterRefresh();
+benchRefresh();
+
 const es = new EventSource(q("/api/stream"));
+es.addEventListener("bench", (e) => {
+  const b = JSON.parse(e.data);
+  $("live").textContent = b.status === "running" ? `${b.name}: step ${b.steps}, ${b.samples} samples · ${pairLine(b.pair)}` : `${b.name}: ${b.status} (${b.checks.pass} pass, ${b.checks.fail} fail)`;
+  if (b.pair) drawMap(b.pair);
+  if (b.status !== "running") benchRefresh();
+});
 es.addEventListener("state", (e) => render(JSON.parse(e.data)));
 const show = (x) => x.ev !== "hb" && x.ev !== "pong" && !(x.ev === "ack" && (x.cmd === "script.run" || x.cmd === "script.eval"));
 es.addEventListener("event", (e) => { const x = JSON.parse(e.data); if (show(x)) addFeed(new Date().toLocaleTimeString() + " " + JSON.stringify(x).slice(0, 200)); });
