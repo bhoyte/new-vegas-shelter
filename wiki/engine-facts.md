@@ -59,6 +59,10 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - **`SetForceSneak 0` did not stand a sneaking NPC back up** (B-01 sneak run, 2026-12-01): after `SetForceSneak 1`,
   `IsSneaking` stayed 1 through 20 later arms that sent `SetForceSneak 0`. A held (`SetRestrained`) actor; untested
   without the hold.
+- **An actor's `GetLOS` includes its field of view**: about 90-105 degrees either side of its heading, nothing behind
+  (B-01 view cone, 2026-12-01, held NPC, 3 trials). Inside the cone the angle doesn't change the detection value;
+  light on the target does (100 -> 82 light: 70 -> 54 at 1000, 24 -> 15 at 2000).
+- **`SetForceSneak 1` on a freshly spawned, held NPC didn't make it sneak** (`IsSneaking` stayed 0, B-01 battery 2).
 - **A detection record's stamp is game time in seconds of the last sighting**; it stops when sight is lost, and the
   believed position freezes with it (B-01 memory run).
 

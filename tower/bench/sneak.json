@@ -1,19 +1,84 @@
 {
-  "about": "P4: the stimulus standing and sneaking at 500 and 1000, 20 s each, 3 trials.",
-  "needs": "0.4.0",
-  "steps": [
-    { "do": "player", "detect": false },
-    { "do": "each", "in": [1, 2, 3], "var": "trial", "steps": [
-      { "do": "each", "in": [0, 1], "var": "sn", "steps": [
-        { "do": "each", "in": [500, 1000], "var": "d", "steps": [
-          { "do": "sneak", "role": "stimulus", "on": "$sn" },
-          { "do": "place", "role": "stimulus", "from": "subject", "dist": "$d", "angle": 0 },
-          { "do": "face", "role": "subject", "toward": "stimulus" },
-          { "do": "watch", "secs": 20, "every": 1, "label": "t$trial-s$sn-d$d" }
-        ] }
-      ] }
-    ] },
-    { "do": "sneak", "role": "stimulus", "on": 0 },
-    { "do": "reset" }
-  ]
+ "about": "P4: the stimulus standing, then sneaking, straight ahead at 500, 1000 and 2000, 12 s each after a 2 s settle, 3 trials. Each trial starts with a fresh stimulus (SetForceSneak 0 didn't stand a held NPC up). Run at an open, flat spot (B-01 site 1, south of Goodsprings near -72500,-5000) with the roles already there.",
+ "needs": "0.4.0",
+ "steps": [
+  {
+   "do": "player",
+   "detect": false
+  },
+  {
+   "do": "each",
+   "in": [
+    1,
+    2,
+    3
+   ],
+   "var": "trial",
+   "steps": [
+    {
+     "do": "spawn",
+     "role": "stimulus",
+     "base": "GSSettlerAAM",
+     "dist": 400
+    },
+    {
+     "do": "hold",
+     "role": "stimulus",
+     "on": true
+    },
+    {
+     "do": "each",
+     "in": [
+      0,
+      1
+     ],
+     "var": "sn",
+     "steps": [
+      {
+       "do": "sneak",
+       "role": "stimulus",
+       "on": "$sn"
+      },
+      {
+       "do": "each",
+       "in": [
+        500,
+        1000,
+        2000
+       ],
+       "var": "d",
+       "steps": [
+        {
+         "do": "place",
+         "role": "stimulus",
+         "from": "subject",
+         "dist": "$d",
+         "angle": 0
+        },
+        {
+         "do": "face",
+         "role": "subject",
+         "toward": "stimulus"
+        },
+        {
+         "do": "wait",
+         "secs": 2
+        },
+        {
+         "do": "watch",
+         "secs": 12,
+         "every": 1,
+         "label": "t$trial-s$sn-d$d"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "do": "reset",
+   "role": "subject"
+  }
+ ]
 }

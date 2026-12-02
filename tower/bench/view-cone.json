@@ -1,16 +1,71 @@
 {
-  "about": "P2: 750 away, the stimulus at 0-180 degrees off the subject's facing, 15 s each, 3 trials. Is there a view cone, and how wide?",
-  "needs": "0.4.0",
-  "steps": [
-    { "do": "player", "detect": false },
-    { "do": "reset" },
-    { "do": "each", "in": [1, 2, 3], "var": "trial", "steps": [
-      { "do": "each", "in": [0, 30, 60, 90, 120, 150, 180], "var": "a", "steps": [
-        { "do": "reset", "role": "subject" },
-        { "do": "place", "role": "stimulus", "from": "subject", "dist": 750, "angle": "$a" },
-        { "do": "watch", "secs": 15, "every": 1, "label": "t$trial-a$a" }
-      ] }
-    ] },
-    { "do": "reset" }
-  ]
+ "about": "P2: 1000 away, the stimulus at angles off the subject's facing (both sides), 10 s each after a 2 s settle, 3 trials. Run at an open, flat spot (B-01 site 1, south of Goodsprings near -72500,-5000) with the roles already there.",
+ "needs": "0.4.0",
+ "steps": [
+  {
+   "do": "player",
+   "detect": false
+  },
+  {
+   "do": "reset"
+  },
+  {
+   "do": "each",
+   "in": [
+    1,
+    2,
+    3
+   ],
+   "var": "trial",
+   "steps": [
+    {
+     "do": "each",
+     "in": [
+      0,
+      30,
+      60,
+      75,
+      90,
+      105,
+      120,
+      150,
+      180,
+      240,
+      255,
+      270,
+      285,
+      300,
+      330
+     ],
+     "var": "a",
+     "steps": [
+      {
+       "do": "reset",
+       "role": "subject"
+      },
+      {
+       "do": "place",
+       "role": "stimulus",
+       "from": "subject",
+       "dist": 1000,
+       "angle": "$a"
+      },
+      {
+       "do": "wait",
+       "secs": 2
+      },
+      {
+       "do": "watch",
+       "secs": 10,
+       "every": 1,
+       "label": "t$trial-a$a"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "do": "reset"
+  }
+ ]
 }

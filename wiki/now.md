@@ -368,8 +368,12 @@
   a lost target's record freezes at its last-seen spot for at least 60 s. The porch spot spoiled light, view cone and
   sneak ([`perception.md`](perception.md)).
 
+- **B-01 battery 2 at an open flat site** (south of town, -72500, -5000): NPCs see about 90-105 degrees either
+  side of their facing and nothing behind, and the angle inside that doesn't change the value; midnight light cuts
+  the value by a quarter at 1000 and a third at 2000. Sneak gave no data: a fresh, held stimulus wouldn't crouch.
+
 ## Next physical step
-**B-01:** pick a flat open spot, rerun light, view cone and sneak there; a longer memory watch. S-10 Siege 0 after the bench has shown how
+**B-01:** make the stimulus actually sneak (then rerun sneak), a longer memory watch, then occlusion and hearing. S-10 Siege 0 after the bench has shown how
 defenders notice things.
 
 **Earlier plan:** **S-10 Siege 0** ([`roadmap.md`](roadmap.md)): 4 garrison defenders on guard packages at one Goodsprings hold marker

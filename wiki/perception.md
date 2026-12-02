@@ -127,6 +127,41 @@ undetectable. One sample a second; 3 trials per arm.
 **Next, for these to mean something:** flat open ground with clear sight in every direction, `light` and `sneak` at a
 distance that is in sight, a way to stand a sneaking actor up, and a memory watch longer than 60 s.
 
+## Bench battery 2 (2026-12-01, site 1: open flat ground south of Goodsprings)
+**Site 1:** about -72500, -5000, z 8315 (`site-` run `20261202-043411`). Surveyed with the actors: the stimulus 1000
+away in 8 directions settled within 70 units of the subject's height, every placement landed exactly, and the
+stimulus could see the subject from every direction. Runs: `20261202-043607-view-cone`, `-044609-light`,
+`-044908-sneak`. Every arm read after a 2 s settle; 3 trials each.
+
+**View cone: NPCs see about 90-105 degrees either side of where they face, and nothing behind.** At 1000:
+
+| Angle off facing | 0 | 30 | 60 | 75 | 90 | 105 | 120 | 150 | 180 |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Right side, sight / value | yes 54 | yes 54 | yes 54 | yes 54 | yes 54 | no -18 | no -19 | no -19 | no -18 |
+| Left side (-30 to -120) | yes 54 | yes 54 | yes 54 | yes 54 | yes 54 | no -19 | no -19 | | |
+
+Identical in all 3 trials. `GetLOS` from an actor includes this cone: the stimulus behind the subject still saw the
+subject (from 150-180), so the ground was clear. **Inside the cone the angle doesn't change the value**: 54 at 0 and
+at 90 (trials 2-3). In trial 1 the value fell from 63 to 49 across the angles, but the light on the stimulus fell
+from 90 to 77 at the same time: that was light, not angle. The edge sits between 90 and 105 (not narrowed further).
+
+**Light lowers the value:** the stimulus straight ahead, in sight, light amount on it 100 at noon and 82 at midnight
+(`GetActorLightAmount`; 82.353 = 210/255 looks like a floor):
+
+| | 1000 | 2000 |
+| :--- | :-: | :-: |
+| Noon | 70, 70, 70 | 24, 24, 24 |
+| Midnight | 54, 54, 54 | 15, 15, 15 |
+
+About a quarter lower at 1000 and over a third lower at 2000. Every reading was flat for 12 s: the value is a
+function of where things stand, not something that builds up.
+
+**Value by distance at this site (noon, in sight, standing):** 500: 98, 1000: 70, 2000: 24 (sneak run, all 3 trials).
+
+**Sneak: no data.** `SetForceSneak 1` ran on a freshly spawned, held stimulus and it never sneaked (`IsSneaking` 0 in
+every "sneak" arm), so both stances read the same. In battery 1 the same command did crouch a stimulus that had
+stood in place longer. Not investigated further.
+
 ## The Goodsprings tour (2026-11-29, 17:40-17:46, host walking, `tools/tour-logger.mjs`)
 The host walked from Doc Mitchell's porch to the general store (Chet), out to Easy Pete, through the Pip-Boy (a
 Weathered 10mm Pistol), into the schoolhouse (a fight with giant mantis nymphs) and back out. Every 3-5 s the

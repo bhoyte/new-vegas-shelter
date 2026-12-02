@@ -5,7 +5,7 @@ as we need them, the way cp2077-live went from a 1v1 duel to autonomous content.
 (OpenRouter, Hugging Face). This spike feeds S-10 (defenders noticing attackers) and S-15 (memories built only from
 what the records showed) in [`roadmap.md`](../roadmap.md). A notebook entry, not a contract.
 
-**Status: P0 green in game (2026-12-01); battery 1 run.** Next: an open, flat spot, then light, view cone and sneak again.
+**Status: P0 green in game (2026-12-01); batteries 1 and 2 run.** Proven: sight ladder, memory freeze, view cone, light. Open: sneak (the stimulus won't crouch), occlusion, hearing, social, threat.
 
 ## The idea
 - **Two roles, two NPCs.** The *subject* perceives; the *stimulus* is what it perceives. Both are spawned copies of
@@ -112,4 +112,7 @@ Every arm is 3 trials. Record the levers that don't move the number.
 - **Battery 1** (sight ladder far to near, view cone, light, sneak, memory; 3 trials each, all ran to the end): the
   findings and the arms the porch spoiled are in [`perception.md`](../perception.md#bench-battery-1-2026-12-01-two-spawned-settlers-at-doc-mitchells-porch-vaultstage-050).
   Usable: sight ladder (250, 500, 2000, 4000) and memory. Not usable from this spot: light, view cone, sneak.
+- **Battery 2 at site 1** (open flat ground south of town, -72500, -5000): view cone and light answered; sneak gave
+  no data (the stimulus never crouched). Findings in [`perception.md`](../perception.md). Recipes now wait 2 s
+  after each move and assume the roles stand at an open site.
 
