@@ -1,16 +1,17 @@
 # Handoff: new-vegas-shelter → Claude Code (first written 2026-11-22; brought up to date 2026-11-27)
 
-You are picking up **new-vegas-shelter**: a chat-driven Fallout: New Vegas livestream (Twitch + YouTube). Viewers
-enlist with `!<stat>` and get a named Vault dweller. Dwellers wait in the Vault (a lobby shown one room at a time)
-until Tower drafts them, by Vault Rep tier, into short templated missions where the game's own AI fights and the
-squad makes stat-gated choices through free chat mapped by `jev`. It is the host's second show of this kind; the
+You are picking up **new-vegas-shelter**: a chat-driven Fallout: New Vegas livestream (Twitch + YouTube). Since
+2026-12-01 ([`wiki/decisions/ADR-005-siege-format.md`](wiki/decisions/ADR-005-siege-format.md)) the show is a
+**siege**: NPCs defend a familiar New Vegas place, and chat attacks them in waves paid for with caps earned by
+chatting, or sends them help. Paying members get a named protagonist among the defenders. The game's own AI fights.
+The older Vault design (dwellers, Vault Rep, missions) is superseded; this file's notes from 2026-11-27 describe it. It is the host's second show of this kind; the
 first, `cp2077-live`, is live and working, and this one reuses its shape.
 
 ## Read first (in this order)
 1. `AGENTS.md`: operating contract.
 2. `wiki/index.md`, `wiki/now.md`: map and current state (now.md is the most up to date).
 3. `wiki/camera.md`: the current work, iso views per locale.
-4. `wiki/vault-rep.md`, `wiki/missions.md`, `wiki/vault-rooms.md`: the host's show design (2026-11-22).
+4. `wiki/sieges.md`, `wiki/audience.md`: the host's show design (2026-12-01). The Vault pages are superseded stubs.
 5. `wiki/roadmap.md`, `wiki/stage-protocol.md`, `wiki/engine-facts.md`, `wiki/host-stack.md`.
 (`wiki/review-2026-11-21-brief.md` and the brief in `raw/` are history: the design has moved on.)
 
@@ -48,6 +49,7 @@ discovered truth wins: say so, then update the page.
   say what to do before they switch, then wait for them to come back.
 
 ## Host choices so far (none settled; anything can be revisited)
+**2026-12-01:** the Vault bullets below are superseded by ADR-005. The test and the camera rule still hold.
 The test for every idea (host, 2026-11-27): does it answer a viewer's "cool, but why should I come back next week?"
 Immersion and ownership matter most; if an idea is worth the work it's on the table, whatever an older page says.
 - Missions are the show; the Vault is a lobby with decorative jobs. No Vault simulation, no caps spending, no

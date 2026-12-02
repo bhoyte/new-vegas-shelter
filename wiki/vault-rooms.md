@@ -1,29 +1,17 @@
-# The Vault on screen: one room at a time
+# The Vault on screen (superseded)
 
-Host design 2026-11-22. The Vault is a **lobby and showcase**: dwellers waiting for a mission, shown working in their
-job rooms, and the place where results are read out. It is not simulated.
+**Superseded 2026-12-01 by [`ADR-005`](decisions/ADR-005-siege-format.md).** There's no Vault lobby any more. The
+Vault is an occasional siege location ([`sieges.md`](sieges.md)). The full old page is in git history (last version
+at commit `da6f166`).
 
-## The trick
-- All rooms live in **one interior cell**, built as separate **dioramas** far apart from each other (beyond each
-  other's fade distance), not as a connected Vault. No ceilings (built open for the iso camera). No RoomMarkers or
-  portals needed. One cell means **no loading screens** inside the Vault.
-- Each room has an **enable parent** (and one per decor tier, switched on automatically as caps grow).
-- Only the room on air and the next room are enabled. Only their dwellers are claimed from the pool, so the
-  50-slot actor cache never matters, however many viewers have enlisted.
+## What it was (host design, 2026-11-22)
+A lobby showing waiting dwellers at work, one room at a time. Seven rooms (one per SPECIAL stat) built as separate
+dioramas far apart in one interior cell, with no ceilings for the iso camera. A shot cycle of iso establishing shot,
+third-person close-up, cut to the next room, with the next room enabled and populated off camera during the
+close-up so the jump between dioramas was hidden by the cut. Decor tiers switched on as Vault caps grew.
 
-## The shot cycle (per room, ~15-20 s)
-1. **Iso establishing shot** of room A (telephoto, 8-10 s): everyone working, nameplates.
-2. **Third-person close-up** on one dweller in room A (6-8 s): name card on the overlay.
-   **While this shot is on air**, the stage enables room B, claims and places B's dwellers, and lets them settle
-   (the CP2077 rule: spawns happen off camera).
-3. **Cut** to room B's iso shot. The jump between dioramas is hidden by the cut, so the Vault reads as contiguous.
-4. Room A is disabled and its dwellers released.
-
-## Who appears
-- Each room shows up to ~8 waiting dwellers of that job, rotated so everyone waiting gets floor time.
-- Close-ups go to the dwellers who have waited longest for a mission, plus fresh enlistees (their "arrival" moment).
-- Mission returns: the results card plays over the squad's rooms; survivors are back at work.
-
-## Things to prove in the spike
-Telephoto framing per diorama; close-up framing; enable + claim + settle time for a room (must fit inside the
-close-up); audio from the focal point; no lighting bleed between dioramas; fps.
+## Ideas worth keeping (not proven; never built)
+- **Prepare the next shot off camera while the current one is on air.** The same trick suits spawning a wave during
+  a lull.
+- **One cell, dioramas beyond each other's fade distance, enable parents:** a way to build a set piece without
+  loading screens, if a Vault siege ever needs one.

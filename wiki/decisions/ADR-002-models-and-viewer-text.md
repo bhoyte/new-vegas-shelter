@@ -1,6 +1,10 @@
 # ADR-002: Where models sit
 
 - **Status:** ACCEPTED 2026-11-22 (revised the same day: choice beats gated by stats; LLM-written mission templates).
+- **2026-12-01, for [`ADR-005`](ADR-005-siege-format.md):** VR, tiers and choice beats are gone. Code now owns caps
+  (the ledger, pots, budgets), what spawned, kill credit, protagonist seats and the taken rules. `jev` maps free text
+  to pots and lull votes, and censors members' voiced lines. LLMs write siege templates offline. The table below is
+  the 2026-11-22 version.
 - **Reopened 2026-11-27 (host):** nothing here is settled. "Chatter text is never read aloud" and "nothing generated
   live" are no longer limits. On the table: censored, lore-accurate text made from chatter's comments; live
   generation during the show (e.g. a Vault Radio DJ shouting out a new member, voiced with ElevenLabs); generated

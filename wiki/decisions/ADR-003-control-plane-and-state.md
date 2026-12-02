@@ -3,6 +3,10 @@
 - **Status:** ACCEPTED 2026-11-22. Host: "in order, but we have to be undogmatic and flexible; the wiki is not marching orders." Change it when the work shows a better way.
 - **Builds on:** `cp2077-live` ADR-004 (Tower, gates, macros, producer agent) and `wiki/stage-protocol.md` v2.
 
+- **2026-12-01, for [`ADR-005`](ADR-005-siege-format.md):** the database holds caps ledgers, named threats,
+  protagonists and sieges instead of dwellers, jobs and resources. The broadcast save boots to a siege location, not
+  a Vault cell. Everything else here stands.
+
 ## Decision
 
 ### Shape

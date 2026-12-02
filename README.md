@@ -1,14 +1,15 @@
 # new-vegas-shelter
 
-A chat-driven Fallout: New Vegas livestream, in development. Viewers enlist from chat, get a named Vault dweller, and
-get drafted into short missions where the game's own AI does the fighting. It's the second show of this kind, after
+A chat-driven Fallout: New Vegas livestream, in development. NPCs defend a familiar New Vegas place while chat
+besieges them: viewers earn caps by chatting and pool them into waves of attackers, or into help for the defenders.
+The game's own AI does the fighting. Paying members get a named protagonist among the defenders. It's the second show of this kind, after
 `cp2077-live`, and it reuses that show's control plane.
 
 Right now it's a test bench: one capability at a time, tried in the running game (currently the isometric camera).
 
 ## Layout
 - `tower/`: the control plane. TypeScript on Node 24, no runtime dependencies. HTTP control window on port 7078,
-  chat (Twitch, YouTube, a mock crowd), the Vault model on SQLite, OBS, the stage link to the game.
+  chat (Twitch, YouTube, a mock crowd), the show's database on SQLite (still the Vault model; the siege model isn't built yet), OBS, the stage link to the game.
   AI agents get MCP tools at `POST /mcp` (`.mcp.json`, `wiki/tools.md`).
 - `stage/vaultstage/`: `VaultStage.dll`, an xNVSE plugin (32-bit MSVC) that talks to Tower through files
   (protocol v3, `wiki/stage-protocol.md`).

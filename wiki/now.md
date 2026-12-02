@@ -303,19 +303,54 @@
       before the existing window had reconnected, so every restart left another window.
   - The running supervisor still runs the old script until it's next started.
 
+## 2026-12-01: reorientation proposed (phone session, no game work)
+- Discussed hooks for the people who only watch. Host: stop making everyone a dweller. **Chat is the siege; the
+  good guys are NPCs** defending a place (a caravan, an NCR detachment in Khan territory, scavengers in a RobCo
+  facility), same format every time. Everyone gets caps to fund waves, subscribers get more, members are protagonists
+  with the companion site and persistent memory.
+- Laid out as [`ADR-005`](decisions/ADR-005-siege-format.md) (PROPOSED). Main points: lulls between waves are the
+  input windows (latency solved); caps pool into on-screen pots, max ~25% per viewer; a director budget per wave with
+  overflow into the last stand; free viewers own named villains that come back, members own the heroes, and a
+  villain that downs a hero becomes its nemesis.
+- Found: today caps are one Vault-wide number (`meta` in `tower/src/vault.ts`), and nobody spends them
+  (`vault-rep.md` section 5). A caps ledger per viewer is new work.
+- Found: xNVSE `SetName` names a base form, so named threats need their own base forms unless a per-ref name command
+  exists. Unchecked.
+- **Host's answers, same day (folded into ADR-005):** three levels. Everyone 1x caps, attack only. Followers (YouTube
+  subscribe, Twitch follow) 2x and can aid defenders. Paying monthly (Twitch sub / YouTube membership, never on the
+  website; rolls out once eligible) 3x, protagonists, companion site, `jev`-censored voiced lines, memory. Nobody aids
+  their own protagonist. Caps expire every stream. Vault Rep goes (protagonists get veterancy); the Vault is an
+  occasional siege location. A downed protagonist is taken: sits out the next stream, back with a scar, a nemesis,
+  one step of veterancy lost; optional hardcore retirement. Rescue pot set aside as premature.
+- **Checked: YouTube shows a channel only its public subscribers** (API `mySubscribers` and Studio alike), and
+  subscriptions are private by default. Sources:
+  [subscriptions.list](https://developers.google.com/youtube/v3/docs/subscriptions/list),
+  [Check your recent subscribers](https://support.google.com/youtube/answer/7280745). A viewer signing in once and
+  asking about their own subscription works whatever their setting. Host to pick (ADR-005, Open).
+- **Then the follower level was dropped (host):** too much friction (the sign-in check needs Google's app review, a
+  public page and rechecks). Now two levels: everyone (1x, attack and aid) and paying members (3x, protagonists and
+  everything else). Protagonists still can't aid themselves. Members are flagged in chat on both platforms with no
+  extra step.
+- **ADR-005 accepted (host), pages rewritten:** new [`sieges.md`](sieges.md) and [`audience.md`](audience.md);
+  `vault-rep.md`, `missions.md`, `vault-rooms.md` are stubs now (old text at commit `da6f166`); glossary and roadmap
+  rewritten (S-10 Siege 0 to S-13 templates for launch, S-14 to S-16 protagonists after eligibility); ADR-001
+  superseded; ADR-002/003, AGENTS.md rule 6, README and HANDOFF note the change.
+- **The code still runs the Vault design:** `tower/src/vault.ts`, `desk.ts`, `sim.ts`, the Vault MCP tools and the
+  stage protocol's `room.*` / `dweller.*` commands. Nothing changed there yet.
+
 ## Waiting on the host
 1. ~~OneDrive and the game folder~~ Done 2026-11-28: OneDrive folder removed. Host: restart Steam (or sign out), then
    open DaVinci Resolve once to check it finds its media and projects.
-2. Lapsed membership at rollover: coded as "treated as a candidate (retired)". Set aside by the host (2026-11-28).
+2. ~~Lapsed membership at rollover~~ Moot since ADR-005 (no candidates or citizens).
 
 ## Next physical step
-S-02 (squad fight at one vanilla location): the first game commands (`mission.load`, spawning pool NPCs with
-packages, kill attribution, `mission.end`) and the first engine work that needs decomp citations. Tower-side prep
-(`mission.load` / `mission.end` wiring, a stage simulator for rehearsals without the game) can go first.
+**S-10 Siege 0** ([`roadmap.md`](roadmap.md)): 4 garrison defenders on guard packages at one Goodsprings hold marker
+vs one raider wave spawned off camera, pushing in; bodies left until the end, cleanup off air. Needs the game.
+Tower-only work that can go first: **S-11** (caps ledger, pots, director budgets) as a simulation like T-02.
 
 ## Open (ask when it matters)
-Exact VR awards; how membership is read on each platform; MVP formula (coded: damage + 100 x objective actions,
-survivors only, ties by kills then VR).
+First prices, budgets and the target hold rate (S-11 sets starting values to tune); season length for Most Wanted;
+how many protagonist seats a siege has. VR awards and the MVP formula went with ADR-005.
 
 ## Earlier
 - 2026-11-22 afternoon: design simplified: missions are the show, the Vault is the lobby (see vault-rep, missions,

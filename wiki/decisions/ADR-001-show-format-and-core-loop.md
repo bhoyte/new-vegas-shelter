@@ -1,6 +1,7 @@
 # ADR-001: Show format and core loop
 
-- **Status:** ACCEPTED 2026-11-22, revised the same day (Vault becomes a lobby; VR only from missions; citizenship).
+- **Status:** SUPERSEDED 2026-12-01 by [`ADR-005`](ADR-005-siege-format.md) (chat is the siege, NPCs defend). Kept
+  as history. Was ACCEPTED 2026-11-22, revised the same day (Vault becomes a lobby; VR only from missions; citizenship).
 - **Lineage:** `kts-zombie` (individual unit ownership), `cp2077-live` (line -> autonomous fights -> lobby).
 - A notebook, not marching orders. Change it when the show teaches something.
 
