@@ -343,8 +343,36 @@
    open DaVinci Resolve once to check it finds its media and projects.
 2. ~~Lapsed membership at rollover~~ Moot since ADR-005 (no candidates or citizens).
 
+## 2026-12-01: the perception bench (B-01), built (host: no broadcasting, one NPC, a battery)
+- Merged the ADR-005 branch into `main` (now.md conflict: kept both entries). Committed 0.5.0 and the supervisor fixes first.
+- **Built, tested against a fake game, not run in game:**
+  - the bench (`tower/src/bench.ts`, a port of cp2077's) and 7 recipes in `tower/bench/` (kit probe, P0 selftest,
+    sight ladder, view cone, light, sneak, memory);
+  - `camPose` for shots relative to the roles, including the NPC's-eye `pov`;
+  - the Perception bench section on Tower's page, with a top-down map of what the subject believes;
+  - `npc_packet` / `npc_mind` (OpenRouter). Details in [`spikes/B-01`](spikes/B-01-perception-bench.md).
+- Tower wasn't running this morning (no supervisor either); started it with `START-TOWER.cmd` minimized.
+- **Host, to start:**
+  1. Start the game and load the Goodsprings save. Keep the game in front for snapshots.
+  2. I run `kit-probe`, then `selftest` twice.
+  3. For `npc_mind`: put `{"key": "<OpenRouter key>", "model": "<model id>"}` in `tower/data/openrouter.json`.
+
+- **Scene controls added the same day** (host: the bench had no way to remove characters or build a scene, and an old
+  crash was steering the design). Steps `remove` (Disable + MarkForDelete, or Disable only), `clear`, `kill`,
+  `revive`; `spawn` now replaces the role's actor (or `near` another role, or `reuse`); a live roster
+  (`GET /api/bench/roster`, `bench_roster`) and a Scene block on Tower's page with per-role buttons. Not run in game yet.
+
+- **B-01 in game (2026-12-01 evening):** kit-probe ran its lines on the player (script.eval runs what it compiles) and
+  broke the game; retired, with the bench's pre-check. Then `selftest` green, and battery 1: detection is instant and
+  follows line of sight; in sight a standing NPC reads 91-98 at 250, about 78 at 500, 13 at 2000, not detected at 4000;
+  a lost target's record freezes at its last-seen spot for at least 60 s. The porch spot spoiled light, view cone and
+  sneak ([`perception.md`](perception.md)).
+
 ## Next physical step
-**S-10 Siege 0** ([`roadmap.md`](roadmap.md)): 4 garrison defenders on guard packages at one Goodsprings hold marker
+**B-01:** pick a flat open spot, rerun light, view cone and sneak there; a longer memory watch. S-10 Siege 0 after the bench has shown how
+defenders notice things.
+
+**Earlier plan:** **S-10 Siege 0** ([`roadmap.md`](roadmap.md)): 4 garrison defenders on guard packages at one Goodsprings hold marker
 vs one raider wave spawned off camera, pushing in; bodies left until the end, cleanup off air. Needs the game.
 Tower-only work that can go first: **S-11** (caps ledger, pots, director budgets) as a simulation like T-02.
 

@@ -14,6 +14,9 @@ what we proved, and what's still out of reach.
   the player's detection state (unnoticed / caution / detected / danger; the game calls 0 "hidden", but it only means no one detects the player). It takes 1.5 s for 10 actors.
 - `nav_nearest {x, y, z, max}`: the nearest navmesh point to a position, or none within `max`.
 - `game_ref` now gives the package by editor ID and the procedure by name.
+- **The bench** (2026-12-01, [`spikes/B-01`](spikes/B-01-perception-bench.md)): recipes that take one subject NPC through
+  experiments with a second NPC as the stimulus, with checks, saved runs and NPC's-eye snapshots. `npc_packet` /
+  `npc_mind` give everything one NPC knows, and a model's take on it.
 
 All of it uses script commands only (ADR-004 rung 2): vanilla, xNVSE, JIP LN 57.30, JohnnyGuitar 5.28. No offsets
 are used here.
@@ -86,6 +89,43 @@ are used here.
   engine's own sight flag against the script's check; which one detection uses isn't known.
 - Cost: one `npc.detection` call is a single main-thread read of up to 2 × 64 records; `npc_perception` with names
   and positions answers in 1-2 s.
+
+## Bench battery 1 (2026-12-01, two spawned settlers at Doc Mitchell's porch, VaultStage 0.5.0)
+Runs in `tower/data/bench/`: `20261202-035441-sight-ladder`, `-035953-view-cone`, `-040539-light`, `-040758-sneak`,
+`-041210-memory`, after `selftest` passed (`-035410`). Subject held on the porch steps facing east; the player
+undetectable. One sample a second; 3 trials per arm.
+
+**What held:**
+- **Detection is instant and follows line of sight.** In sight, the value is there on the first sample after a move
+  and stays flat; out of sight it drops below 0 within a second. No ramp-up was seen at any distance.
+- **The value falls with distance (in sight, standing):**
+
+  | Distance | Value (3 trials) | Record |
+  | ---: | :--- | :--- |
+  | 250 | 91, 91, 98 | level 3, 0 off |
+  | 500 | 77, 77, 79 (98 at noon light in the memory run) | level 3, 0 off |
+  | 2000 | 13 (trial 1, in sight; trials 2-3 lost sight) | level 3, 0 off |
+  | 4000 | -29, -29, -30 (in sight, not detected) | level 0 |
+
+  So in daylight a standing NPC is seen somewhere between 2000 and 4000; 2000 is close to the edge.
+- **Lost = level 0, frozen.** The moment sight is lost the record drops to level 0, the value goes negative, and the
+  believed position and the stamp freeze where it was last seen. Memory run: moved 2500 behind the subject, the
+  record placed it 3000 off (its old spot) with the same stamp for all 60 s, in all 3 trials. Nothing decayed in 60 s.
+- **The stamp is game time in seconds, of the last sighting** (it climbs about 1 a second while in sight, then stops).
+- **Both NPCs read each other about equally** (`valueBack` 98 at 500, 113 at 250).
+
+**What the spot spoiled (not results):**
+- The porch is high. 1000 ahead the ground drops: the placed stimulus fell 250 units (z 8619 to 8369) and lost sight.
+  So `light` (all at 1000) never had line of sight, and the 1000 rungs of the ladder are occluded, not far.
+- `view-cone` at 750: every angle past 30 lands behind the house or down the slope; no sight at any angle after the
+  first sample. Not a cone measurement.
+- `sneak`: after the first `SetForceSneak 1` the stimulus stayed sneaking; `SetForceSneak 0` didn't stand it up, so
+  every later "standing" arm was sneaking. Sneaking at 500 also lost sight (lower eyes behind the fence/porch line).
+- The first sample after every move reads the old line of sight (true) with a value for the new spot; the next
+  sample is right. Read arms from the second sample.
+
+**Next, for these to mean something:** flat open ground with clear sight in every direction, `light` and `sneak` at a
+distance that is in sight, a way to stand a sneaking actor up, and a memory watch longer than 60 s.
 
 ## The Goodsprings tour (2026-11-29, 17:40-17:46, host walking, `tools/tour-logger.mjs`)
 The host walked from Doc Mitchell's porch to the general store (Chet), out to Easy Pete, through the Pip-Boy (a

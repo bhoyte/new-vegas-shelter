@@ -1,16 +1,18 @@
-# Handoff: new-vegas-shelter → Claude Code (first written 2026-11-22; brought up to date 2026-11-27)
+# Handoff: new-vegas-shelter → Claude Code (first written 2026-11-22; brought up to date 2026-12-01)
 
-You are picking up **new-vegas-shelter**: a chat-driven Fallout: New Vegas livestream (Twitch + YouTube). Since
-2026-12-01 ([`wiki/decisions/ADR-005-siege-format.md`](wiki/decisions/ADR-005-siege-format.md)) the show is a
-**siege**: NPCs defend a familiar New Vegas place, and chat attacks them in waves paid for with caps earned by
+You are picking up **new-vegas-shelter**: a chat-driven Fallout: New Vegas livestream (Twitch + YouTube). The
+current show idea ([`wiki/decisions/ADR-005-siege-format.md`](wiki/decisions/ADR-005-siege-format.md), 2026-12-01) is
+a **siege**: NPCs defend a familiar New Vegas place, and chat attacks them in waves paid for with caps earned by
 chatting, or sends them help. Paying members get a named protagonist among the defenders. The game's own AI fights.
+ADR-005 is a structured brainstorm, not a rulebook or the roadmap (host, 2026-12-01).
 The older Vault design (dwellers, Vault Rep, missions) is superseded; this file's notes from 2026-11-27 describe it. It is the host's second show of this kind; the
 first, `cp2077-live`, is live and working, and this one reuses its shape.
 
 ## Read first (in this order)
 1. `AGENTS.md`: operating contract.
 2. `wiki/index.md`, `wiki/now.md`: map and current state (now.md is the most up to date).
-3. `wiki/camera.md`: the current work, iso views per locale.
+3. `wiki/spikes/B-01-perception-bench.md` and `wiki/perception.md`: the current work, one NPC through a battery of
+   perception experiments.
 4. `wiki/sieges.md`, `wiki/audience.md`: the host's show design (2026-12-01). The Vault pages are superseded stubs.
 5. `wiki/roadmap.md`, `wiki/stage-protocol.md`, `wiki/engine-facts.md`, `wiki/host-stack.md`.
 (`wiki/review-2026-11-21-brief.md` and the brief in `raw/` are history: the design has moved on.)
@@ -18,18 +20,26 @@ first, `cp2077-live`, is live and working, and this one reuses its shape.
 The wiki is a notebook, not marching orders. When the code, the game or a measurement disagrees with a page, the
 discovered truth wins: say so, then update the page.
 
-## Where things stand (2026-11-27)
+## Where things stand (2026-12-01)
 - **Done:** T-01 (Tower copied to `tower/`, port 7078), T-02 (Vault model + crowd simulation), S-00 (game stack
   installed and pinned, `wiki/host-stack.md`), S-01 (`VaultStage` xNVSE plugin: file bridge, heartbeat, handshake).
   S-02 got as far as script commands from Tower and one 8 v 8 fight (`wiki/spikes/S-02-squad-fight.md`).
-- **Direction since 2026-11-27 (host):** a test bench like cp2077-live's. One capability at a time, tried in the
-  running game; broadcast features wait. Spawning is set aside for now.
-- **Working now:** the camera. F10 toggles iso overhead / first person (inside: over the roof, the ceiling ray sets
-  the height). F11 marks a view the host set by hand: numbers + a screenshot into `raw/camera-marks/`. Views that
-  work: `wiki/camera.md`.
+  VaultStage 0.4.0 reads NPC detection records; 0.5.0 captures what NPCs say (`wiki/perception.md`).
+- **Direction (host, 2026-12-01):** no broadcasting for now. One NPC through a battery of perception work, building
+  capabilities as needed, the way cp2077-live went from a 1v1 duel to autonomous content. All tools are on the table
+  (OpenRouter, Hugging Face). No companion site or channel features yet.
+- **Working now: the perception bench (B-01).** Tower's page has a Scene panel (spawn, place, roster, per-actor
+  buttons, clear) and recipe buttons; recipes in `tower/bench/`, runs in `tower/data/bench/`. P0 `selftest` is green
+  in game; battery 1 gave the sight ladder and the memory decay, while light, view cone and sneak need a flat open
+  spot (results in `wiki/perception.md`). `npc_packet` / `npc_mind` send one NPC's view to an OpenRouter model (the
+  host puts the key in `tower/data/openrouter.json`).
+- **Camera:** F10 toggles iso overhead / first person, F11 marks a view (`wiki/camera.md`). The bench adds shots
+  relative to NPCs, including the NPC's-eye `pov`.
+- **Gotcha:** VaultStage's `script.eval` runs what it compiles. Never "check" a command by evaluating it; that ran
+  Kill / MarkForDelete on the player once and broke the game (`wiki/engine-facts.md`).
 - **Repo:** public on GitHub (`bhoyte/new-vegas-shelter`, branch `main`, MIT licence). Commits use the GitHub
-  noreply address (the repo's `user.email`). `tower/data/` holds chat tokens and the OBS password and is never
-  committed.
+  noreply address (the repo's `user.email`). `tower/data/` holds chat tokens, the OBS password and the OpenRouter key
+  and is never committed. Push only when the host asks.
 
 ## Sister project (read-only reference, never modify)
 `%USERPROFILE%\Desktop\cp2077-live`, next to this folder (live show). Most useful:
@@ -74,4 +84,9 @@ feature at a time. Don't let crash avoidance drive the design, and don't write r
 happened as observations. Measure when it matters (3-6 trials per arm); record rejected ideas with reasons. Give
 unvarnished assessments when asked. Never wait on the host mid-task: deliver, say what to do, stop. Ask before
 downloads, installs, or anything that touches `cp2077-live` or the game install. Keep `wiki/now.md` current at the
-end of every session.
+end of every session. A one-off incident (like the S-02 crash) is not a reason to leave out a feature the host asked
+for; reproduce it if it comes back.
+
+**Git habit:** commit at each milestone that works (a feature passing `bash tests/check.sh`, a run written up), in
+small commits that each do one thing, with the wiki update in the same commit as the code it describes. Check the
+staged diff for secrets and runtime data before every commit. Commit on `main` (solo repo); push only when asked.

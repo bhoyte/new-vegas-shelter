@@ -5,7 +5,7 @@ besieges them: viewers earn caps by chatting and pool them into waves of attacke
 The game's own AI does the fighting. Paying members get a named protagonist among the defenders. It's the second show of this kind, after
 `cp2077-live`, and it reuses that show's control plane.
 
-Right now it's a test bench: one capability at a time, tried in the running game (currently the isometric camera).
+Right now it's a test bench: one capability at a time, tried in the running game (currently the NPC perception bench, `wiki/spikes/B-01-perception-bench.md`).
 
 ## Layout
 - `tower/`: the control plane. TypeScript on Node 24, no runtime dependencies. HTTP control window on port 7078,

@@ -40,6 +40,27 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   proven by `script.eval player` -> `00000014`, type 59 (S-02a).
 - xNVSE `NVSEConsoleInterface::RunScriptLine2` returns **true for an unknown command**: no error signal from the
   console path. `CompileExpression` does fail (returns null) on bad syntax. A cached expression evaluates in ~9 us.
+- **`script.eval` compiles and then runs the expression** (`stage/vaultstage/src/plugin.cpp:320-327`: `SehCompile`,
+  then `SehCall`). There is no compile-only check: an eval of `player.Kill` kills the player. Found 2026-12-01 by the
+  bench's kit-probe, which ran its whole list on the player (Kill, Resurrect, Disable, Enable, MarkForDelete, tdetect,
+  AddItem, ...); the player came out alive, enabled, 200 health.
+- **A runtime ref written as hex (`FF00131C.SetRestrained 1`) does not compile in an expression**; it needs
+  `(BuildRef 255 4892)`. The console path (`script.run`) takes the hex form. (B-01 selftest, 2026-12-01.)
+- **Known to the compiler (kit-probe 2026-12-01, VaultStage 0.5.0):** StopCombat, ResetHealth, EvaluatePackage,
+  SetRestrained, SetActorAlpha, AddItem, EquipItem, AddScriptPackage, `set GameHour to`, ForceWeather,
+  ReleaseWeatherOverride, tdetect, SetForceSneak, SetForceRun, GetDetectionValue, GetActorLightAmount,
+  GetActorProcessingLevel, GetHeadingAngle, Disable, Enable, MarkForDelete, Kill, Resurrect, GetDisabled, GetDead,
+  GetRestrained, GetAV, PlayIdle, StartConversation. **Not known:** SetCameraTranslate, FireWeapon (with these
+  arguments).
+- **An NPC's detection record of another NPC uses engine levels** (B-01 selftest, 2026-12-01): two settlers 414
+  apart in sight, the subject's record of the stimulus read level 3, value 103, believed position 0 off. The
+  player's records stayed at level 0 even while detected (2026-11-30), so level 0 is a player-record quirk, not a
+  broken reader. NPC-to-NPC detection worked with the bench's `tdetect` set (its real state was uncertain that run).
+- **`SetForceSneak 0` did not stand a sneaking NPC back up** (B-01 sneak run, 2026-12-01): after `SetForceSneak 1`,
+  `IsSneaking` stayed 1 through 20 later arms that sent `SetForceSneak 0`. A held (`SetRestrained`) actor; untested
+  without the hold.
+- **A detection record's stamp is game time in seconds of the last sighting**; it stops when sight is lost, and the
+  believed position freezes with it (B-01 memory run).
 
 - **Raycast from a script expression (2026-11-27):** JIP LN 57.30 `GetP2PRayCastRange x1 y1 z1 x2 y2 z2 [layer]`
   (source `functions_jip/jip_fn_miscellaneous.h`, `Cmd_GetP2PRayCastRange_Execute`: default layer 6; returns the
