@@ -14,10 +14,24 @@ $runner = Join-Path $PSScriptRoot "agent-runner.ps1"
 $env:TOWER_SUPERVISED = "1"
 $host.UI.RawUI.WindowTitle = "NV Tower (supervisor) - close to stop Tower"
 
+function Say($msg, $color = "Gray") { Write-Host ("{0}  {1}" -f (Get-Date -Format HH:mm:ss), $msg) -ForegroundColor $color }
+
+# One supervisor at a time. On 2026-11-29 two were started 4 s apart (one by an agent, one by the host). The second
+# couldn't get port 7078, crash-looped into safe mode every few minutes, and both job runners wrote runner.json at
+# once ("Stream was not readable"). It could also have killed the first one's Tower (the port check below). The
+# mutex is held until this window closes.
+$created = $false
+$script:single = New-Object System.Threading.Mutex($true, "Local\nv-shelter-tower-supervisor", [ref]$created)
+if (-not $created) {
+    Say "Tower is already running under another supervisor window. Use that one (or open http://localhost:7078)." Yellow
+    Say "This window closes in 8 s." DarkGray
+    Start-Sleep -Seconds 8
+    exit 0
+}
+
 function Refresh-Path {
     $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 }
-function Say($msg, $color = "Gray") { Write-Host ("{0}  {1}" -f (Get-Date -Format HH:mm:ss), $msg) -ForegroundColor $color }
 
 # An older Tower (e.g. started by the job runner) may still hold the port: stop it, but only if it is ours.
 $old = Get-NetTCPConnection -LocalPort 7078 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1

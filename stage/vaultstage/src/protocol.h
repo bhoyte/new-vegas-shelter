@@ -12,7 +12,20 @@
 namespace vs {
 
 constexpr int kProtocol = 3;
-constexpr const char* kVersion = "0.4.0";  // 0.2.0 script.run/eval; 0.3.0 input.watch -> input.key; 0.4.0 npc.detection
+// 0.2.0 script.run/eval; 0.3.0 input.watch -> input.key; 0.4.0 npc.detection;
+// 0.5.0 world events from JohnnyGuitar's plugin messages (npc.said, world.subtitle, actor.dying, actor.process)
+constexpr const char* kVersion = "0.5.0";
+
+// 0.5.0: something happened in the world (JohnnyGuitarNVSE messages, plugin.cpp). Strings are copied when the
+// message arrives; the event is written on the next main-loop frame.
+struct WorldEvent {
+  enum Kind { Said, Subtitle, Dying, Process } kind = Said;
+  std::string text, voice;        // Said: the response text and voice file; Subtitle: the text
+  int emotion = 0, emotionValue = 0, response = 0;  // Said
+  unsigned form = 0;              // Said: the dialogue partner (0 = unknown); Subtitle: the target; Dying/Process: the actor
+  float x = 0, y = 0, z = 0;      // Subtitle: where the line comes from
+  int oldLevel = 0, newLevel = 0; // Process
+};
 
 // The game side of script.run / script.eval (plugin.cpp: xNVSE console + script interfaces; tests: a fake).
 struct EvalResult {
@@ -65,6 +78,8 @@ class Stage {
   std::string hello();
   // Envelope {"ev","n","boot","t","ts", ...fields}; fields is a JSON object body without braces (may be empty).
   std::string event(const std::string& ev, const std::string& fields = "");
+  // 0.5.0: one world event as an event line (npc.said / world.subtitle / actor.dying / actor.process).
+  std::string world(const WorldEvent& w);
 
   ScriptHost scripts;  // empty = script.* refused ("unsupported")
   std::vector<std::string> watchKeys;  // input.watch: names to report as input.key while the game has focus

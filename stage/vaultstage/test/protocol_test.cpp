@@ -201,6 +201,31 @@ int main() {
     CHECK(ld.getStr("err") == "loading");
   }
 
+  {  // 0.5.0 world events
+    vs::Stage ws("w0r1d000", vs::Clock{[&] { return now; }, [&] { return since; }});
+    auto parse = [](const std::string& s) { json::Value v; CHECK(json::Parser(s).parse(v)); return v; };
+    vs::WorldEvent w;
+    w.kind = vs::WorldEvent::Said; w.text = "Name's Chet. \"Welcome\"\nto my store."; w.voice = "sound\\voice\\falloutnv.esm\\maleold01\\x.ogg";
+    w.emotion = 1; w.emotionValue = 50; w.response = 2; w.form = 0x104C79;
+    json::Value s = parse(ws.world(w));
+    CHECK(s.getStr("ev") == "npc.said" && s.getStr("text") == w.text && s.getStr("voice") == w.voice);
+    CHECK(s.getNum("emotion") == 1 && s.getNum("emotion_value") == 50 && s.getNum("response") == 2 && s.getStr("speaker") == "00104C79");
+    w.form = 0;
+    CHECK(parse(ws.world(w)).get("speaker")->type == json::Value::Null);
+    vs::WorldEvent t;
+    t.kind = vs::WorldEvent::Subtitle; t.text = "Stay out of trouble."; t.form = 0x14; t.x = -71000.5f; t.y = 3000.f;
+    t.z = std::numeric_limits<float>::quiet_NaN();
+    json::Value st = parse(ws.world(t));
+    CHECK(st.getStr("ev") == "world.subtitle" && st.getStr("target") == "00000014" && st.get("pos")->arr.size() == 3 &&
+          st.get("pos")->arr[0].num == -71000.5 && st.get("pos")->arr[2].type == json::Value::Null);
+    vs::WorldEvent d; d.kind = vs::WorldEvent::Dying; d.form = 0x11D58B;
+    CHECK(parse(ws.world(d)).getStr("ev") == "actor.dying" && parse(ws.world(d)).getStr("form_id") == "0011D58B");
+    vs::WorldEvent p; p.kind = vs::WorldEvent::Process; p.form = 0x104C80; p.oldLevel = 1; p.newLevel = 0;
+    json::Value pv = parse(ws.world(p));
+    CHECK(pv.getStr("ev") == "actor.process" && pv.getNum("old") == 1 && pv.getNum("new") == 0);
+    CHECK(pv.getNum("n") == 6);  // numbered with every other event (said x2, subtitle, dying x2, process)
+  }
+
   std::printf("protocol_test: %d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

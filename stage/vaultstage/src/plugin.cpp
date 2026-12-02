@@ -3,7 +3,8 @@
 // Threads (AGENTS.md rule 4, ADR-003): the IO thread (bridge.cpp) touches files only. Everything else,
 // including every future game-object call, runs in OnMainGameLoop, which xNVSE calls on the game's main
 // thread once per frame (kMessage_MainGameLoop, PluginAPI.h:271). Game memory is read in two places only, both
-// with cited offsets in nvse_abi.h and inside __try: TESForm id/type (S-02a) and detection records (0.4.0).
+// with cited offsets in nvse_abi.h and inside __try: TESForm id/type (S-02a) and detection records (0.4.0). 0.5.0 also
+// listens to JohnnyGuitarNVSE's plugin messages (dialogue lines, subtitles, deaths, process changes).
 
 #include <windows.h>
 
@@ -79,6 +80,110 @@ void SetState(const char* s) {
   g_bridge.log(std::string("state ") + s);
 }
 
+// ---- 0.5.0: world events from JohnnyGuitar's plugin messages (nvse_abi.h kJG_*) -------------------------------
+// JohnnyGuitar calls us from inside game code (dialogue menu update, HUD subtitles, AI), on the main thread. We only
+// copy the data (in __try: the pointers are the game's) into a small queue under its own lock and return; the
+// MainGameLoop drain writes the events. Never take g_emitM here: a script.run inside the drain (which holds it) can
+// start dialogue and land us back here on the same thread. Lock order: g_emitM, then g_worldM.
+std::mutex g_worldM;
+std::vector<vs::WorldEvent> g_world;
+constexpr size_t kMaxWorld = 256;
+unsigned g_worldDropped = 0;
+bool g_dialogueSpeakerWanted = false;  // a Said waits for its speaker (read in the drain: GetMenuTargetRef 1009)
+
+int SehCopyStr(const char* s, char* out, int cap) {
+  __try {
+    int i = 0;
+    if (s) for (; i < cap - 1 && s[i]; i++) out[i] = s[i];
+    out[i] = 0;
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { out[0] = 0; return (int)GetExceptionCode(); }
+}
+int SehFormId(const void* form, unsigned* id) {
+  __try { *id = form ? *(const unsigned*)((const char*)form + kTESForm_FormID) : 0; return 0; }
+  __except (EXCEPTION_EXECUTE_HANDLER) { *id = 0; return (int)GetExceptionCode(); }
+}
+int SehCopyBytes(const void* src, void* dst, size_t n) {
+  __try { memcpy(dst, src, n); return 0; }
+  __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+
+void OnJohnny(NVSEMessagingInterface::Message* msg) {
+  if (!msg || !msg->data) return;
+  vs::WorldEvent w;
+  static char buf[2048];
+  int ex = 0;
+  bool good = false;
+  switch (msg->type) {
+    case kJG_OnNPCResponse: {
+      JG_NPCResponseData d{};
+      if (msg->dataLen != sizeof d || (ex = SehCopyBytes(msg->data, &d, sizeof d))) break;
+      w.kind = vs::WorldEvent::Said; good = true;
+      w.emotion = (int)d.emotionId; w.emotionValue = (int)d.emotionValue; w.response = (int)d.responseNumber;
+      ex = SehCopyStr(d.text, buf, sizeof buf); w.text = buf;
+      if (!ex) { ex = SehCopyStr(d.voicePath, buf, sizeof buf); w.voice = buf; }
+      break;
+    }
+    case kJG_OnGeneralSubtitle: {
+      JG_GeneralSubtitleData d{};
+      if (msg->dataLen != sizeof d || (ex = SehCopyBytes(msg->data, &d, sizeof d))) break;
+      w.kind = vs::WorldEvent::Subtitle; good = true;
+      w.x = d.x; w.y = d.y; w.z = d.z;
+      ex = SehCopyStr(d.text, buf, sizeof buf); w.text = buf;
+      if (!ex) ex = SehFormId(d.target, &w.form);
+      break;
+    }
+    case kJG_OnDying:  // data is the Actor* itself
+      w.kind = vs::WorldEvent::Dying; good = true;
+      ex = SehFormId(msg->data, &w.form);
+      break;
+    case kJG_OnPLChange: {
+      JG_ProcessLevelChangeData d{};
+      if (msg->dataLen != sizeof d || (ex = SehCopyBytes(msg->data, &d, sizeof d))) break;
+      w.kind = vs::WorldEvent::Process; good = true;
+      w.oldLevel = (int)d.oldLevel; w.newLevel = (int)d.newLevel;
+      ex = SehFormId(d.actor, &w.form);
+      break;
+    }
+    default: return;
+  }
+  std::lock_guard<std::mutex> g(g_worldM);
+  if (ex || !good) { g_worldDropped++; return; }  // a bad read, or a data size we don't know
+  if (g_world.size() >= kMaxWorld) { g_worldDropped++; return; }
+  if (w.kind == vs::WorldEvent::Said) g_dialogueSpeakerWanted = true;
+  g_world.push_back(std::move(w));
+}
+
+bool EvalElement(const std::string& expr, Element& r, bool* ok, std::string& err);  // below
+int SehReadForm(const void* form, unsigned* id, int* type);                         // below
+
+// Main thread, inside OnMainGameLoop (g_emitM held): write the queued world events.
+void DrainWorld() {
+  std::vector<vs::WorldEvent> batch;
+  unsigned dropped = 0;
+  bool wantSpeaker = false;
+  {
+    std::lock_guard<std::mutex> g(g_worldM);
+    if (g_world.empty() && !g_worldDropped) return;
+    batch.swap(g_world);
+    dropped = g_worldDropped; g_worldDropped = 0;
+    wantSpeaker = g_dialogueSpeakerWanted; g_dialogueSpeakerWanted = false;
+  }
+  unsigned speaker = 0;
+  if (wantSpeaker && g_stage->scripts.eval) {  // the dialogue partner: JIP GetMenuTargetRef 1009 (DialogMenu::partnerRef)
+    Element r{};
+    bool ok = false;
+    std::string err;
+    int type = 0;
+    if (EvalElement("GetMenuTargetRef 1009", r, &ok, err) && ok && r.type == 2 && r.form) SehReadForm(r.form, &speaker, &type);
+  }
+  for (auto& w : batch) {
+    if (w.kind == vs::WorldEvent::Said) w.form = speaker;
+    g_bridge.pushEvent(g_stage->world(w));
+  }
+  if (dropped) g_bridge.log("world events: " + std::to_string(dropped) + " dropped (queue full or a bad read)");
+}
+
 void OnMainGameLoop() {
   if (!g_stage) return;
   std::lock_guard<std::mutex> g(g_emitM);
@@ -97,6 +202,7 @@ void OnMainGameLoop() {
   std::string line;
   for (int k = 0; k < kMaxCommandsPerFrame && g_bridge.popCommand(line); k++)
     for (auto& e : g_stage->onCommand(line)) g_bridge.pushEvent(std::move(e));
+  DrainWorld();
   // Watched keys (input.watch): report a press (up -> down) while the game is the front window. Win32 only, no game memory.
   {
     static std::map<int, bool> down;
@@ -147,6 +253,10 @@ void Stop(const char* why) {
 void OnMessage(NVSEMessagingInterface::Message* msg) {
   switch (msg->type) {
     case NVSEMessagingInterface::kMessage_MainGameLoop: OnMainGameLoop(); break;
+    case NVSEMessagingInterface::kMessage_PostLoad:  // every plugin is loaded now, so the sender can be found by name
+      g_bridge.log(std::string("JohnnyGuitar world events: ") +
+                   (g_msg->RegisterListener(g_handle, kJohnnySender, OnJohnny) ? "listening" : "NOT available (JohnnyGuitarNVSE not loaded?)"));
+      break;
     case NVSEMessagingInterface::kMessage_PreLoadGame: SetState("LOADING"); break;
     case NVSEMessagingInterface::kMessage_PostLoadGame:
       // the bool is passed as the pointer value itself: Dispatch_Message(..., (void*)bLoadSucceeded, 1, ...)
@@ -330,7 +440,7 @@ extern "C" {
 bool NVSEPlugin_Query(const NVSEInterface* nvse, PluginInfo* info) {
   info->infoVersion = PluginInfo::kInfoVersion;
   info->name = "VaultStage";
-  info->version = 4;  // 0.4.0
+  info->version = 5;  // 0.5.0
   if (nvse->isEditor) return false;  // game only
   if (nvse->runtimeVersion != RUNTIME_VERSION_1_4_0_525) return false;  // the decomp's and our pinned exe
   if (nvse->isNogore) return false;

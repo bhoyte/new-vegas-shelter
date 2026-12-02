@@ -123,12 +123,55 @@ logger recorded the player and the three nearest NPCs. The log is in `.agent/out
    ("blue vault jumpsuit, yellow 21 on the back"). Same for NPCs' own outfits.
 2. **What it saw you do:** we have the facts (weapon drawn, sneaking, entered a building, talked to Chet). We still
    need to tie each one to the NPCs that detected the player at that moment, and keep them as that NPC's memories.
-3. **What was said:** the dialogue topic and response text aren't read yet. Find a JIP, JohnnyGuitar or ShowOff
-   dialogue reader or event, or go to plugin work.
+3. **What was said:** proven with VaultStage 0.5.0: the NPC's lines, word for word, with the speaker (events spike below). The player's side isn't captured yet.
 4. **Hearing:** the schoolhouse gunfight. Did anyone outside hear it? That needs the plugin (detection events),
    above.
 5. **Memory that lasts:** each NPC keeps facts by itself: "last saw the Courier at 10:20, by the store, gun out".
    This is MOSS-ZETA's slow loop: update only when something changes, and treat "nothing new" as a normal answer.
+
+## Events spike: what was said (VaultStage 0.5.0, built 2026-11-29, proven 20:41)
+The question: can Tower get each dialogue line, who said it and how, without an ESP or a hook of our own?
+- **The route found:**
+  - JohnnyGuitar NVSE 5.28 already hooks the engine where an NPC's response is shown (`0x7630FD`) and where the
+    HUD shows a subtitle (`0x7052B8`).
+  - It sends every one of its events to other plugins as an NVSE plugin message (`JohnnyMessageData.hpp`, the same
+    at tag 5.28 and on master).
+  - Those hooks are installed at load, whether or not a script listens.
+  - So VaultStage only subscribes to the "JohnnyGuitarNVSE" messages, after every plugin has loaded (xNVSE won't
+    register a listener for a plugin that isn't loaded yet). That's ADR-004 rung 3, but with no offsets and no hooks
+    of our own.
+- **What comes through** (`stage-protocol.md`):
+  - `npc.said`: the response text, voice file, emotion and its value, the line number, and the speaker. The speaker
+    is JIP `GetMenuTargetRef 1009`, the dialogue menu's partner, read on the next frame.
+  - `world.subtitle`: an ambient line shown as a subtitle, with where it came from. Tower names the nearest
+    processed actor as the probable speaker.
+  - `actor.dying`.
+  - `actor.process`: an actor starts or stops having its senses run.
+- **Safety:**
+  - The callback only copies the data, inside `__try`, into a queue of at most 256 entries, and returns. Events are
+    written on the next main-loop frame.
+  - It never takes the event lock, because a `script.run` inside the command drain could start dialogue and call
+    back into it on the same thread.
+  - Data of an unexpected size is dropped and logged.
+- **Tower:** `tower/src/world-events.ts` keeps the last 500 entries with names, appends each to
+  `tower/data/world-events.jsonl`, and serves them through the `world_events` tool.
+- **The other routes, kept for later:**
+  - xNVSE `CompileScript` compiles script files from `Data\NVSE\user_defined_functions\` while the game runs, so
+    any script event handler (JIP `SetOnDialogTopicEventHandler`, JohnnyGuitar's `SetOn*EventHandler`, xNVSE
+    `SetEventHandler`) can be used without an ESP.
+  - ShowOff `TopicInfoGetResponseStrings` reads every line of a topic info.
+- **Proven 2026-11-29 20:41 (host talked to Easy Pete):** every line came through word for word, in order, with
+  the speaker named. For example:
+  > Easy Pete: "Howdy. What can Easy Pete do for you?"
+  > Easy Pete: "The one in the fancy suit seemed to be calling the shots, that's as much as I know. …"
+  - Every line so far is emotion 0 (neutral) at value 50.
+  - On load, `actor.process` fired once for every actor near the player (3 → 0 outside, 3 → 2 for people
+    indoors).
+  - No subtitle and no death came through yet: nobody muttered a line and nobody died.
+  - No exceptions and nothing dropped (`vaultstage.log`).
+  - Tower now reloads `world-events.jsonl` when it starts; a restart at 20:44 kept every line.
+- **Not captured yet:** what the player chose to say (the topic). JohnnyGuitar sends only the NPC's side. JIP
+  `SetOnDialogTopicEventHandler` works per topic, so it would need the runtime-compiled script route above.
 
 ## How it was built (VaultStage 0.4.0, 2026-11-28)
 The "it last saw you by the truck" data, the best single lever for believable NPC talk. Script can't read it, so

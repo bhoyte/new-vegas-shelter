@@ -48,6 +48,10 @@ is also sent as a `stage.state {state}` event.
 | `hb` | `state`, `room?`, `mission_id?`, `alive?`, `fps`, `last_seq`, `err?`; **`stalled_ms`** only on IO-thread keepalives sent while the main loop is silent (loading screen or hang; fps 0). Tower: alive; `stalled_ms >= 20000` = `stage.stalled` (S-01) |
 | `stage.state` | `state` (on every change) |
 | `stage.bye` | `why` (`exit`, `qqq`): a normal quit; a kill or crash leaves none |
+| `npc.said` (0.5.0) | `text`, `voice` (the voice file path), `emotion` (GECK order: 0 neutral, 1 anger, 2 disgust, 3 fear, 4 sad, 5 happy, 6 surprise, 7 pained), `emotion_value`, `response` (line number in the info), `speaker` (the dialogue partner, JIP `GetMenuTargetRef 1009`, or null). From JohnnyGuitar's `OnNPCResponse` plugin message |
+| `world.subtitle` (0.5.0) | `text`, `target` (form id or null, "usually the player"), `pos` [x,y,z] (where the line comes from). JohnnyGuitar `OnGeneralSubtitle` |
+| `actor.dying` (0.5.0) | `form_id`. JohnnyGuitar `OnDying` |
+| `actor.process` (0.5.0) | `form_id`, `old`, `new` (process level; 0 = high). JohnnyGuitar `OnProcessLevelChange` |
 | `room.ready` | `room`, `ms` (prep time, must fit inside the close-up) |
 | `mission.ready` / `mission.live` | `mission_id` |
 | `mission.tick` (2 Hz while live) | `f[] {u user, hp, k kills, d downed}`, `objective {progress}` |

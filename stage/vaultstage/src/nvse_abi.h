@@ -149,6 +149,22 @@ constexpr unsigned kDet_Location = 0x0C;  // NiPoint3 detectedLocation: where it
 constexpr unsigned kDet_Time = 0x18;      // float fTimeStamp (clock not identified yet)
 constexpr unsigned kDet_InLOS = 0x1E;     // bool inLOS
 
+// ---- 0.5.0: JohnnyGuitar NVSE's plugin messages (a published interface, not engine memory) ----------------------
+// JohnnyGuitarNVSE (plugin name in nvse.log: "JohnnyGuitarNVSE", version 528) Dispatch()es every one of its events
+// to all listeners: JG/events/JohnnyMessageData.hpp, identical at tag 5.28 and on master (checked 2026-11-29).
+// The hooks behind NPCResponse (0x7630FD) and GeneralSubtitle (0x7052B8) are installed unconditionally at load
+// (JG/events/JohnnyEvents.cpp at 5.28, lines 692-695), so no script handler is needed for the messages to flow.
+constexpr const char* kJohnnySender = "JohnnyGuitarNVSE";
+enum : UInt32 {  // JG_NVSE_MESSAGE_ID: JG_EVENT_BASE = 10000, then in order
+  kJG_OnDying = 10001,          // data: Actor*
+  kJG_OnPLChange = 10017,       // data: ProcessLevelChangeData
+  kJG_OnNPCResponse = 10022,    // data: NPCResponseData
+  kJG_OnGeneralSubtitle = 10023 // data: GeneralSubtitleData
+};
+struct JG_ProcessLevelChangeData { void* actor; UInt32 oldLevel; UInt32 newLevel; };
+struct JG_NPCResponseData { UInt32 emotionId; UInt32 emotionValue; UInt32 responseNumber; const char* text; const char* voicePath; };
+struct JG_GeneralSubtitleData { const char* text; void* target; float x, y, z; };  // target "usually the player"
+
 struct PluginInfo {  // PluginAPI.h:1306-1316
   enum : UInt32 { kInfoVersion = 1 };
   UInt32 infoVersion;

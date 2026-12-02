@@ -6,9 +6,12 @@ import * as path from "node:path";
 import { Toolbox, ToolError, type Game, type Tool, evalNum, evalStr, evalForm, refExpr, refsNear, formTypeName } from "./tools.ts";
 import type { Vault } from "./vault.ts";
 import { perceive, describe, scene, navNearest, procedureName } from "./perception.ts";
+import { line as worldLine, type WorldLog, type WorldEntry } from "./world-events.ts";
 
 export interface Deps {
   game: Game;
+  /** What NPCs said, overheard lines, deaths (VaultStage 0.5.0). Optional so tests can leave it out. */
+  world?: WorldLog;
   gameUp(): boolean;
   stage(): Record<string, unknown>;
   brief(): string;
@@ -194,6 +197,25 @@ export function buildTools(d: Deps): Toolbox {
         return { text: r ? `navmesh ${r.dist} away at ${r.point.x}, ${r.point.y}, ${r.point.z}` : `no navmesh within ${a.max}`, data: { found: !!r, ...(r ?? {}) } as any };
       },
     }),
+    {
+      name: "world_events", title: "What was said and what happened", scope: "host", readOnly: true,
+      input: {
+        type: "object",
+        properties: {
+          limit: { type: "integer", minimum: 1, maximum: 200, default: 30 },
+          kinds: { type: "array", items: { type: "string", enum: ["said", "subtitle", "dying", "process"] }, description: "Default: said, subtitle, dying" },
+        },
+        additionalProperties: false,
+      },
+      description: "Recent world events, oldest first, since Tower started: dialogue lines NPCs said (text, emotion, the speaker), subtitled lines overheard nearby (with the nearest actor to where they came from), deaths, and actors entering or leaving full processing. Needs VaultStage 0.5.0 (JohnnyGuitar's plugin messages); an older plugin sends none.",
+      run: async (a) => {
+        if (!d.world) throw new ToolError("this Tower has no world log");
+        const kinds = (Array.isArray(a.kinds) && a.kinds.length ? a.kinds : ["said", "subtitle", "dying"]) as WorldEntry["kind"][];
+        const list = d.world.recent(a.limit ?? 30, kinds);
+        const text = list.length ? list.map(worldLine).join("\n") : "nothing yet (VaultStage 0.5.0 sends these; talk to someone)";
+        return { text, data: { events: list } as any };
+      },
+    },
 
     // ---- camera ----
     {

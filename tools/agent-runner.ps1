@@ -85,7 +85,8 @@ while ((Get-Date) -lt $until) {
     # heartbeat
     $running = @($jobs.Keys) -join ","
     $hb = '{"label":"' + $Label + '","pid":' + $PID + ',"started":"' + $started.ToString("s") + '","now":"' + (Get-Date).ToString("s") + '","running":"' + $running + '"}'
-    Set-Content -Path (Join-Path $agent "runner.json") -Value $hb
+    # best effort: a reader (Tower) may have the file open for a moment
+    try { Set-Content -Path (Join-Path $agent "runner.json") -Value $hb -ErrorAction Stop } catch { }
 
     Start-Sleep -Milliseconds 1000
 }

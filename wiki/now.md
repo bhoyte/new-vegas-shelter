@@ -277,6 +277,32 @@
   - `-PrintScreen` keeps the old way. Why the key stopped working isn't known.
   - It's used by F11 marks, `game_screenshot` and the tour logger.
 
+## 2026-11-29: events spike, what was said (host: "Events spike first")
+- **VaultStage 0.5.0 built, not installed yet.** It listens to JohnnyGuitar's plugin messages and sends
+  `npc.said` (text, emotion, speaker), `world.subtitle`, `actor.dying` and `actor.process`. It uses no offsets and no
+  hooks of our own ([`perception.md`](perception.md), events spike). Protocol tests: 80 passed.
+- Tower: `world-events.ts` and the `world_events` tool. Tower was restarted through `/api/ops/restart`; the tool
+  answers "nothing yet".
+- **Host, to prove it:**
+  1. Quit the game.
+  2. Run `tools\install-vaultstage.ps1`.
+  3. Start the game and load the save.
+  4. Talk to Chet or Easy Pete.
+- 20:28: the host installed it. `vaultstage.log`: "JohnnyGuitar world events: listening".
+- **Proven 20:41:** talking to Easy Pete, every line came through word for word, with the speaker named
+  (`world_events`). Tower now reloads its world log on start, and a restart kept every line. The player's chosen topic
+  isn't captured yet.
+- **Tower windows piling up, and a red supervisor window (host):**
+  - Two supervisors had run since 14:58, one started by me and one by the host 4 s later. The second couldn't get
+    port 7078, went into safe mode every few minutes, and both job runners wrote `runner.json` at once ("Stream was
+    not readable"). I stopped the second.
+  - Fixes:
+    - `tower-supervisor.ps1` holds a named mutex; a second copy says so and closes.
+    - `agent-runner.ps1` writes `runner.json` best effort.
+    - Tower waits 10 s after the game connects before opening its window. Right after a restart it used to open one
+      before the existing window had reconnected, so every restart left another window.
+  - The running supervisor still runs the old script until it's next started.
+
 ## Waiting on the host
 1. ~~OneDrive and the game folder~~ Done 2026-11-28: OneDrive folder removed. Host: restart Steam (or sign out), then
    open DaVinci Resolve once to check it finds its media and projects.

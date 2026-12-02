@@ -26,6 +26,31 @@ std::string Stage::event(const std::string& ev, const std::string& fields) {
   return o + "}";
 }
 
+std::string Stage::world(const WorldEvent& w) {
+  auto hex = [](unsigned id) {
+    if (!id) return std::string("null");
+    char b[16];
+    std::snprintf(b, sizeof b, "\"%08X\"", id);
+    return std::string(b);
+  };
+  auto fnum = [](float f) { return f == f && f < 3e38f && f > -3e38f ? json::num(f) : std::string("null"); };
+  switch (w.kind) {
+    case WorldEvent::Said:
+      return event("npc.said", "\"text\":" + json::quote(w.text) + ",\"voice\":" + json::quote(w.voice) +
+                                   ",\"emotion\":" + std::to_string(w.emotion) + ",\"emotion_value\":" +
+                                   std::to_string(w.emotionValue) + ",\"response\":" + std::to_string(w.response) +
+                                   ",\"speaker\":" + hex(w.form));
+    case WorldEvent::Subtitle:
+      return event("world.subtitle", "\"text\":" + json::quote(w.text) + ",\"target\":" + hex(w.form) + ",\"pos\":[" +
+                                         fnum(w.x) + "," + fnum(w.y) + "," + fnum(w.z) + "]");
+    case WorldEvent::Dying: return event("actor.dying", "\"form_id\":" + hex(w.form));
+    case WorldEvent::Process:
+      return event("actor.process", "\"form_id\":" + hex(w.form) + ",\"old\":" + std::to_string(w.oldLevel) +
+                                        ",\"new\":" + std::to_string(w.newLevel));
+  }
+  return event("world.unknown");
+}
+
 std::string Stage::ack(const std::string& sid, long long seq, const std::string& cmd, bool ok, const std::string& err,
                        const std::string& dataJson) {
   std::string f = "\"sid\":" + json::quote(sid) + ",\"seq\":" + std::to_string(seq) + ",\"cmd\":" + json::quote(cmd) +

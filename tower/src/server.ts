@@ -22,6 +22,8 @@ import { ChatHub, type ChatMode } from "./chathub.ts";
 import { Vault, RULES, PACKAGES, JOBS, type MissionEnd, type Special } from "./vault.ts";
 import { Desk, HOW_TO } from "./desk.ts";
 import { buildTools } from "./tower-tools.ts";
+import { WorldLog, isWorldEvent } from "./world-events.ts";
+import type { Game } from "./tools.ts";
 import { handleMcp } from "./mcp.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -322,10 +324,19 @@ function watchKeys() {
 }
 
 // ---- stage events -------------------------------------------------------------------------------
+/** The game, through VaultStage: script.eval / script.run (S-02a), npc.detection (0.4.0). */
+const game: Game = {
+  eval: (expr) => link.send("script.eval", { expr }, { timeoutMs: 5000 }) as any,
+  run: (line) => link.send("script.run", { line }, { timeoutMs: 5000 }),
+  detection: (expr) => link.send("npc.detection", { expr }, { timeoutMs: 5000 }) as any, // VaultStage 0.4.0+
+};
+/** What NPCs said, overheard lines, deaths (VaultStage 0.5.0, JohnnyGuitar messages): world-events.ts. */
+const world = new WorldLog(game, path.join(DATA_DIR, "world-events.jsonl"));
 const stageState = () => (link.lastHb?.state as string | undefined) ?? (link.installed ? "UNKNOWN" : "NOT_INSTALLED");
 link.on("event", (e: StageEvent) => {
   pushFeed(e);
   rec.onEvent(e);
+  if (isWorldEvent(e.ev)) world.onEvent(e).catch(() => {});
   if (e.ev === "mission.end") {
     try {
       desk.applyEnd(e as unknown as MissionEnd, Date.now());
@@ -369,8 +380,13 @@ link.on("stage.lost", (x: { sinceMs: number; bye: string | null }) => {
 link.on("stage.found", (e: StageEvent) => {
   alert("info", `stage connected (state ${e.state})`);
   handshake();
-  // pop the control window open when the game connects and nobody is watching Tower (host pref)
-  if (PREFS.openOnStage && clients.size === 0 && Date.now() - lastWindowOpen > 60_000) openWindow(localUrl());
+  // Pop the control window open when the game connects and nobody is watching Tower (host pref). Wait first: right
+  // after a Tower restart the game is found within a second, before the window that is already open has
+  // reconnected (EventSource retries after ~3 s), and opening at once left a new window on every restart (host,
+  // 2026-11-29: "they'll pile up").
+  if (PREFS.openOnStage) setTimeout(() => {
+    if (PREFS.openOnStage && clients.size === 0 && link.stageAlive && Date.now() - lastWindowOpen > 60_000) openWindow(localUrl());
+  }, 10_000);
   if (obs.cardUp && obs.cfg.auto && e.state === "VAULT") obs.cardOff("the stage is back in the Vault").catch((er) => alert("warn", "OBS: " + String(er.message ?? er)));
 });
 link.on("stage.stalled", (x: { stalledMs: number; state: string }) => {
@@ -443,11 +459,8 @@ async function feedSince(since: number, waitS: number) {
   return { last: feedSeq, events: feed.filter((x) => x.seq > since) };
 }
 const tools = buildTools({
-  game: {
-    eval: (expr) => link.send("script.eval", { expr }, { timeoutMs: 5000 }) as any,
-    run: (line) => link.send("script.run", { line }, { timeoutMs: 5000 }),
-    detection: (expr) => link.send("npc.detection", { expr }, { timeoutMs: 5000 }) as any, // VaultStage 0.4.0+
-  },
+  game,
+  world,
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
   brief: () => brief(),
