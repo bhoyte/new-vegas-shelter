@@ -5,7 +5,7 @@ as we need them, the way cp2077-live went from a 1v1 duel to autonomous content.
 (OpenRouter, Hugging Face). This spike feeds S-10 (defenders noticing attackers) and S-15 (memories built only from
 what the records showed) in [`roadmap.md`](../roadmap.md). A notebook entry, not a contract.
 
-**Status: P0 green in game (2026-12-01); batteries 1 and 2 run.** Proven: sight ladder, memory freeze, view cone, light. Open: sneak (the stimulus won't crouch), occlusion, hearing, social, threat.
+**Status: P0 green in game (2026-12-01); batteries 1 and 2 run.** Proven: sight ladder, memory freeze, view cone, light. Sneak answered 2026-12-02 and the sight model is now a formula ([`detection-formula.md`](../detection-formula.md)). Open: hearing (sound-level values), occlusion beyond line of sight, social, threat.
 
 ## The idea
 - **Two roles, two NPCs.** The *subject* perceives; the *stimulus* is what it perceives. Both are spawned copies of

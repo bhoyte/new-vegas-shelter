@@ -16,6 +16,8 @@ function fakeGame() {
   let next = 0x800;
   const lines: string[] = [];
   const state = new Map<string, { disabled?: boolean; dead?: boolean }>();
+  const baseOf = new Map<string, string>(); // runtime ref -> base editor id; base forms evaluate to "BASE:<editor id>"
+  const form = (id: string) => ({ ok: true, data: { us: 1, type: "form", form_id: id, form_type: 0x2a } as EvalData });
   const idOf = (e: string) => {
     if (e === "player") return "00000014";
     const m = e.match(/\(BuildRef (\d+) (\d+)\)/);
@@ -32,8 +34,11 @@ function fakeGame() {
         const pl = actors.get(idOf(m[1]!))!, f = forward(pl.h);
         actors.set(id, { x: pl.x + f.x * Number(m[3]), y: pl.y + f.y * Number(m[3]), z: pl.z, h: 0 });
         state.set(id, {});
+        baseOf.set(id, m[2]!);
         return { ok: true, data: { us: 1, type: "form", form_id: id, form_type: 0x3b } as EvalData };
       }
+      if ((m = x.match(/^(.+)\.GetBaseObject$/))) { const b = baseOf.get(idOf(m[1]!)); return b ? form(`BASE:${b}`) : { ok: false, err: "no" }; }
+      if (/^[A-Za-z]\w*$/.test(x) && x !== "player") return form(`BASE:${x}`);
       if ((m = x.match(/^GetName (\(BuildRef \d+ \d+\))$/))) return { ok: true, data: { us: 1, type: "string", str: "Goodsprings Settler" } as EvalData };
       if ((m = x.match(/^(.+)\.GetPos ([XYZ])$/))) { const a = actors.get(idOf(m[1]!)); return a ? num(m[2] === "X" ? a.x : m[2] === "Y" ? a.y : a.z) : { ok: false, err: "no" }; }
       if ((m = x.match(/^(.+)\.GetAngle Z$/))) { const a = actors.get(idOf(m[1]!)); return a ? num(a.h) : { ok: false, err: "no" }; }
@@ -53,6 +58,7 @@ function fakeGame() {
     },
     async run(l) {
       lines.push(l);
+      if (/^\w+\.MarkForDelete$/.test(l)) baseOf.delete(l.split(".")[0]!.toUpperCase());
       const k = l.match(/^(\w+)\.(Disable|Enable|MarkForDelete|Kill|Resurrect)\b/);
       if (k) {
         const id = k[1]!.toUpperCase(), st = state.get(id) ?? {};
@@ -168,6 +174,27 @@ test("bench scene: spawning into a taken role deletes the old actor; remove, cle
   assert.deepEqual(bench.roles().map((x) => x.role).sort(), ["a", "c"]);
 });
 
+test("bench scene: a stale role whose id now belongs to another role is dropped, not deleted", async () => {
+  const { g, bench, dir } = setup();
+  let r = await bench.run({ name: "s1", wait: 30, steps: [{ do: "spawn", role: "subject", base: "GSSettlerAM" }] });
+  assert.equal(r.status, "done", r.error);
+  const subj = bench.roles()[0]!.ref;
+  // After a game reload the saved stimulus id is stale, and the game has handed that id to the subject's new actor
+  // (seen in game 2026-12-02). Tower restarts with that roles.json.
+  const dataDir = path.join(dir, "data");
+  fs.writeFileSync(path.join(dataDir, "roles.json"), JSON.stringify([...bench.roles(), { role: "stimulus", ref: subj, base: "GSSettlerAAM", name: null, marks: null }]));
+  const bench2 = createBench({
+    game: g, stageAlive: () => true, pluginVersion: () => "0.5.0",
+    shot: async () => ({ ok: true }), cam: { pose: async () => "posed", leap: async () => "leapt" },
+    dataDir, recipeDir: path.join(dir, "recipes"),
+  });
+  r = await bench2.run({ name: "s2", wait: 30, steps: [{ do: "spawn", role: "stimulus", base: "GSSettlerAAM" }] });
+  assert.equal(r.status, "done", r.error);
+  assert.ok(!g.lines.includes(`${subj}.MarkForDelete`), "the subject's actor was not deleted");
+  const refs = bench2.roles().map((x) => x.ref);
+  assert.equal(new Set(refs).size, 2, "two roles, two actors");
+});
+
 test("bench: refuses an old plugin, an unknown recipe, and a second run", async () => {
   const old = setup({ selftest: SELF }, "0.3.0");
   await assert.rejects(old.bench.run({ recipe: "selftest" }), /needs VaultStage 0.4.0; the game runs 0.3.0/);
@@ -187,7 +214,8 @@ test("bench: a failing step ends the run with the reason; a console line runs on
   g.eval = async (x) => { evals.push(x); return ev(x); };
   const r = await bench.run({ name: "once", steps: [{ do: "console", line: "tdetect" }, { do: "player", detect: false }], wait: 10 });
   assert.equal(r.status, "done", r.error);
-  assert.equal(g.lines.filter((l) => l === "tdetect").length, 2, "one from console, one from player: each ran once");
+  assert.equal(g.lines.filter((l) => l === "tdetect").length, 1, "the console line ran once");
+  assert.equal(g.lines.filter((l) => l === "player.SetAV Invisibility 1").length, 1, "player detect false = Invisibility, not tdetect");
   assert.deepEqual(evals, [], "nothing was evaluated as a check");
   const r2 = await bench.run({ name: "norole", steps: [{ do: "sample" }], wait: 10 });
   assert.match(r2.error!, /no role "subject"/);

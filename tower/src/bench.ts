@@ -102,7 +102,7 @@ export const STEP_HELP: Record<string, string> = {
   time: "{hour} set GameHour",
   weather: "{id?} ForceWeather <id>; no id releases the override",
   console: "{line} one console line, run once",
-  player: "{detect?: false|true, alpha?: 0..1} keep the player (camera carrier) out of NPC perception: tdetect (a toggle; the bench remembers its state per game session), SetActorAlpha",
+  player: "{detect?: false|true, alpha?: 0..1} keep the player (camera carrier) out of NPC perception: player.SetAV Invisibility 1 (detect false) or 0. Not tdetect: that switches off ALL AI detection (proven in game 2026-12-02).",
   eval: "{expr} evaluate and log one expression",
   sample: "{label?} one reading of the subject's view of the stimulus (detection both ways, LOS, facing, light, the detection record)",
   watch: "{secs, every?=1, label?} sample repeatedly",
@@ -171,9 +171,20 @@ export function createBench(d: BenchDeps) {
     if (typeof p.heading === "number") await line(`${ref}.SetAngle Z ${p.heading.toFixed(1)}`);
   }
 
+  /** Is r.ref still the actor this role spawned? After a game reload the saved ids are stale, and the game hands a
+   *  freed runtime id to the next PlaceAtMe, so a stale role can point at another role's new actor (2026-12-02: the
+   *  subject's fresh actor got the old stimulus id, then "replacing the stimulus" deleted the subject). */
+  async function stillOurs(r: Role): Promise<boolean> {
+    if (roles.some((x) => x !== r && x.ref === r.ref)) return false;
+    const [cur, want] = await Promise.all([g.eval(`${refExpr(r.ref)}.GetBaseObject`), g.eval(String(r.base))]);
+    return !!(cur.ok && want.ok && cur.data?.type === "form" && want.data?.type === "form" && cur.data.form_id === want.data.form_id);
+  }
+
   async function removeRole(r: Role, how?: string) {
-    await line(`${r.ref}.Disable`);
-    if (how !== "disable") await line(`${r.ref}.MarkForDelete`);
+    if (await stillOurs(r).catch(() => false)) {
+      await line(`${r.ref}.Disable`);
+      if (how !== "disable") await line(`${r.ref}.MarkForDelete`);
+    }
     roles = roles.filter((x) => x !== r);
     saveRoles();
   }
@@ -351,9 +362,12 @@ export function createBench(d: BenchDeps) {
       case "weather": await line(a.id ? `ForceWeather ${a.id}` : "ReleaseWeatherOverride"); row(true); return;
       case "console": await line(String(a.line)); row(true); return;
       case "player": {
-        freshState(); // keep the player (the camera carrier) out of NPCs' perception. tdetect is a toggle with no reader,
-        // so the bench remembers what it set (like tfc in server.ts); whether it leaves NPC-to-NPC detection alone is P0's probe
-        if (typeof a.detect === "boolean" && a.detect !== state.playerDetect) { await line("tdetect"); state.playerDetect = a.detect; saveState(); }
+        freshState();
+        // Keep the player (the camera carrier) out of NPCs' perception. Invisibility > 0 zeroes the visual term of the
+        // detection formula (fnv_decomp Actor::GetDetectionLevelAgainstActor 0x008a0d10), and a still player's other
+        // terms stay below zero: in game 114 -> -12 at 400 in plain view, NPC-to-NPC detection untouched. tdetect is NOT
+        // a player-only switch: it turns off every actor's detection (2026-12-02).
+        if (typeof a.detect === "boolean") { await line(`player.SetAV Invisibility ${a.detect ? 0 : 1}`); state.playerDetect = a.detect; saveState(); }
         if (typeof a.alpha === "number") await line(`player.SetActorAlpha ${a.alpha}`);
         row(true, `player detectable: ${state.playerDetect}`);
         return;

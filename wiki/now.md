@@ -372,6 +372,15 @@
   side of their facing and nothing behind, and the angle inside that doesn't change the value; midnight light cuts
   the value by a quarter at 1000 and a third at 2000. Sneak gave no data: a fresh, held stimulus wouldn't crouch.
 
+## 2026-12-02 (late, chat session driving the bench): the detection formula
+- Read the sight/sound detection formula out of fnv_decomp and the game settings out of the running game; it
+  reproduces 99% of all bench samples and predicted the sneak arms exactly (12/12). Page: [`detection-formula.md`](detection-formula.md).
+- Found: `tdetect` switches off ALL AI detection (the bench's "hide the player" was really toggling everyone's
+  senses). Bench now hides the player with `SetAV Invisibility 1`. SetForceSneak works on an unrestrained actor.
+- Fixed: bench spawn could delete another role's actor after a reload (stale ids reused). Tests 61/61; Tower restarted.
+- Scene left at site 1: subject FF00132F, stimulus FF00131C, player invisible (Invisibility 1) to the subject's left.
+- Next: the hearing arm only has to measure what each sound level is worth; sight needs no more mapping. Then the mind.
+
 ## Next physical step
 **B-01:** make the stimulus actually sneak (then rerun sneak), a longer memory watch, then occlusion and hearing. S-10 Siege 0 after the bench has shown how
 defenders notice things.

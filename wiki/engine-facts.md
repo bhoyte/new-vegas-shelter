@@ -122,3 +122,9 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - xNVSE and the 4GB patcher also target 1.4.0.525. GOG/Epic copies: check before anything else (S-00).
 - The decomp contributors' own work is CC0; that never covers the game itself. Use it as a reference for addresses
   and layouts, and never ship code copied from it into a public plugin without thinking about that line.
+
+## 2026-12-02: detection
+- The detection value is `AiFormulas::GetActorDetectedTarget` (0x00642ed0, misnamed `ComputeDamageResult` in the decomp)
+  fed by `Actor::GetDetectionLevelAgainstActor` (0x008a0d10). Full formula and its check in [`detection-formula.md`](detection-formula.md).
+- `tdetect` turns off all actors' detection (proven in game). Use `player.SetAV Invisibility 1` to hide the player.
+- Detection returns -100 when either actor is >= 8192 from the player (decomp; not probed).
