@@ -379,7 +379,12 @@
   senses). Bench now hides the player with `SetAV Invisibility 1`. SetForceSneak works on an unrestrained actor.
 - Fixed: bench spawn could delete another role's actor after a reload (stale ids reused). Tests 61/61; Tower restarted.
 - Scene left at site 1: subject FF00132F, stimulus FF00131C, player invisible (Invisibility 1) to the subject's left.
-- Next: the hearing arm only has to measure what each sound level is worth; sight needs no more mapping. Then the mind.
+- Hearing (P7): only hostile listeners weigh noises; a heard noise sets the value to exactly -19 ("noticed", never
+  "seen") for ~10 s; friendly settlers never react. Loudness mapping of `CreateDetectionEvent` not settled
+  ([`detection-formula.md`](detection-formula.md#hearing-bench-p7-2026-12-02)). Bench: new `noise` step, recipes
+  `hearing` (friendly, null) and `hearing-hostile`.
+- Scene now: subject = NCR trooper FF001324, stimulus = Powder Ganger FF001327 (enemies), both held at site 1.
+- Next: what a heard noise makes an unheld listener do; then the mind (needs `tower/data/openrouter.json`).
 
 ## Next physical step
 **B-01:** make the stimulus actually sneak (then rerun sneak), a longer memory watch, then occlusion and hearing. S-10 Siege 0 after the bench has shown how

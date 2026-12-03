@@ -38,10 +38,7 @@ teammate uses the player's Sneak if it's higher. Perk 0x45 (Improved Detection) 
 - **Light is linear.** Night light on a target outdoors bottoms out around 82 (a floor, as measured).
 - **Out of sight, footsteps barely count** (x0.1); nothing standing still out of sight is ever detected (SKILL alone
   peaks at 0.5 x P = 25 for Perception 5, below the base of -35).
-- **Hearing is a second channel:** noises become detection *events* (`BaseProcess::AddDetectionEvent`, with a sound
-  level), judged by `AiFormulas::GetDetectedEvent` (0x00642bc0) with the same distance falloff and the same x0.1
-  out of sight; an event lasts `fDetectionEventExpireTime` 10 s. What each sound level is worth isn't measured yet:
-  that's what the hearing arm of the bench should measure.
+- **Hearing is a second channel, and much narrower than sight** (bench P7, 2026-12-02, below).
 - Detection radius (value = 0) for a Perception-5 settler watching another, outdoors:
 
   | | day (light 100) | night (light 82) |
@@ -67,3 +64,27 @@ target light drops VISUAL straight away.
 - **Bench spawn could delete the wrong actor after a game reload:** a stale role id got reused by the next PlaceAtMe.
   Fixed: a role's actor is only deleted if no other role holds that id and its base is still the role's base (test
   added, 61/61).
+
+## Hearing (bench P7, 2026-12-02)
+Read in the decomp first: noises are detection *events* on the noise-maker's process (`BaseProcess::AddDetectionEvent`,
+script `CreateDetectionEvent`). In the NPC-to-NPC detection loop (`HighProcess`, `highprocess.cpp` ~3010) an event is
+weighed only when **(1) the listener doesn't already see the target (level <= fSneakSeenMin 0), (2) the target has an
+active event, (3) the listener is hostile to the target.** If the event's score (`AiFormulas::GetDetectedEvent`
+0x00642bc0) beats the current level and fSneakNoticedMin (-20), the level becomes **fSneakNoticedMin + 1 = -19**:
+"noticed", never "seen". Events expire after fDetectionEventExpireTime (10 s).
+
+In game:
+- **Friends don't listen.** Two settlers, the noise-maker 500-3000 behind the listener, every loudness: no change at
+  all (run `20261203-033614-hearing`).
+- **Enemies do, and it looks exactly like the decomp says.** NCR trooper listening, Powder Ganger (enemy faction,
+  `GetShouldAttack` 100) behind it, both held: after a noise the trooper's value of the ganger goes to **exactly -19**
+  for about 10 s, then back. That's the signature of "heard": -19, even when it's *lower* than the value before
+  (-14 at 500 from the Perception term: the engine overwrites it). No position fix (the record isn't placed), no
+  combat while held. Runs `20261203-034337-hearing-hostile`, `20261203-040014-noise-probe`.
+- **Loudness: not settled.** `CreateDetectionEvent <maker> <n>` at 500 behind (noise probe): n = 100 and 200 heard on
+  every sample for 10 s; 0 and 3 only on a few samples; 1, 2, 10, 50 not heard. An earlier run with a different
+  trooper heard 10 and 50 at 500 and 100 at 1500. The argument's meaning (sound-level enum or raw value) and what
+  makes the score flicker near the threshold aren't known; next is reading `AddDetectionEvent` and how the event's
+  action value is set, then one clean sweep.
+- Not tested yet: what a heard noise makes an **unheld** listener do (turn, search, alarm). That is the part a viewer
+  would see.

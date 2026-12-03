@@ -1,0 +1,107 @@
+{
+ "about": "P7b hearing, hostile: the engine only weighs a noise when the listener is hostile to its maker (fnv_decomp HighProcess detection loop). An NCR trooper (subject) held facing north; a Powder Ganger (stimulus, enemy faction) held behind it, facing away, out of both view cones; the ganger makes one noise per arm. Watch the trooper's record of the ganger (level, value, believed position) and whether combat starts. The second argument of CreateDetectionEvent is the engine sound-level enum (0 loud, 1 normal, 2 silent, 3 very loud: to confirm); \"none\" arms make no noise (control). Trial 1 on 2026-12-02 used 0/10/50/100 and showed a heard noise sets the value to fSneakNoticedMin + 1 = -19 for ~10 s.",
+ "needs": "0.4.0",
+ "steps": [
+  {
+   "do": "player",
+   "detect": false
+  },
+  {
+   "do": "spawn",
+   "role": "subject",
+   "base": "VarNCRTrooper",
+   "dist": 400
+  },
+  {
+   "do": "spawn",
+   "role": "stimulus",
+   "base": "VarPowderGangerAll",
+   "dist": 900
+  },
+  {
+   "do": "hold",
+   "role": "subject",
+   "on": true
+  },
+  {
+   "do": "hold",
+   "role": "stimulus",
+   "on": true
+  },
+  {
+   "do": "face",
+   "role": "subject",
+   "toward": 0
+  },
+  {
+   "do": "marks",
+   "role": "subject"
+  },
+  {
+   "do": "each",
+   "in": [
+    500,
+    1000,
+    1500,
+    2000,
+    3000
+   ],
+   "var": "d",
+   "steps": [
+    {
+     "do": "each",
+     "in": [
+      "none",
+      0,
+      1,
+      2,
+      3
+     ],
+     "var": "lvl",
+     "steps": [
+      {
+       "do": "reset"
+      },
+      {
+       "do": "place",
+       "role": "stimulus",
+       "from": "subject",
+       "dist": "$d",
+       "angle": 180,
+       "face": false
+      },
+      {
+       "do": "face",
+       "role": "stimulus",
+       "toward": 180
+      },
+      {
+       "do": "wait",
+       "secs": 3
+      },
+      {
+       "do": "watch",
+       "secs": 2,
+       "every": 1,
+       "label": "d$d-l$lvl-before"
+      },
+      {
+       "do": "noise",
+       "role": "stimulus",
+       "level": "$lvl"
+      },
+      {
+       "do": "watch",
+       "secs": 12,
+       "every": 1,
+       "label": "d$d-l$lvl-after"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "do": "reset"
+  }
+ ]
+}

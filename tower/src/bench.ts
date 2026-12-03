@@ -102,6 +102,7 @@ export const STEP_HELP: Record<string, string> = {
   time: "{hour} set GameHour",
   weather: "{id?} ForceWeather <id>; no id releases the override",
   console: "{line} one console line, run once",
+  noise: "{role, level, by?} a noise (detection event) at role's spot as if `by` (default: role) made it: <role>.CreateDetectionEvent <by> <level>; level is the engine sound level (0 loud, 1 normal, 2 silent, 3 very loud: being confirmed), \"none\" = no noise (control). Only hostile listeners weigh noises; events expire after fDetectionEventExpireTime (10 s)",
   player: "{detect?: false|true, alpha?: 0..1} keep the player (camera carrier) out of NPC perception: player.SetAV Invisibility 1 (detect false) or 0. Not tdetect: that switches off ALL AI detection (proven in game 2026-12-02).",
   eval: "{expr} evaluate and log one expression",
   sample: "{label?} one reading of the subject's view of the stimulus (detection both ways, LOS, facing, light, the detection record)",
@@ -361,6 +362,13 @@ export function createBench(d: BenchDeps) {
       case "time": await line(`set GameHour to ${Number(a.hour)}`); row(true); return;
       case "weather": await line(a.id ? `ForceWeather ${a.id}` : "ReleaseWeatherOverride"); row(true); return;
       case "console": await line(String(a.line)); row(true); return;
+      case "noise": {
+        if (a.level === "none") { row(true, "no noise (control arm)"); return; }
+        const r = role(String(a.role)), by = a.by ? role(String(a.by)) : r;
+        await line(`${r.ref}.CreateDetectionEvent ${by.ref} ${Number(a.level)}`);
+        row(true, `noise ${Number(a.level)} at ${r.role}${a.by ? ` (made by ${by.role})` : ""}`);
+        return;
+      }
       case "player": {
         freshState();
         // Keep the player (the camera carrier) out of NPCs' perception. Invisibility > 0 zeroes the visual term of the

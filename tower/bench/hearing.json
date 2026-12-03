@@ -1,0 +1,19 @@
+{
+  "about": "P7 hearing: the stimulus stands behind the held subject (out of its view cone, so sight adds nothing) and makes one noise; 12 s of how the subject's value and record of it change, per loudness and distance. The silent arm (level 0) is the control. 3 trials (run once per trial: the full set takes ~9 min).",
+  "needs": "0.4.0",
+  "steps": [
+    { "do": "player", "detect": false },
+    { "do": "hold", "role": "subject", "on": true },
+    { "do": "hold", "role": "stimulus", "on": true },
+    { "do": "each", "in": [500, 1500, 3000], "var": "d", "steps": [
+      { "do": "each", "in": [0, 10, 50, 100, 200], "var": "lvl", "steps": [
+        { "do": "place", "role": "stimulus", "from": "subject", "dist": "$d", "angle": 180, "face": false },
+        { "do": "wait", "secs": 3 },
+        { "do": "watch", "secs": 2, "every": 1, "label": "d$d-l$lvl-before" },
+        { "do": "noise", "role": "stimulus", "level": "$lvl" },
+        { "do": "watch", "secs": 12, "every": 1, "label": "d$d-l$lvl-after" }
+      ] }
+    ] },
+    { "do": "reset" }
+  ]
+}
