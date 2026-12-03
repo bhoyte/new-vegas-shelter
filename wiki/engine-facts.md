@@ -128,3 +128,14 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   fed by `Actor::GetDetectionLevelAgainstActor` (0x008a0d10). Full formula and its check in [`detection-formula.md`](detection-formula.md).
 - `tdetect` turns off all actors' detection (proven in game). Use `player.SetAV Invisibility 1` to hide the player.
 - Detection returns -100 when either actor is >= 8192 from the player (decomp; not probed).
+
+## 2026-12-02: second delete-then-spawn crash, now with a named stack
+- Bench arm 2 of the unheld-hearing run: `clear` (Disable + MarkForDelete of an NCR trooper and a Powder Ganger, both
+  from leveled lists), then an immediate `spawn` of a new pair. `EXCEPTION_ACCESS_VIOLATION` on the main thread.
+  Log: [`spikes/B-01-runs/2026-12-02-crash-delete-scripted-then-spawn.log`](spikes/B-01-runs/2026-12-02-crash-delete-scripted-then-spawn.log).
+- The decomp names the stack: `Main_OnIdle` -> `TES_RunScripts` -> `TESObjectCELL::RunScripts` (0x0054c740) ->
+  `TESObjectREFR_RunScript` (0x00565870) -> `ExtraDataList::GetScript` (0x00418800) -> `GetExtraData` -> crash. The
+  game's per-frame object-script pass over the cell's references touched one that had just been deleted.
+- Same shape as the S-02 crash (2026-11-26: delete, then spawn at once, crash in cell processing). Twice now, both with
+  actors that carry object scripts (NCR troopers, Powder Gangers). Settlers were deleted and respawned all evening
+  without a crash. Not proven that scripts are the factor; it fits the stack.

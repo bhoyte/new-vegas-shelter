@@ -21,7 +21,7 @@ import type { WorldLog, WorldEntry } from "./world-events.ts";
 export type Step = Record<string, any> & { do: string };
 export interface Recipe { name: string; about?: string; needs?: string; steps: Step[] }
 export interface Pose { x: number; y: number; z: number; heading: number }
-export interface Role { role: string; ref: string; base: string; name: string | null; marks: Pose | null }
+export interface Role { role: string; ref: string; base: string; baseId?: string; name: string | null; marks: Pose | null }
 
 /** One reading of the subject's view of the stimulus. Every number is from the game; null = the game didn't answer. */
 export interface PairRead {
@@ -177,8 +177,11 @@ export function createBench(d: BenchDeps) {
    *  subject's fresh actor got the old stimulus id, then "replacing the stimulus" deleted the subject). */
   async function stillOurs(r: Role): Promise<boolean> {
     if (roles.some((x) => x !== r && x.ref === r.ref)) return false;
-    const [cur, want] = await Promise.all([g.eval(`${refExpr(r.ref)}.GetBaseObject`), g.eval(String(r.base))]);
-    return !!(cur.ok && want.ok && cur.data?.type === "form" && want.data?.type === "form" && cur.data.form_id === want.data.form_id);
+    // r.baseId: the actual base the spawn produced (a leveled list like VarNCRTrooper spawns some NPC base, never the list)
+    const [cur, want] = await Promise.all([g.eval(`${refExpr(r.ref)}.GetBaseObject`), r.baseId ? Promise.resolve(null) : g.eval(String(r.base))]);
+    if (!(cur.ok && cur.data?.type === "form")) return false;
+    if (r.baseId) return cur.data.form_id === r.baseId;
+    return !!(want && want.ok && want.data?.type === "form" && cur.data.form_id === want.data.form_id);
   }
 
   async function removeRole(r: Role, how?: string) {
@@ -290,7 +293,9 @@ export function createBench(d: BenchDeps) {
         const id = r.ok && r.data?.type === "form" ? String(r.data.form_id).toUpperCase() : null;
         if (!id) throw new ToolError(`PlaceAtMe ${base}: ${r.err ?? "no ref came back"}`);
         const nm = await evalStr(g, `GetName ${refExpr(id)}`).catch(() => null);
-        roles = roles.filter((x) => x.role !== name).concat({ role: name, ref: id, base, name: nm || null, marks: null });
+        const b = await g.eval(`${refExpr(id)}.GetBaseObject`).catch(() => null);
+        const baseId = b?.ok && b.data?.type === "form" ? b.data.form_id : undefined;
+        roles = roles.filter((x) => x.role !== name).concat({ role: name, ref: id, base, baseId, name: nm || null, marks: null });
         saveRoles();
         row(true, `${name} = ${id} (${nm || base})`, { ref: id });
         return;

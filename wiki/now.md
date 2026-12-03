@@ -384,7 +384,15 @@
   ([`detection-formula.md`](detection-formula.md#hearing-bench-p7-2026-12-02)). Bench: new `noise` step, recipes
   `hearing` (friendly, null) and `hearing-hostile`.
 - Scene now: subject = NCR trooper FF001324, stimulus = Powder Ganger FF001327 (enemies), both held at site 1.
-- Next: what a heard noise makes an unheld listener do; then the mind (needs `tower/data/openrouter.json`).
+- Unheld listener test, first try confounded: `reset` (StopCombat) doesn't take an enemy out of combat while its foe
+  is still there, so every arm started mid-fight. Second try (fresh pair per arm): even held, the trooper was in
+  combat before the noise and before it saw anything (value -10): the ganger spawned beside it, noticed it, and
+  hostility put the trooper in combat; released, it turned 180 deg within 1 s. Then the game **crashed** at the next
+  arm's delete-then-spawn ([`engine-facts.md`](engine-facts.md), second occurrence, stack named via the decomp).
+- Bench: roles now keep the spawned actor's real base (`baseId`), so actors from leveled lists can be deleted.
+- Next try (not run): keep one pair for the whole run instead of deleting (Disable / reuse), and stop the noise-maker
+  from noticing the listener (its AI off, e.g. `SetActorsAI 0`, to confirm), so the listener's only cue is the noise.
+  Then the mind (needs `tower/data/openrouter.json`).
 
 ## Next physical step
 **B-01:** make the stimulus actually sneak (then rerun sneak), a longer memory watch, then occlusion and hearing. S-10 Siege 0 after the bench has shown how
