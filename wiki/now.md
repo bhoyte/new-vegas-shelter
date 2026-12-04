@@ -419,3 +419,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   inventory before deleting. **Proven:** 40 no-gap trooper/ganger cycles and 20 settler cycles, no crash. Spawning and
   deleting scripted actors is back on the table everywhere (bench, sieges). Next: rerun the unheld-hearing test with
   fresh pairs.
+- Unheld hearing rerun (12 arms, fresh pairs, no crash): at 1500 a heard noise puts the listener in combat in ~1 s
+  but it doesn't turn or move in 16 s; controls stay calm. At 500 combat starts before any noise and without
+  detection (open; see detection-formula.md). Bench: new `ai` step (`SetActorsAI`), not yet shown to take effect.

@@ -86,5 +86,13 @@ In game:
   trooper heard 10 and 50 at 500 and 100 at 1500. The argument's meaning (sound-level enum or raw value) and what
   makes the score flicker near the threshold aren't known; next is reading `AddDetectionEvent` and how the event's
   action value is set, then one clean sweep.
-- Not tested yet: what a heard noise makes an **unheld** listener do (turn, search, alarm). That is the part a viewer
-  would see.
+- **What an unheld listener does** (2026-12-03, runs `*-hu-t*`; fresh pair per arm, the ganger spawned first with
+  `SetActorsAI 0`, both held, then the trooper released 2 s before the noise):
+  - **At 1500 (clean: calm before every arm):** no noise, 3/3: nothing (no -19, no combat, no turn, no move). Noise
+    200, 3/3: heard (-19) at 0.9-3.0 s and **in combat at ~1 s**, but it **didn't turn or move in 16 s** (3 units).
+    So hearing an enemy flips the listener into combat without telling it where to look.
+  - **At 500: confounded.** The trooper went into combat within 2 s of release in every arm, before any noise and
+    without detecting the ganger (value -14), then turned at ~3 s, moved 200-670 and saw it in some arms. During the
+    hold the distance drifted 730 -> 1000, so something moved, and Tower reported the ganger on wander/travel packages:
+    `SetActorsAI 0` may not have taken. Open: what starts combat at close range without detection (a radius in the
+    detection loop, or the AI's aggro behaviour), and whether `SetActorsAI 0` works on a fresh actor.
