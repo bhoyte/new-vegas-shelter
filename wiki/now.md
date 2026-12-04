@@ -416,4 +416,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - Arm A (scripted pair, 5 s gap) crashed at cycle 4: third crash, same stack. The decomp shows why: an unscripted actor
   carrying a scripted item sits on its cell's scripted-reference list, and the cell's RemoveReference never takes it
   off; deleted, the list points at freed memory ([`engine-facts.md`](engine-facts.md)). Bench now empties the
-  inventory before deleting. Next: prove it with 20 no-gap cycles, then rerun the unheld-hearing test with fresh pairs.
+  inventory before deleting. **Proven:** 40 no-gap trooper/ganger cycles and 20 settler cycles, no crash. Spawning and
+  deleting scripted actors is back on the table everywhere (bench, sieges). Next: rerun the unheld-hearing test with
+  fresh pairs.

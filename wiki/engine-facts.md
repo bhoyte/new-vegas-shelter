@@ -156,5 +156,8 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
      (0x005aa720) does a bare `delete`. The cell's list now holds freed memory; the next `RunScripts` reads it.
   Fits every observation: settlers (no scripted items) never crashed; troopers and gangers (leveled-list gear) did.
 - **Fix in the bench, using the engine's own commands:** `RemoveAllItems` before `Disable` + `MarkForDelete`;
-  `TESObjectREFR::RemoveItem` calls `RemoveScriptedRef`. Not yet proven in game: next run is 20 delete/spawn cycles of
-  scripted pairs with no gap.
+  `TESObjectREFR::RemoveItem` calls `RemoveScriptedRef`.
+- **Proven in game 2026-12-03:** with the inventory emptied first, 40 delete/spawn cycles of NCR trooper + Powder
+  Ganger pairs with **no gap** (80 spawns in 149 s, every new actor reusing a freed ID 0.3-0.7 s after its delete): no
+  crash; then 20 settler cycles, no crash; game still at 60 fps (runs `20261204-004122-ds-E-scripted-emptied-gap0`,
+  `20261204-004351-ds-B-settlers-gap0`). The old way crashed at cycle 1-4 in all three tries.
