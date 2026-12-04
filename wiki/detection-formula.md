@@ -81,11 +81,12 @@ In game:
   for about 10 s, then back. That's the signature of "heard": -19, even when it's *lower* than the value before
   (-14 at 500 from the Perception term: the engine overwrites it). No position fix (the record isn't placed), no
   combat while held. Runs `20261203-034337-hearing-hostile`, `20261203-040014-noise-probe`.
-- **Loudness: not settled.** `CreateDetectionEvent <maker> <n>` at 500 behind (noise probe): n = 100 and 200 heard on
-  every sample for 10 s; 0 and 3 only on a few samples; 1, 2, 10, 50 not heard. An earlier run with a different
-  trooper heard 10 and 50 at 500 and 100 at 1500. The argument's meaning (sound-level enum or raw value) and what
-  makes the score flicker near the threshold aren't known; next is reading `AddDetectionEvent` and how the event's
-  action value is set, then one clean sweep.
+- **Loudness: `CreateDetectionEvent` makes one fixed noise** (2026-12-03, runs `*-loudness`, `*-sound-arg`; held
+  trooper, Perception 5, ganger behind it, tested beyond the notice radius so -19 can only mean "heard"):
+  first argument 0-500 and the optional third argument (engine default 3; 0-3 tried) make no difference. Heard
+  **always at 1500** (23/23), **rarely at 2500** (4/23, no pattern in the arguments), **never at 3500** (11/11). The
+  scatter at 2500 looks like a threshold edge, not loudness. Earlier "loudness" results at 500 sat inside the notice
+  radius, where the value was already near -19: not usable. Real gunfire (the weapon's own sound level) is untested.
 - **What an unheld listener does** (2026-12-03, flat site 1, fresh NCR trooper + Powder Ganger per arm, both held,
   ganger behind the trooper facing away, trooper released 2 s before the noise; runs `*-hc-t*`, `*-hw-t*`):
   - **At 1500 (calm before every arm), 3/3 each:** no noise: nothing. Noise 200: combat at ~1 s, **turned toward the

@@ -103,7 +103,7 @@ export const STEP_HELP: Record<string, string> = {
   weather: "{id?} ForceWeather <id>; no id releases the override",
   console: "{line} one console line, run once",
   ai: "{role, on} switch one actor's AI on or off: <role>.SetActorsAI 1|0 (Script::SetActorsAIFunction 0x005d6a60)",
-  noise: "{role, level, by?} a noise (detection event) at role's spot as if `by` (default: role) made it: <role>.CreateDetectionEvent <by> <level>; level is the engine sound level (0 loud, 1 normal, 2 silent, 3 very loud: being confirmed), \"none\" = no noise (control). Only hostile listeners weigh noises; events expire after fDetectionEventExpireTime (10 s)",
+  noise: "{role, level, sound?, by?} a noise (detection event) at role's spot as if `by` (default: role) made it: <role>.CreateDetectionEvent <by> <level>; level is the engine sound level (0 loud, 1 normal, 2 silent, 3 very loud: being confirmed), \"none\" = no noise (control). Only hostile listeners weigh noises; events expire after fDetectionEventExpireTime (10 s)",
   player: "{detect?: false|true, alpha?: 0..1} keep the player (camera carrier) out of NPC perception: player.SetAV Invisibility 1 (detect false) or 0. Not tdetect: that switches off ALL AI detection (proven in game 2026-12-02).",
   eval: "{expr} evaluate and log one expression",
   sample: "{label?} one reading of the subject's view of the stimulus (detection both ways, LOS, facing, light, the detection record)",
@@ -378,8 +378,8 @@ export function createBench(d: BenchDeps) {
       case "noise": {
         if (a.level === "none") { row(true, "no noise (control arm)"); return; }
         const r = role(String(a.role)), by = a.by ? role(String(a.by)) : r;
-        await line(`${r.ref}.CreateDetectionEvent ${by.ref} ${Number(a.level)}`);
-        row(true, `noise ${Number(a.level)} at ${r.role}${a.by ? ` (made by ${by.role})` : ""}`);
+        await line(`${r.ref}.CreateDetectionEvent ${by.ref} ${Number(a.level)}${a.sound !== undefined ? ` ${Number(a.sound)}` : ""}`); // 3rd arg defaults to 3 in the engine (Cmd_CreateDetectionEvent 0x005dac80)
+        row(true, `noise ${Number(a.level)}${a.sound !== undefined ? `/${Number(a.sound)}` : ""} at ${r.role}${a.by ? ` (made by ${by.role})` : ""}`);
         return;
       }
       case "player": {
