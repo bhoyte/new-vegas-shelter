@@ -425,3 +425,9 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - 2026-12-03 evening: clean unheld-hearing runs at site 1. At 1500 a noise sends the trooper after the ganger (turn ~2 s,
   sight 2-3 s, 1000+ moved); at 500/1000 combat starts on release without detection (open). `SetActorsAI 0` doesn't
   work as AI-off. Bench bug seen: a stale "a run is going" flag after a tool wait times out (jobs now reset + retry).
+- **Solved: NPCs sense enemies behind them through Perception.** A hostile whose value is above fSneakNoticedMin (-20)
+  is "noticed" and a free NPC goes into combat and hunts it; out of sight that's the Perception term alone, so a
+  Perception-5 trooper notices an enemy within ~1127 outdoors. Predicted and confirmed 9/9 (1110 yes, 1150 no,
+  Perception 8 at 1500 yes). Table of notice radius by Perception in detection-formula.md.
+- The "bench stale run" wasn't a bench bug: Tower runs jobs side by side and two of mine overlapped. Job helper now
+  waits for an idle bench (`BenchRun` in tools/jobs/tower.ps1).

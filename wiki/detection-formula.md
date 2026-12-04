@@ -90,13 +90,26 @@ In game:
   ganger behind the trooper facing away, trooper released 2 s before the noise; runs `*-hc-t*`, `*-hw-t*`):
   - **At 1500 (calm before every arm), 3/3 each:** no noise: nothing. Noise 200: combat at ~1 s, **turned toward the
     ganger at ~2 s, saw it at 2-3 s, moved 1000-1470 to engage.** Hearing an enemy sends the listener after it.
-  - **At 500 and 1000: combat about 1 s after release, before any noise and without detecting the ganger** (value -14
-    at 500, -19 at 1000), 6/6 controls; then it turns and finds it. Waiting 13 s before release changes nothing, so it
-    isn't a leftover spawn noise. **Careful: -19 at 1000 behind is just the sight formula (-35 + 25 x 0.64), not the
-    "heard" signature.** What starts combat here is open: not the detection loop's auto-detect radius (2 units, read
-    from the exe at 0x01011590), not the aggro radius (`Actor::InitiateAggroRadiusGuardPackage` builds a trespass
-    guard package). Next: a distance sweep 1000-1500 to find the edge, then look for the code that starts combat on
-    release.
+  - **At 500 and 1000: combat about 1 s after release, with no noise and no sight. Explained, and predicted
+    (2026-12-03, runs `*-sw-t*`, `*-nt-t*`): the engine's "noticed" level.** Out of sight, the value is just
+    base + SKILL = -35 + 0.5 x P x att. Once that's above **fSneakNoticedMin (-20)** the hostile is *noticed*, and a
+    noticed hostile puts a free NPC in combat within ~1 s; it turns and goes looking. So **Perception alone lets an NPC
+    sense an enemy behind it** inside a radius: Perception 5 outdoors, -35 + 25 x att > -20 inside **~1127**.
+    Sweep: 1100 combat 3/3, 1200/1300/1400 calm. Predicted, then run: **1110 combat 3/3 (value -19), 1150 calm 3/3
+    (value -20), and Perception set to 8 at 1500: combat 3/3 (value -16, formula -16)**, where Perception 5 stays calm.
+  - **The rule underneath everything above: whatever lifts a hostile's value above -20 starts the hunt.** Sight
+    (value > 0), a heard noise (sets it to -19), or Perception alone within the notice radius. A held NPC notices but
+    can't act; released, it fights.
+  - **Notice radius by Perception** (P = 10 + 8 x Perception; radius = R x (1 - sqrt(30 / P)); outdoors R = 5000,
+    indoors 2500; observer not in combat or asleep):
+
+    | Perception | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+    | :-- | --: | --: | --: | --: | --: | --: | --: | --: | --: |
+    | outdoors | none | 303 | 773 | 1127 | 1405 | 1629 | 1817 | 1974 | 2113 |
+    | indoors | none | 152 | 387 | 564 | 703 | 815 | 909 | 987 | 1057 |
+
+    Only the 5 and 8 columns are measured; the rest is the formula. Not yet known: how the "noticed" combat compares
+    with the auto-detect radius in sneaking or in combat states (the P multipliers change it).
   - **`SetActorsAI 0` doesn't make an actor passive:** gangers with it kept acting and walked 1000+ while "held".
     The first unheld runs (`*-hu-t*`) used it and are not valid.
   - Also read from the exe: the "both actors within N of the player" cutoff is 8192 (0x01084d28).
