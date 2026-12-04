@@ -74,6 +74,20 @@
       </div>
     </div>
   </section>
+  <section class="wide"><h2>Awareness map</h2>
+    <div class="bench">
+      <div>
+        <svg id="amap" width="520" height="520" viewBox="-260 -260 520 520"></svg>
+        <div class="muted">Top down, north up. Each actor: its view cone out to where it would <i>see</i> a standing target in daylight, and a dashed ring where it <i>notices</i> anyone by Perception alone. Arrows: <span style="color:#5fbf4a">sees</span>, <span style="color:#e0a030">notices</span>; nothing = unaware. Red ring: formula and engine disagree.</div>
+      </div>
+      <div>
+        <div class="row">Show <select id="aScope"><option value="">bench roles (if 2+), else nearby</option><option value="roles">bench roles</option><option value="scene">nearby actors</option></select>
+          within <input id="aRadius" value="4000" size="5"> <button onclick="awareRefresh()">Refresh</button>
+          <label><input type="checkbox" id="aLive"> live (3 s)</label></div>
+        <pre id="aText" class="muted" style="white-space:pre-wrap">press Refresh</pre>
+      </div>
+    </div>
+  </section>
   <section><h2>Camera</h2>
     <div id="camMode" class="big">?</div>
     <button id="camBtn" onclick="toggleCam()">Iso / first person</button>
@@ -232,6 +246,58 @@ document.addEventListener("keydown", (e) => {
 });
 rosterRefresh();
 benchRefresh();
+
+
+// ---- awareness map ----
+const ACOL = ["#f2b632", "#7fc4e0", "#d8e6c8", "#c88fe0", "#e08f8f", "#8fe0b0", "#e0d08f", "#a0a0e0", "#e0a0c0", "#b0e08f", "#8fb0e0", "#e0b08f"];
+let aBusy = false;
+async function awareRefresh() {
+  if (aBusy) return; aBusy = true;
+  try {
+    const sc = $("aScope").value, r = await fetch(q(`/api/awareness?radius=${encodeURIComponent($("aRadius").value)}${sc ? "&scope=" + sc : ""}`));
+    const w = await r.json();
+    if (!r.ok) { $("aText").textContent = w.error || "error"; return; }
+    drawAware(w);
+  } catch (e) { $("aText").textContent = String(e); } finally { aBusy = false; }
+}
+function drawAware(w) {
+  const m = $("amap"), A = w.actors;
+  if (!A.length) { m.innerHTML = '<text x="0" y="0" fill="#7f8f6c" text-anchor="middle">no actors</text>'; $("aText").textContent = "no actors"; return; }
+  const cx = A.reduce((s, a) => s + a.x, 0) / A.length, cy = A.reduce((s, a) => s + a.y, 0) / A.length;
+  const ext = Math.max(800, ...A.map((a) => Math.hypot(a.x - cx, a.y - cy) + 300));
+  const k = 250 / ext, X = (x) => (x - cx) * k, Y = (y) => -(y - cy) * k, col = (i) => ACOL[i % ACOL.length];
+  const half = (w.cone / 2) * Math.PI / 180;
+  let out = `<circle r="250" fill="none" stroke="#2c3324"/><text x="4" y="-252" fill="#4b5a3a" font-size="10">${Math.round(ext)}</text>`;
+  A.forEach((a, i) => {
+    const x = X(a.x), y = Y(a.y), h = a.heading * Math.PI / 180;
+    if (a.sightReach) {
+      const R = a.sightReach * k, p = (t) => `${x + Math.sin(t) * R},${y - Math.cos(t) * R}`;
+      out += `<path d="M${x},${y} L${p(h - half)} A${R},${R} 0 ${half > Math.PI / 2 ? 1 : 0} 1 ${p(h + half)} Z" fill="${col(i)}" fill-opacity="0.07" stroke="${col(i)}" stroke-opacity="0.35"/>`;
+    }
+    if (a.noticeReach) out += `<circle cx="${x}" cy="${y}" r="${a.noticeReach * k}" fill="none" stroke="${col(i)}" stroke-opacity="0.5" stroke-dasharray="4 4"/>`;
+  });
+  const pos = Object.fromEntries(A.map((a) => [a.ref, a]));
+  for (const p of w.pairs) {
+    if (p.state === "unaware") continue;
+    const a = pos[p.from], b = pos[p.to]; if (!a || !b) continue;
+    const ax = X(a.x), ay = Y(a.y), bx = X(b.x), by = Y(b.y), L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L * 3, ny = (bx - ax) / L * 3;
+    const ex = bx - (bx - ax) / L * 9, ey = by - (by - ay) / L * 9, c = p.state === "seen" ? "#5fbf4a" : "#e0a030";
+    out += `<line x1="${ax + nx}" y1="${ay + ny}" x2="${ex + nx}" y2="${ey + ny}" stroke="${c}" stroke-width="1.5" marker-end="url(#ah-${p.state})"/>`;
+    if (!p.agree) out += `<circle cx="${(ax + bx) / 2}" cy="${(ay + by) / 2}" r="6" fill="none" stroke="#e04030" stroke-width="2"/>`;
+  }
+  A.forEach((a, i) => {
+    const x = X(a.x), y = Y(a.y), h = a.heading * Math.PI / 180;
+    out += `<line x1="${x}" y1="${y}" x2="${x + Math.sin(h) * 14}" y2="${y - Math.cos(h) * 14}" stroke="${col(i)}" stroke-width="2"/>`;
+    out += `<circle cx="${x}" cy="${y}" r="5" fill="${col(i)}" stroke="${a.inCombat ? "#e04030" : "none"}" stroke-width="2"/>`;
+    out += `<text x="${x + 8}" y="${y - 6}" fill="${col(i)}" font-size="10">${esc((a.name || a.ref).slice(0, 16))}${a.sneaking ? " (crouched)" : ""}</text>`;
+  });
+  m.innerHTML = `<defs><marker id="ah-seen" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#5fbf4a"/></marker><marker id="ah-noticed" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#e0a030"/></marker></defs>` + out;
+  const nm = (ref) => { const a = pos[ref]; return a ? (a.name || ref) : ref; };
+  $("aText").textContent = [`${w.scope}: ${A.length} actors, ${w.pairs.length} pairs, formula/engine disagree on ${w.mismatches} · ${new Date(w.at).toLocaleTimeString()}`,
+    ...A.map((a) => `${a.name || a.ref} ${a.ref}${a.inCombat ? " [combat]" : ""}${a.sneaking ? " [crouched]" : ""}: Per ${a.perception}, notices <=${a.noticeReach ?? "-"}, sees <=${a.sightReach ?? "-"} · sees ${w.pairs.filter((p) => p.from === a.ref && p.state === "seen").map((p) => nm(p.to)).join(", ") || "-"} · notices ${w.pairs.filter((p) => p.from === a.ref && p.state === "noticed").map((p) => nm(p.to)).join(", ") || "-"}`),
+    ...w.pairs.filter((p) => !p.agree).map((p) => `MISMATCH ${nm(p.from)} -> ${nm(p.to)}: formula ${p.formula}, engine ${p.engine}`)].join("\n");
+}
+setInterval(() => { if (!document.hidden && $("aLive").checked) awareRefresh(); }, 3000);
 
 const es = new EventSource(q("/api/stream"));
 es.addEventListener("bench", (e) => {

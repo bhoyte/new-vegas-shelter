@@ -439,3 +439,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   `detect.ts` + unit tests, bench `why` step, `perception-regression` recipe (19/20, one open stale reading). Next tools:
   awareness map (who sees/notices whom, view cones and notice rings on Tower's map), perception memory timeline per
   NPC, real-gunfire hearing.
+- **Perception toolkit, part 2: awareness map** (`npc_awareness`, `/api/awareness`, Tower page section). Bench actors:
+  formula = engine on every pair. Open: wandering creatures as targets, creatures as observers, the exact "busy" rule.
+  Next tool: perception memory timeline per NPC.

@@ -27,6 +27,8 @@ import { createBench } from "./bench.ts";
 import { packet, think } from "./mind.ts";
 import type { Game } from "./tools.ts";
 import { handleMcp } from "./mcp.ts";
+import { awareness } from "./awareness.ts";
+import { readSettings, type Settings } from "./detect.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -373,6 +375,7 @@ const world = new WorldLog(game, path.join(DATA_DIR, "world-events.jsonl"));
 /** OpenRouter key and model for npc_mind (mind.ts); the host fills it in, tower/data is gitignored. */
 const MIND_CONFIG = path.join(DATA_DIR, "openrouter.json");
 /** The perception bench (B-01): recipes in tower/bench, runs in data/bench (bench.ts). */
+let awareSettings: { at: number; s: Settings } | null = null;
 const bench = createBench({
   game, world,
   stageAlive: () => link.stageAlive,
@@ -590,6 +593,7 @@ const API_DOC = {
     "POST /api/obs": "{op: setup, url?, password?, card?, auto?} | {op: card} | {op: back} | {op: refresh} | {op: forget} (loopback only)",
     "GET /api/bench": "the perception bench: roles, recipes (tower/bench), step kinds, recent runs (B-01)",
     "GET /api/bench/run?id=&wait=": "one run (waits up to wait s while it is still going)",
+    "GET /api/awareness?scope=roles|scene&radius=": "who sees / notices whom: the bench roles (default when 2+ exist) or the fully processed actors near the player; formula vs engine per pair, each actor's view cone, notice and sight reach",
     "GET /api/bench/roster": "every role as the game sees it now: position, dead, disabled, health, combat, held, distance off its marks",
     "POST /api/bench/run": "{recipe} or {name?, steps[]}, wait? (s): start a run; returns it when done or after wait",
     "POST /api/bench/stop | /api/bench/reset": "stop the run | stop, then put every role back on its marks",
@@ -724,6 +728,14 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
     if (p === "/api/brief") return send(res, 200, brief(), "text/plain");
     if (p === "/api/state") return send(res, 200, snapshot());
     if (p === "/api/bench") return send(res, 200, bench.status());
+    if (p === "/api/awareness") {
+      if (!link.stageAlive) return send(res, 503, { error: "the game isn't connected" });
+      if (!awareSettings || Date.now() - awareSettings.at > 300_000) awareSettings = { at: Date.now(), s: await readSettings(game) };
+      const scope = url.searchParams.get("scope") ?? (bench.roles().length >= 2 ? "roles" : "scene");
+      const refs = scope === "roles" ? bench.roles().map((r) => r.ref) : undefined;
+      try { return send(res, 200, { scope, ...(await awareness(game, { refs, radius: Number(url.searchParams.get("radius") ?? 4000), settings: awareSettings.s })) }); }
+      catch (e) { return send(res, 500, { error: (e as Error).message }); }
+    }
     if (p === "/api/bench/roster") return send(res, 200, link.stageAlive ? { roles: await bench.roster().catch(() => bench.roles()) } : { roles: bench.roles(), offline: true });
     if (p === "/api/bench/run") {
       const id = String(url.searchParams.get("id") ?? "");

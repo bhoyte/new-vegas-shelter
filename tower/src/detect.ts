@@ -3,7 +3,7 @@
 //   (decomp placeholder name ComputeDamageResult) does the arithmetic. Bench check 2026-12-02/03: 1,809 of 1,832 samples
 //   within 1; sneak, light, view cone, notice radius, in-combat multiplier all predicted before running.
 // Pure functions here; readInputs/readSettings talk to the game through script expressions (rung 2, no offsets).
-import { type Game, evalNum, refExpr } from "./tools.ts";
+import { type Game, evalNum, evalForm, refExpr } from "./tools.ts";
 
 /** Game settings the formula uses, with the defaults read from the running game on 2026-12-02. */
 export const DEFAULT_SETTINGS = {
@@ -108,6 +108,8 @@ export async function readInputs(g: Game, observerHex: string, targetHex: string
     n(`${o}.GetDetectionValue ${t}`),
   ]);
   const [moving, running, tCombat] = await Promise.all([n(`${t}.IsMoving`), n(`${t}.IsRunning`), n(`${t}.IsInCombat`)]);
+  const ct = combat === 1 ? await evalForm(g, `${o}.GetCombatTarget`).catch(() => null) : null;
+  const busy = !!ct && !/^0+$/.test(ct.id) && ct.id.toUpperCase() !== targetHex.toUpperCase(); // in combat with someone else: fSneakCombatMod
   const unknown: string[] = [];
   const need = <T,>(v: T | null, name: string, dflt: T): T => { if (v === null) { unknown.push(name); return dflt; } return v; };
   const facing = ox !== null && oy !== null && oh !== null && tx !== null && ty !== null ? offFacing({ x: ox, y: oy, heading: oh }, { x: tx, y: ty }) : null;
@@ -118,7 +120,7 @@ export async function readInputs(g: Game, observerHex: string, targetHex: string
     inCone: facing === null ? (losOT ?? 0) === 1 : Math.abs(facing) <= DEFAULT_SETTINGS.fDetectionViewCone / 2,
     light: need(light, "light", 100), perception: need(per, "perception", 5), exterior: !(interior === 1),
     targetSneaking: sneaking === 1, targetSneak: need(sneak, "target Sneak", 0), targetLevel: need(tl, "target level", 1),
-    observerLevel: need(ol, "observer level", 1), observerInCombat: combat === 1,
+    observerLevel: need(ol, "observer level", 1), observerInCombat: combat === 1, observerBusy: busy,
     targetInvisible: (invis ?? 0) > 0 || (cham ?? 0) > 0,
     moving: (moving ?? 0) > 0, running: (running ?? 0) > 0,
   };
@@ -137,7 +139,7 @@ export function explain(l: Live, s: Settings = DEFAULT_SETTINGS): string {
   const notice = radius(i, "noticed", s), seen = radius({ ...i, los: true, inCone: true }, "seen", s);
   const lines = [
     `${who}: ${r.state.toUpperCase()} (formula ${r.value}${l.engine !== null ? `, engine ${l.engine}${Math.abs(l.engine - r.value) > 1 ? " - MISMATCH" : ""}` : ""}), ${Math.round(i.dist)} apart, ${why}.`,
-    `Terms: base ${p.base}, sight ${f(p.sight)} (light ${Math.round(i.light)}), sound ${f(p.sound)}, Perception ${f(p.perception)} (Perception ${i.perception}${i.observerInCombat ? ", in combat x1.2" : ""}), sneak ${f(p.sneak)}${i.targetSneaking ? ` (target sneaking, Sneak ${i.targetSneak})` : ""}. Distance falloff ${p.att.toFixed(2)} of ${p.range}.`,
+    `Terms: base ${p.base}, sight ${f(p.sight)} (light ${Math.round(i.light)}), sound ${f(p.sound)}, Perception ${f(p.perception)} (Perception ${i.perception}${i.observerInCombat ? (i.observerBusy ? ", in combat with someone else x0.8" : ", in combat x1.2") : ""}), sneak ${f(p.sneak)}${i.targetSneaking ? ` (target sneaking, Sneak ${i.targetSneak})` : ""}. Distance falloff ${p.att.toFixed(2)} of ${p.range}.`,
     `Thresholds: seen above ${s.fSneakSeenMin}, noticed above ${s.fSneakNoticedMin}. Noticed out to ${notice ?? "never"}; seen (if in view) out to ${seen ?? "never"}.`,
   ];
   if (l.targetInCombat) lines.push("Caution: the target is in combat. The engine scores a fighting target higher than this formula's inputs explain (seen 2026-12-03: 147 against 98 at 500); treat the formula as a floor.");

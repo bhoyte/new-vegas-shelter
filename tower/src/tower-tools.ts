@@ -10,6 +10,7 @@ import { line as worldLine, type WorldLog, type WorldEntry } from "./world-event
 import { brief as pairBrief, type Bench, type Run } from "./bench.ts";
 import { packet, think } from "./mind.ts";
 import { readInputs, readSettings, explain, detect, radius, type Settings } from "./detect.ts";
+import { awareness, awarenessText } from "./awareness.ts";
 
 export interface Deps {
   game: Game;
@@ -199,6 +200,19 @@ export function buildTools(d: Deps): Toolbox {
         const r = detect(live.inputs, settingsCache.s);
         return { text: explain(live, settingsCache.s), data: { ...live, formula: r.value, state: r.state, parts: r.parts,
           noticedOutTo: radius(live.inputs, "noticed", settingsCache.s), seenOutTo: radius({ ...live.inputs, los: true, inCone: true }, "seen", settingsCache.s) } as any };
+      },
+    }),
+    game({
+      name: "npc_awareness", title: "Who sees, notices or is unaware of whom", scope: "host", readOnly: true,
+      input: { type: "object", properties: {
+        refs: { type: "array", items: { type: "string" }, description: "Runtime form ids (hex) to compare; default: the fully processed actors near the player" },
+        radius: { type: "number", minimum: 100, maximum: 8000, default: 4000 }, limit: { type: "integer", minimum: 2, maximum: 12, default: 8 },
+      }, additionalProperties: false },
+      description: "For a group of actors at once: who each one sees (value above 0), notices (above -20) or is unaware of, from the engine's detection formula (detect.ts) checked against the engine's own value per pair; each actor's Perception, how far it notices anyone (any direction) and sees a standing target in daylight (in its view cone), whether it is in combat or sneaking. Disagreements are listed. Use npc_why for one pair in depth.",
+      run: async (a) => {
+        if (!settingsCache || Date.now() - settingsCache.at > 300_000) settingsCache = { at: Date.now(), s: await readSettings(g) };
+        const w = await awareness(g, { refs: a.refs, radius: a.radius, limit: a.limit, settings: settingsCache.s });
+        return { text: awarenessText(w), data: w as any };
       },
     }),
     game({

@@ -52,3 +52,9 @@ test("detect: heading geometry (0 = +y, clockwise) and the explanation text", ()
   assert.match(text, /NCR Trooper -> Powder Ganger: NOTICED \(formula -19, engine -19\)/);
   assert.match(text, /Noticed out to 1127/);
 });
+
+test("detect: an observer in combat with someone else is busy (Perception x0.8): 2026-12-03 awareness run", () => {
+  // NCR trooper (Perception 5, level 5) fighting one ganger; a crouched ganger 900 behind it read -33 in the engine.
+  const g: Inputs = { ...settler, dist: 900, inCone: false, los: false, targetSneaking: true, targetSneak: 14, targetLevel: 3, observerLevel: 5, observerInCombat: true };
+  assert.equal(detect({ ...g, observerBusy: true }).value, -33);
+});

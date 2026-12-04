@@ -139,3 +139,23 @@ In game:
   open (combat memory, fCombatDetectionLostTime 15 s, is a candidate, not shown).
 - Crouching gangers: `SetForceSneak` only took when the ganger was crouched right after spawning, before the trooper
   existed; released later near an enemy it stayed standing (2 runs).
+
+## Awareness map (2026-12-03/04)
+- **`tower/src/awareness.ts`**, MCP tool **`npc_awareness {refs?, radius?, limit?}`**, endpoint **`GET
+  /api/awareness?scope=roles|scene&radius=`**, and an **Awareness map** section on Tower's page (top down, north up:
+  each actor's view cone out to where it would see a standing target in daylight, a dashed ring where it notices
+  anyone by Perception alone, arrows for "sees" (green) and "notices" (amber), red ring where formula and engine
+  disagree; live refresh every 3 s). Reads each actor once and only line of sight + the engine value per pair:
+  3 actors in 0.7 s, 5 in 1.4 s.
+- **Bench actors (held NCR trooper + two Powder Gangers, one crouched): formula and engine agree on all 6 pairs**,
+  after adding the observer's combat target: an observer in combat with someone else is "busy"
+  (fSneakCombatMod, Perception x0.8): formula -33 = engine -33 for the crouched ganger behind a fighting trooper.
+- **Open (ambient scene, 5 readings with a wandering Young Bighorner and Victor nearby):**
+  - a moving creature as the *target* reads 10-20 higher in the engine (footsteps); `IsMoving` missed it, so
+    awareness now also measures speed from two position reads (> 10 u/s moving, > 200 running), which narrows but
+    doesn't close the gap (the bighorner stops and starts within the read);
+  - a creature as the *observer* doesn't fit at all (bighorner -> trooper: formula -24, engine 63): creatures may not
+    perceive through the Perception AV;
+  - the "busy" rule isn't simply "combat target is someone else": the same trooper -> crouched ganger pair later read
+    -26 (alert, not busy) while our read still said busy;
+  - `IsRunning` reads 1 for a held trooper in combat.
