@@ -431,3 +431,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   Perception 8 at 1500 yes). Table of notice radius by Perception in detection-formula.md.
 - The "bench stale run" wasn't a bench bug: Tower runs jobs side by side and two of mine overlapped. Job helper now
   waits for an idle bench (`BenchRun` in tools/jobs/tower.ps1).
+- Sneak vs the notice radius: a crouched ganger at 1000 behind a Perception-5 trooper reads -31 (formula -31) and isn't
+  noticed; standing it reads -19 and is hunted. An observer already in combat is 20% more perceptive (formula exact,
+  -27). `CreateDetectionEvent` makes one fixed noise: heard at 1500 always, 2500 rarely, 3500 never.
+- Next: real gunfire as the noise; the mind still needs `tower/data/openrouter.json`.

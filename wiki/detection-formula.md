@@ -109,7 +109,13 @@ In game:
     | outdoors | none | 303 | 773 | 1127 | 1405 | 1629 | 1817 | 1974 | 2113 |
     | indoors | none | 152 | 387 | 564 | 703 | 815 | 909 | 987 | 1057 |
 
-    Only the 5 and 8 columns are measured; the rest is the formula. Not yet known: how the "noticed" combat compares
+    Only the 5 and 8 columns are measured; the rest is the formula.
+  - **Sneaking gets an attacker inside the notice radius** (2026-12-03, runs `*-sn-t*`; Powder Ganger Sneak 14 level 3,
+    NCR trooper Perception 5 level 5, ganger 1000 behind): standing, value -19, noticed, hunted after release 3/3.
+    Crouched (`IsSneaking` 1): predicted -31 (sneaking subtracts 0.5 x (14 + 5 x (3 - 5) + (50 - 30)) = 12), measured
+    **-31 and the trooper stayed calm**, 2/3. The third arm read -27 and fought at once: that trooper was already in
+    combat while held (cause unknown), and the formula with the in-combat multiplier (fSneakAlertMod, P x 1.2) gives
+    **exactly -27**. So the observer-in-combat term is confirmed too: an NPC in combat is 20% more perceptive. Not yet known: how the "noticed" combat compares
     with the auto-detect radius in sneaking or in combat states (the P multipliers change it).
   - **`SetActorsAI 0` doesn't make an actor passive:** gangers with it kept acting and walked 1000+ while "held".
     The first unheld runs (`*-hu-t*`) used it and are not valid.
