@@ -422,3 +422,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - Unheld hearing rerun (12 arms, fresh pairs, no crash): at 1500 a heard noise puts the listener in combat in ~1 s
   but it doesn't turn or move in 16 s; controls stay calm. At 500 combat starts before any noise and without
   detection (open; see detection-formula.md). Bench: new `ai` step (`SetActorsAI`), not yet shown to take effect.
+- 2026-12-03 evening: clean unheld-hearing runs at site 1. At 1500 a noise sends the trooper after the ganger (turn ~2 s,
+  sight 2-3 s, 1000+ moved); at 500/1000 combat starts on release without detection (open). `SetActorsAI 0` doesn't
+  work as AI-off. Bench bug seen: a stale "a run is going" flag after a tool wait times out (jobs now reset + retry).

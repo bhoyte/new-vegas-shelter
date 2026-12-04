@@ -86,13 +86,17 @@ In game:
   trooper heard 10 and 50 at 500 and 100 at 1500. The argument's meaning (sound-level enum or raw value) and what
   makes the score flicker near the threshold aren't known; next is reading `AddDetectionEvent` and how the event's
   action value is set, then one clean sweep.
-- **What an unheld listener does** (2026-12-03, runs `*-hu-t*`; fresh pair per arm, the ganger spawned first with
-  `SetActorsAI 0`, both held, then the trooper released 2 s before the noise):
-  - **At 1500 (clean: calm before every arm):** no noise, 3/3: nothing (no -19, no combat, no turn, no move). Noise
-    200, 3/3: heard (-19) at 0.9-3.0 s and **in combat at ~1 s**, but it **didn't turn or move in 16 s** (3 units).
-    So hearing an enemy flips the listener into combat without telling it where to look.
-  - **At 500: confounded.** The trooper went into combat within 2 s of release in every arm, before any noise and
-    without detecting the ganger (value -14), then turned at ~3 s, moved 200-670 and saw it in some arms. During the
-    hold the distance drifted 730 -> 1000, so something moved, and Tower reported the ganger on wander/travel packages:
-    `SetActorsAI 0` may not have taken. Open: what starts combat at close range without detection (a radius in the
-    detection loop, or the AI's aggro behaviour), and whether `SetActorsAI 0` works on a fresh actor.
+- **What an unheld listener does** (2026-12-03, flat site 1, fresh NCR trooper + Powder Ganger per arm, both held,
+  ganger behind the trooper facing away, trooper released 2 s before the noise; runs `*-hc-t*`, `*-hw-t*`):
+  - **At 1500 (calm before every arm), 3/3 each:** no noise: nothing. Noise 200: combat at ~1 s, **turned toward the
+    ganger at ~2 s, saw it at 2-3 s, moved 1000-1470 to engage.** Hearing an enemy sends the listener after it.
+  - **At 500 and 1000: combat about 1 s after release, before any noise and without detecting the ganger** (value -14
+    at 500, -19 at 1000), 6/6 controls; then it turns and finds it. Waiting 13 s before release changes nothing, so it
+    isn't a leftover spawn noise. **Careful: -19 at 1000 behind is just the sight formula (-35 + 25 x 0.64), not the
+    "heard" signature.** What starts combat here is open: not the detection loop's auto-detect radius (2 units, read
+    from the exe at 0x01011590), not the aggro radius (`Actor::InitiateAggroRadiusGuardPackage` builds a trespass
+    guard package). Next: a distance sweep 1000-1500 to find the edge, then look for the code that starts combat on
+    release.
+  - **`SetActorsAI 0` doesn't make an actor passive:** gangers with it kept acting and walked 1000+ while "held".
+    The first unheld runs (`*-hu-t*`) used it and are not valid.
+  - Also read from the exe: the "both actors within N of the player" cutoff is 8192 (0x01084d28).
