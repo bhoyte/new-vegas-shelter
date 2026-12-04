@@ -1,0 +1,166 @@
+{
+ "about": "Regression: the detection formula (tower/src/detect.ts) against the engine. An NCR trooper (subject) watches two Powder Gangers: a standing one (stimulus) at 4 distances x 4 angles, and a crouched one (sneaker) in front and behind. Each `why` step is a check (agree within 1; sneak arms also check the target really is sneaking). The sneaker is spawned and crouched first, before the trooper exists: with an enemy already around, gangers ignored SetForceSneak (2026-12-03). Run after any change to the game, plugins or settings.",
+ "needs": "0.4.0",
+ "steps": [
+  {
+   "do": "player",
+   "detect": false
+  },
+  {
+   "do": "spawn",
+   "role": "sneaker",
+   "base": "VarPowderGangerAll",
+   "dist": 900,
+   "dir": 0
+  },
+  {
+   "do": "sneak",
+   "role": "sneaker",
+   "on": 1
+  },
+  {
+   "do": "wait",
+   "secs": 3
+  },
+  {
+   "do": "hold",
+   "role": "sneaker",
+   "on": true
+  },
+  {
+   "do": "spawn",
+   "role": "stimulus",
+   "base": "VarPowderGangerAll",
+   "dist": 1200,
+   "dir": 2
+  },
+  {
+   "do": "hold",
+   "role": "stimulus",
+   "on": true
+  },
+  {
+   "do": "spawn",
+   "role": "subject",
+   "base": "VarNCRTrooper",
+   "dist": 400,
+   "dir": 1
+  },
+  {
+   "do": "hold",
+   "role": "subject",
+   "on": true
+  },
+  {
+   "do": "face",
+   "role": "subject",
+   "toward": 0
+  },
+  {
+   "do": "place",
+   "role": "sneaker",
+   "from": "subject",
+   "dist": 4000,
+   "angle": 90,
+   "face": false
+  },
+  {
+   "do": "each",
+   "in": [
+    500,
+    1001,
+    1500,
+    2500
+   ],
+   "var": "d",
+   "steps": [
+    {
+     "do": "each",
+     "in": [
+      0,
+      90,
+      135,
+      180
+     ],
+     "var": "ang",
+     "steps": [
+      {
+       "do": "place",
+       "role": "stimulus",
+       "from": "subject",
+       "dist": "$d",
+       "angle": "$ang",
+       "face": false
+      },
+      {
+       "do": "face",
+       "role": "stimulus",
+       "toward": 180
+      },
+      {
+       "do": "wait",
+       "secs": 2
+      },
+      {
+       "do": "why",
+       "sneaking": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "do": "place",
+   "role": "stimulus",
+   "from": "subject",
+   "dist": 4000,
+   "angle": 270,
+   "face": false
+  },
+  {
+   "do": "each",
+   "in": [
+    500,
+    1001
+   ],
+   "var": "d",
+   "steps": [
+    {
+     "do": "each",
+     "in": [
+      0,
+      180
+     ],
+     "var": "ang",
+     "steps": [
+      {
+       "do": "place",
+       "role": "sneaker",
+       "from": "subject",
+       "dist": "$d",
+       "angle": "$ang",
+       "face": false
+      },
+      {
+       "do": "face",
+       "role": "sneaker",
+       "toward": 0
+      },
+      {
+       "do": "wait",
+       "secs": 2
+      },
+      {
+       "do": "why",
+       "stimulus": "sneaker",
+       "sneaking": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "do": "clear"
+  }
+ ]
+}

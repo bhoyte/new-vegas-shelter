@@ -9,6 +9,7 @@ import { perceive, describe, scene, navNearest, procedureName } from "./percepti
 import { line as worldLine, type WorldLog, type WorldEntry } from "./world-events.ts";
 import { brief as pairBrief, type Bench, type Run } from "./bench.ts";
 import { packet, think } from "./mind.ts";
+import { readInputs, readSettings, explain, detect, radius, type Settings } from "./detect.ts";
 
 export interface Deps {
   game: Game;
@@ -44,6 +45,7 @@ const jpeg = (file: string) => ({ mime: "image/jpeg", base64: fs.readFileSync(fi
 
 export function buildTools(d: Deps): Toolbox {
   const g = d.game;
+  let settingsCache: { at: number; s: Settings } | null = null;
   const needGame = () => { if (!d.gameUp()) throw new ToolError("the game isn't connected (start it with VaultStage, load a save)"); };
   const game = (t: Omit<Tool, "needsGame">): Tool => ({ ...t, needsGame: true, run: async (a, c) => { needGame(); return t.run(a, c); } });
 
@@ -183,6 +185,21 @@ export function buildTools(d: Deps): Toolbox {
       input: { type: "object", properties: { ref: { type: "string", description: "The actor's runtime form id in hex (from npc_scene or game_refs_near)" }, max: { type: "integer", minimum: 1, maximum: 40, default: 12, description: "At most this many actors per list" } }, required: ["ref"], additionalProperties: false },
       description: "One actor's senses right now, from the engine: whether the game is running its senses (only fully processed actors detect anything), what it's doing (package editor ID, AI procedure by name, combat, fleeing, sneaking), whether it detects the player (the engine's detection value, line of sight both ways, how far it would turn to face them), who it detects and who detects it, its combat targets and allies, the light on it, and whether it stands on navmesh. Detection changes second to second: a snapshot. Not available: hearing, where it believes a target is, cover.",
       run: async (a) => { const p = await perceive(g, String(a.ref), { max: a.max }); return { text: describe(p), data: p as any }; },
+    }),
+    game({
+      name: "npc_why", title: "Why an NPC does or doesn't detect someone", scope: "host", readOnly: true,
+      input: { type: "object", properties: {
+        observer: { type: "string", description: "Runtime form id (hex) of the one perceiving" },
+        target: { type: "string", description: "Runtime form id (hex) of the one perceived; 00000014 = the player" },
+      }, required: ["observer", "target"], additionalProperties: false },
+      description: "The engine's detection formula (read from fnv_decomp, confirmed in game: wiki/detection-formula.md) applied to two actors right now: predicted value next to the engine's own, the state (seen above 0, noticed above -20, else unaware), why (line of sight, view cone, light, Perception, sneaking, in combat, invisible), each term's share, and how far 'noticed' and 'seen' reach with everything else held. Moving/running and armor penalty aren't read (assumed still, 0). Use it to explain or predict who will notice whom.",
+      run: async (a) => {
+        if (!settingsCache || Date.now() - settingsCache.at > 300_000) settingsCache = { at: Date.now(), s: await readSettings(g) };
+        const live = await readInputs(g, String(a.observer).toUpperCase(), String(a.target).toUpperCase());
+        const r = detect(live.inputs, settingsCache.s);
+        return { text: explain(live, settingsCache.s), data: { ...live, formula: r.value, state: r.state, parts: r.parts,
+          noticedOutTo: radius(live.inputs, "noticed", settingsCache.s), seenOutTo: radius({ ...live.inputs, los: true, inCone: true }, "seen", settingsCache.s) } as any };
+      },
     }),
     game({
       name: "npc_scene", title: "Who knows about whom", scope: "host", readOnly: true,

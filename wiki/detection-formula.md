@@ -120,3 +120,22 @@ In game:
   - **`SetActorsAI 0` doesn't make an actor passive:** gangers with it kept acting and walked 1000+ while "held".
     The first unheld runs (`*-hu-t*`) used it and are not valid.
   - Also read from the exe: the "both actors within N of the player" cutoff is 8192 (0x01084d28).
+
+## Tools built on the formula (2026-12-03)
+- **`tower/src/detect.ts`**: the formula, notice/sight radius search, live-input reader (script commands only), and a
+  plain-language explanation. Unit tests (`tower/test/detect.test.ts`) use values measured in game. Note: the engine
+  works in 32-bit floats, so a distance exactly on a boundary can round differently (1000.0 behind gives -18.99 here,
+  -19 in game); real distances are never exact.
+- **MCP tool `npc_why {observer, target}`**: formula value next to the engine's, the state (seen / noticed / unaware),
+  why (view cone, line, light, invisible), each term, and how far "noticed" and "seen" reach. Reads moving/running;
+  flags a target in combat (the engine then scores higher than the formula's inputs explain: 147 against 98 at 500,
+  2026-12-03); boot weight and armor penalty aren't read.
+- **Bench step `why {subject?, stimulus?, tol?, state?, sneaking?}`**: the same comparison as a check. `sneaking`
+  makes a sneak arm fail if the target isn't really crouched.
+- **Recipe `perception-regression`** (~1 min, 20 checks): trooper vs a standing ganger at 4 distances x 4 angles, and
+  a crouched ganger in front and behind. Run 2026-12-03 (`20261204-035737`): **19/20**; the trooper happened to be in
+  combat and the in-combat multiplier held on all 16 standing checks. The miss: a crouched ganger moved from in front
+  to behind at 1001 still read its in-front value (61 for -27); the same move at 500 updated at once. One occurrence,
+  open (combat memory, fCombatDetectionLostTime 15 s, is a candidate, not shown).
+- Crouching gangers: `SetForceSneak` only took when the ganger was crouched right after spawning, before the trooper
+  existed; released later near an enemy it stayed standing (2 runs).

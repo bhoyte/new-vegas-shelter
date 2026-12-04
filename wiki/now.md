@@ -435,3 +435,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   noticed; standing it reads -19 and is hunted. An observer already in combat is 20% more perceptive (formula exact,
   -27). `CreateDetectionEvent` makes one fixed noise: heard at 1500 always, 2500 rarely, 3500 never.
 - Next: real gunfire as the noise; the mind still needs `tower/data/openrouter.json`.
+- **Perception toolkit, part 1 (host: polished perception tools first, the mind last):** `npc_why` MCP tool,
+  `detect.ts` + unit tests, bench `why` step, `perception-regression` recipe (19/20, one open stale reading). Next tools:
+  awareness map (who sees/notices whom, view cones and notice rings on Tower's map), perception memory timeline per
+  NPC, real-gunfire hearing.

@@ -17,6 +17,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { type Game, evalNum, evalStr, refExpr, ToolError } from "./tools.ts";
 import type { WorldLog, WorldEntry } from "./world-events.ts";
+import { readInputs, readSettings, detect, type Settings } from "./detect.ts";
 
 export type Step = Record<string, any> & { do: string };
 export interface Recipe { name: string; about?: string; needs?: string; steps: Step[] }
@@ -102,6 +103,7 @@ export const STEP_HELP: Record<string, string> = {
   time: "{hour} set GameHour",
   weather: "{id?} ForceWeather <id>; no id releases the override",
   console: "{line} one console line, run once",
+  why: "{subject?, stimulus?, tol?: 1, state?, sneaking?} the detection formula (detect.ts) against the engine's value right now: a check that passes when they agree within tol (and the state matches, if given)",
   ai: "{role, on} switch one actor's AI on or off: <role>.SetActorsAI 1|0 (Script::SetActorsAIFunction 0x005d6a60)",
   noise: "{role, level, sound?, by?} a noise (detection event) at role's spot as if `by` (default: role) made it: <role>.CreateDetectionEvent <by> <level>; level is the engine sound level (0 loud, 1 normal, 2 silent, 3 very loud: being confirmed), \"none\" = no noise (control). Only hostile listeners weigh noises; events expire after fDetectionEventExpireTime (10 s)",
   player: "{detect?: false|true, alpha?: 0..1} keep the player (camera carrier) out of NPC perception: player.SetAV Invisibility 1 (detect false) or 0. Not tdetect: that switches off ALL AI detection (proven in game 2026-12-02).",
@@ -138,6 +140,7 @@ export function createBench(d: BenchDeps) {
   };
   let current: Run | null = null;
   let stopFlag = false;
+  let benchSettings: Settings | null = null; // the game settings the formula uses, read once per Tower run
 
   const recipes = (): Recipe[] => {
     if (!fs.existsSync(d.recipeDir)) return [];
@@ -411,6 +414,16 @@ export function createBench(d: BenchDeps) {
         }
         const last = run.samples[run.samples.length - 1];
         row(true, `${n} samples${last ? `; last: ${brief(last.pair)}` : ""}`);
+        return;
+      }
+      case "why": {
+        const S = role(String(a.subject ?? "subject")), T = role(String(a.stimulus ?? "stimulus"));
+        if (!benchSettings) benchSettings = await readSettings(g);
+        const live = await readInputs(g, S.ref, T.ref), r = detect(live.inputs, benchSettings), tol = Number(a.tol ?? 1);
+        const sneakOk = a.sneaking === undefined || live.inputs.targetSneaking === Boolean(a.sneaking); // a "sneak" arm whose target stands up tests nothing
+        const ok = live.engine !== null && Math.abs(live.engine - r.value) <= tol && (!a.state || a.state === r.state) && sneakOk;
+        run.checks[ok ? "pass" : "fail"]++;
+        row(ok, `formula ${r.value} (${r.state}) vs engine ${live.engine ?? "?"} at ${Math.round(live.inputs.dist)}${a.state ? `; expected ${a.state}` : ""}${sneakOk ? "" : `; target sneaking ${live.inputs.targetSneaking}, expected ${Boolean(a.sneaking)}`}`, { formula: r.value, engine: live.engine, state: r.state, parts: r.parts, inputs: live.inputs });
         return;
       }
       case "expect": {
