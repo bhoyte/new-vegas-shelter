@@ -165,6 +165,7 @@ test("bench scene: spawning into a taken role deletes the old actor; remove, cle
   r = await bench.run({ name: "scene2", wait: 30, steps: [{ do: "revive", role: "b" }, { do: "spawn", role: "a", base: "GSSettlerAAM" }] });
   assert.equal(r.status, "done", r.error);
   assert.ok(g.lines.includes(`${a}.Disable`) && g.lines.includes(`${a}.MarkForDelete`), "the old a was deleted");
+  assert.ok(g.lines.indexOf(`${a}.RemoveAllItems`) >= 0 && g.lines.indexOf(`${a}.RemoveAllItems`) < g.lines.indexOf(`${a}.MarkForDelete`), "inventory emptied before the delete (scripted-ref list crash)");
   assert.equal(g.state.get(b)!.dead, false);
   r = await bench.run({ name: "clear", wait: 30, steps: [{ do: "spawn", role: "spare1", base: "X" }, { do: "clear", prefix: "spare" }] });
   assert.equal(r.status, "done", r.error);

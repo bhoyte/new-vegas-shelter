@@ -139,3 +139,22 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - Same shape as the S-02 crash (2026-11-26: delete, then spawn at once, crash in cell processing). Twice now, both with
   actors that carry object scripts (NCR troopers, Powder Gangers). Settlers were deleted and respawned all evening
   without a crash. Not proven that scripts are the factor; it fits the stack.
+
+## 2026-12-03: the delete-then-spawn crash, explained from the decomp (fix untested in game)
+- **Third crash, same stack** (bench arm A: NCR trooper + Powder Ganger, delete with a 5 s gap before the next spawn,
+  crashed at cycle 4; `CrashLogger.2026-12-03-19-22-28.log`). So the gap doesn't matter. Freed IDs are reused every
+  cycle (`FF00131C`/`D` each time) without crashing, so ID reuse isn't the cause either.
+- **Mechanism (read in the decomp):**
+  1. `TESObjectCELL::RunScripts` (0x0054c740) walks the cell's *scripted-reference list* (loaded cell data +0x4c) every
+     frame and runs each reference's scripts, disabled ones too.
+  2. `TESObjectREFR::AddReferenceItem` (0x00574b30) / `AddBoundObjectItem`: when an item **with a script** goes into
+     the inventory of a reference **with no script of its own**, the reference is added to that list
+     (`TESObjectCELL::AddScriptedRef` 0x00545560).
+  3. `TESObjectCELL::RemoveReference` (0x0054ca90) only calls `RemoveScriptedRef` if **the reference itself has a
+     script**. An unscripted actor carrying a scripted item is never taken off.
+  4. `MarkForDelete` on a runtime reference queues it on `Script::ReferencesToDelete`; the per-frame script-action pass
+     (0x005aa720) does a bare `delete`. The cell's list now holds freed memory; the next `RunScripts` reads it.
+  Fits every observation: settlers (no scripted items) never crashed; troopers and gangers (leveled-list gear) did.
+- **Fix in the bench, using the engine's own commands:** `RemoveAllItems` before `Disable` + `MarkForDelete`;
+  `TESObjectREFR::RemoveItem` calls `RemoveScriptedRef`. Not yet proven in game: next run is 20 delete/spawn cycles of
+  scripted pairs with no gap.

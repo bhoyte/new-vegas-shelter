@@ -186,6 +186,12 @@ export function createBench(d: BenchDeps) {
 
   async function removeRole(r: Role, how?: string) {
     if (await stillOurs(r).catch(() => false)) {
+      // Empty the inventory before deleting. An actor with no script of its own that carries a scripted item is put on
+      // its cell's scripted-reference list (TESObjectREFR::AddReferenceItem 0x00574b30), but TESObjectCELL::RemoveReference
+      // (0x0054ca90) only takes it off that list if the actor itself has a script. Deleted, it stays on the list and
+      // TESObjectCELL::RunScripts (0x0054c740) reads freed memory: three crashes (S-02, 2026-12-02, 2026-12-03 arm A).
+      // RemoveItem takes the actor off the list (TESObjectREFR::RemoveItem calls RemoveScriptedRef).
+      if (how !== "disable") await line(`${r.ref}.RemoveAllItems`);
       await line(`${r.ref}.Disable`);
       if (how !== "disable") await line(`${r.ref}.MarkForDelete`);
     }

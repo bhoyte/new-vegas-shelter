@@ -411,3 +411,9 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   vault-rooms).
 - 2026-11-22 morning: ADRs accepted; FNV install checked (Steam 1.4.0.525, clean, not LAA, no xNVSE/GECK).
 - 2026-11-21: repo bootstrapped from the brief review; decomp checks in [`engine-facts.md`](engine-facts.md).
+
+## 2026-12-03: delete-then-spawn crash traced to an engine bug (chat session)
+- Arm A (scripted pair, 5 s gap) crashed at cycle 4: third crash, same stack. The decomp shows why: an unscripted actor
+  carrying a scripted item sits on its cell's scripted-reference list, and the cell's RemoveReference never takes it
+  off; deleted, the list points at freed memory ([`engine-facts.md`](engine-facts.md)). Bench now empties the
+  inventory before deleting. Next: prove it with 20 no-gap cycles, then rerun the unheld-hearing test with fresh pairs.
