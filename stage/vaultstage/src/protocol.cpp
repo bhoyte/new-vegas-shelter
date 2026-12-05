@@ -47,6 +47,9 @@ std::string Stage::world(const WorldEvent& w) {
     case WorldEvent::Process:
       return event("actor.process", "\"form_id\":" + hex(w.form) + ",\"old\":" + std::to_string(w.oldLevel) +
                                         ",\"new\":" + std::to_string(w.newLevel));
+    case WorldEvent::Game:  // 0.6.0: world.fire / world.hit / world.open / world.close / world.combat / world.death
+      return event("world." + w.game, "\"source\":" + hex(w.form) + ",\"other\":" + hex(w.other) + ",\"pos\":[" +
+                                          fnum(w.x) + "," + fnum(w.y) + "," + fnum(w.z) + "]");
   }
   return event("world.unknown");
 }

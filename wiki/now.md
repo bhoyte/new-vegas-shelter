@@ -451,3 +451,16 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   track per pair, confirmed over two reads, with gear on "saw" and last-known spots on the losses. Live on the bench:
   all four kinds as expected (detection-formula.md). Next (plan order): our own hearing layer + "investigate"
   packages; then gossip and world state (bodies, doors); VaultStage bulk reads and raycasts; creatures; the mind last.
+- **Hearing layer, step 1: VaultStage 0.6.0 built, not installed.** The engine marks `OnFire` on the shooting actor in
+  `Actor::HandlePostAnimationActions` (0x008ba600, decomp units.json), so xNVSE's event manager sees every shot from
+  every actor, scripted or not. 0.6.0 registers native handlers (no esp, no scripts) and emits `world.fire` (source =
+  shooter, other = weapon), `world.hit` (victim, attacker), `world.open` / `world.close` (doors, containers),
+  `world.combat` (actor, target), `world.death` (actor, killer), each with the source's position; fire and hit
+  throttled to one per source per 250 ms. xNVSE drops a repeat of the exact same (source, object, event) in a row, so
+  a lone automatic burst may report once: enough for hearing. Native tests 85/85 + 11/11.
+  Build fix: jobs started by Tower can lack System32 on PATH, so vcvars found no Windows SDK (`windows.h` missing);
+  `tools/build-vaultstage.cmd` now puts System32 first.
+  Next: install (host OK, game restart) and check which form is "source" / "other" for each event in game. Then
+  Tower's hearing model on `world.fire` (our numbers, not the engine's: loudness by weapon, distance, walls by raycast,
+  Perception) and an "investigate" package: xNVSE `SetPackageLocationReference` on a travel package + a marker moved to
+  the noise is the candidate (untested).

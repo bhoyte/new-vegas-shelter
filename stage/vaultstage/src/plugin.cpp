@@ -154,6 +154,58 @@ void OnJohnny(NVSEMessagingInterface::Message* msg) {
   g_world.push_back(std::move(w));
 }
 
+// ---- 0.6.0: game events from xNVSE's event manager (nvse_abi.h NVSEEventManagerInterface) ------------------------
+// Native handlers run inside game code, possibly off the main thread (AI tasks): same rule as OnJohnny, copy the form
+// ids and the source's position under SEH, queue under g_worldM, return. Fire and hit are throttled to one per source
+// per 250 ms (automatic weapons, shotgun pellets); a listener only needs the first shot of a burst.
+NVSEEventManagerInterface* g_events = nullptr;
+std::map<unsigned long long, unsigned long long> g_lastGame;  // (event index << 32 | source) -> tick ms, under g_worldM
+static const char* const kGameEv[][2] = {{"onfire", "fire"},   {"onhit", "hit"},           {"onopen", "open"},
+                                         {"onclose", "close"}, {"onstartcombat", "combat"}, {"ondeath", "death"}};
+
+int SehReadPos(const void* ref, float* x, float* y, float* z) {
+  __try {
+    const float* p = (const float*)((const char*)ref + kTESObjectREFR_Pos);
+    *x = p[0]; *y = p[1]; *z = p[2];
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+
+void OnGameEvent(int idx, void* params) {
+  if (!params) return;
+  void* src = nullptr;
+  void* oth = nullptr;
+  int ex = SehCopyBytes(params, &src, sizeof src);
+  if (!ex) ex = SehCopyBytes((const char*)params + sizeof(void*), &oth, sizeof oth);
+  vs::WorldEvent w;
+  w.kind = vs::WorldEvent::Game;
+  if (!ex) ex = SehFormId(src, &w.form);
+  if (!ex) ex = SehFormId(oth, &w.other);
+  if (!ex && src) ex = SehReadPos(src, &w.x, &w.y, &w.z);
+  w.game = kGameEv[idx][1];
+  std::lock_guard<std::mutex> g(g_worldM);
+  if (ex || !w.form) { g_worldDropped++; return; }
+  if (idx <= 1) {
+    const unsigned long long key = ((unsigned long long)idx << 32) | w.form, now = GetTickCount64();
+    auto it = g_lastGame.find(key);
+    if (it != g_lastGame.end() && now - it->second < 250) return;
+    if (g_lastGame.size() > 512) g_lastGame.clear();
+    g_lastGame[key] = now;
+  }
+  if (g_world.size() >= kMaxWorld) { g_worldDropped++; return; }
+  g_world.push_back(std::move(w));
+}
+template <int I> void GameHandler(void*, void* params) { OnGameEvent(I, params); }
+const NVSEEventManagerInterface::NativeEventHandler kGameHandlers[] = {GameHandler<0>, GameHandler<1>, GameHandler<2>,
+                                                                       GameHandler<3>, GameHandler<4>, GameHandler<5>};
+
+void ListenGameEvents() {
+  if (!g_events || !g_events->SetNativeEventHandler) { g_bridge.log("game events: NOT available (no event manager)"); return; }
+  std::string on, off;
+  for (int i = 0; i < 6; i++) (g_events->SetNativeEventHandler(kGameEv[i][0], kGameHandlers[i]) ? on : off) += std::string(" ") + kGameEv[i][1];
+  g_bridge.log("game events: listening to" + (on.empty() ? std::string(" nothing") : on) + (off.empty() ? "" : "; refused:" + off));
+}
+
 bool EvalElement(const std::string& expr, Element& r, bool* ok, std::string& err);  // below
 int SehReadForm(const void* form, unsigned* id, int* type);                         // below
 
@@ -256,6 +308,7 @@ void OnMessage(NVSEMessagingInterface::Message* msg) {
     case NVSEMessagingInterface::kMessage_PostLoad:  // every plugin is loaded now, so the sender can be found by name
       g_bridge.log(std::string("JohnnyGuitar world events: ") +
                    (g_msg->RegisterListener(g_handle, kJohnnySender, OnJohnny) ? "listening" : "NOT available (JohnnyGuitarNVSE not loaded?)"));
+      ListenGameEvents();
       break;
     case NVSEMessagingInterface::kMessage_PreLoadGame: SetState("LOADING"); break;
     case NVSEMessagingInterface::kMessage_PostLoadGame:
@@ -440,7 +493,7 @@ extern "C" {
 bool NVSEPlugin_Query(const NVSEInterface* nvse, PluginInfo* info) {
   info->infoVersion = PluginInfo::kInfoVersion;
   info->name = "VaultStage";
-  info->version = 5;  // 0.5.0
+  info->version = 6;  // 0.6.0
   if (nvse->isEditor) return false;  // game only
   if (nvse->runtimeVersion != RUNTIME_VERSION_1_4_0_525) return false;  // the decomp's and our pinned exe
   if (nvse->isNogore) return false;
@@ -466,6 +519,7 @@ bool NVSEPlugin_Load(const NVSEInterface* nvse) {
   g_stage->plugins = ListPlugins(pluginDir);
   g_console = (NVSEConsoleInterface*)nvse->QueryInterface(kInterface_Console);
   g_script = (NVSEScriptInterface*)nvse->QueryInterface(kInterface_Script);
+  g_events = (NVSEEventManagerInterface*)nvse->QueryInterface(kInterface_EventManager);
   if (g_console) g_stage->scripts.run = ScriptRun;
   if (g_script && g_script->CompileExpression && g_script->CallFunction) {
     g_stage->scripts.eval = ScriptEval;

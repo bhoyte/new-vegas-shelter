@@ -226,6 +226,17 @@ int main() {
     CHECK(pv.getNum("n") == 6);  // numbered with every other event (said x2, subtitle, dying x2, process)
   }
 
+  {  // 0.6.0 game events (xNVSE event manager)
+    vs::Stage gs("g4me0000", vs::Clock{[&] { return now; }, [&] { return since; }});
+    vs::WorldEvent f; f.kind = vs::WorldEvent::Game; f.game = "fire"; f.form = 0xFF00131F; f.other = 0x4B6C2; f.x = -73092.f; f.y = 1086.5f; f.z = 8705.f;
+    json::Value fv; CHECK(json::Parser(gs.world(f)).parse(fv));
+    CHECK(fv.getStr("ev") == "world.fire" && fv.getStr("source") == "FF00131F" && fv.getStr("other") == "0004B6C2");
+    CHECK(fv.get("pos")->arr.size() == 3 && fv.get("pos")->arr[1].num == 1086.5);
+    f.game = "death"; f.other = 0;
+    json::Value dv; CHECK(json::Parser(gs.world(f)).parse(dv));
+    CHECK(dv.getStr("ev") == "world.death" && dv.get("other")->type == json::Value::Null);
+  }
+
   std::printf("protocol_test: %d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

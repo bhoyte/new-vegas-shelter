@@ -14,17 +14,19 @@ namespace vs {
 constexpr int kProtocol = 3;
 // 0.2.0 script.run/eval; 0.3.0 input.watch -> input.key; 0.4.0 npc.detection;
 // 0.5.0 world events from JohnnyGuitar's plugin messages (npc.said, world.subtitle, actor.dying, actor.process)
-constexpr const char* kVersion = "0.5.0";
+constexpr const char* kVersion = "0.6.0";
 
 // 0.5.0: something happened in the world (JohnnyGuitarNVSE messages, plugin.cpp). Strings are copied when the
 // message arrives; the event is written on the next main-loop frame.
 struct WorldEvent {
-  enum Kind { Said, Subtitle, Dying, Process } kind = Said;
+  enum Kind { Said, Subtitle, Dying, Process, Game } kind = Said;
   std::string text, voice;        // Said: the response text and voice file; Subtitle: the text
   int emotion = 0, emotionValue = 0, response = 0;  // Said
   unsigned form = 0;              // Said: the dialogue partner (0 = unknown); Subtitle: the target; Dying/Process: the actor
   float x = 0, y = 0, z = 0;      // Subtitle: where the line comes from
   int oldLevel = 0, newLevel = 0; // Process
+  std::string game;                // Game: the xNVSE event (fire, hit, open, close, combat, death)
+  unsigned other = 0;             // Game: the second form (fire: the weapon; hit: the attacker; combat: the target; death: the killer; open/close: who)
 };
 
 // The game side of script.run / script.eval (plugin.cpp: xNVSE console + script interfaces; tests: a fake).

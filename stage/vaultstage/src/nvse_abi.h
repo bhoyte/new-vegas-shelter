@@ -78,7 +78,23 @@ struct NVSEMessagingInterface {  // PluginAPI.h:200-307
 };
 
 // ---- S-02a: script commands (engine ladder rung 2) --------------------------------------------------------
-enum : UInt32 { kInterface_Script = 6 };  // PluginAPI.h:36-58 (Serialization 0 ... ArrayVar 5, Script 6);
+enum : UInt32 { kInterface_Script = 6 };
+enum : UInt32 { kInterface_EventManager = 8 };  // PluginAPI.h:36-58 (... Script 6, Data 7, EventManager 8)
+
+// 0.6.0: xNVSE's event manager, only the members we call. PluginAPI.h:1042-1250 (NVSEEventManagerInterface):
+// RegisterEvent, DispatchEvent, DispatchEventAlt, SetNativeEventHandler, RemoveNativeEventHandler, in that order.
+// A native handler gets (nullptr, void* params[2]) with params[0] = the reference whose event list was marked and
+// params[1] = the other form (EventManager.cpp:750-758, HandleGameEvent 1250-1299). Game events are deduplicated by
+// xNVSE: the same (source, object, event) twice in a row is dropped (EventManager.cpp:1262).
+struct NVSEEventManagerInterface {
+  typedef void (*NativeEventHandler)(void* thisObj, void* parameters);
+  void* RegisterEvent;
+  void* DispatchEvent;
+  void* DispatchEventAlt;
+  bool (*SetNativeEventHandler)(const char* eventName, NativeEventHandler func);
+  bool (*RemoveNativeEventHandler)(const char* eventName, NativeEventHandler func);
+};
+constexpr unsigned kTESObjectREFR_Pos = 0x30;  // float posX, posY, posZ (xNVSE GameObjects.h:142)  // PluginAPI.h:36-58 (Serialization 0 ... ArrayVar 5, Script 6);
                                           // handed out by PluginManager.cpp:447-462 (runtime only)
 
 struct NVSEConsoleInterface {  // PluginAPI.h:96-111, kVersion 3
