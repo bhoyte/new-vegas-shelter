@@ -8,7 +8,8 @@ import { type Game, evalNum, evalStr, refExpr } from "./tools.ts";
 import type { Awareness, AwareActor } from "./awareness.ts";
 import type { State } from "./detect.ts";
 
-export type Kind = "noticed" | "saw" | "lost_sight" | "lost_track";
+/** heard_shot, saw_death, heard_door: things an NPC witnessed (witness.ts), recorded only, nobody is moved. */
+export type Kind = "noticed" | "saw" | "lost_sight" | "lost_track" | "heard_shot" | "saw_death" | "heard_door";
 export interface LogEntry {
   at: string;                 // ISO time
   observer: string; observerName: string | null;
@@ -20,7 +21,9 @@ export interface LogEntry {
   /** Where the target was (last seen, for lost_sight). */
   pos: { x: number; y: number; z: number };
   /** What the target was doing when seen (filled for "saw"). */
-  what?: { weapon?: string | null; weaponOut?: boolean; outfit?: string | null; sneaking?: boolean; inCombat?: boolean; fighting?: string | null; moving?: boolean; running?: boolean };
+  what?: { weapon?: string | null; weaponOut?: boolean; outfit?: string | null; sneaking?: boolean; inCombat?: boolean; fighting?: string | null; moving?: boolean; running?: boolean;
+    /** saw_death: who killed them; heard_door: opened or closed; heard_shot: how loud (the engine's sound level of where it landed) */
+    killer?: string | null; door?: "opened" | "closed"; loudness?: number };
 }
 
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
@@ -95,6 +98,9 @@ export function line(e: LogEntry, withObserver = false): string {
     return `${t} ${head}saw ${who} ${e.dist} away to the ${e.bearing}${doing ? `: ${doing}` : ""}`;
   }
   if (e.kind === "lost_sight") return `${t} ${head}lost sight of ${who}; last seen ${e.dist} away to the ${e.bearing}`;
+  if (e.kind === "heard_shot") return `${t} ${head}heard ${who} fire${e.what?.weapon ? ` a ${e.what.weapon}` : ""} ${e.dist} away to the ${e.bearing}`;
+  if (e.kind === "saw_death") return `${t} ${head}saw ${who} die ${e.dist} away to the ${e.bearing}${e.what?.killer ? `, killed by ${e.what.killer}` : ""}`;
+  if (e.kind === "heard_door") return `${t} ${head}heard ${e.targetName ?? "a door"} ${e.what?.door ?? "open"} ${e.dist} away to the ${e.bearing}`;
   if (e.kind === "noticed") return `${t} ${head}sensed ${who} ${e.dist} away to the ${e.bearing}, without seeing them`;
   return `${t} ${head}lost track of ${who}; last sensed ${e.dist} away to the ${e.bearing}`;
 }

@@ -28,6 +28,8 @@ import { packet, think } from "./mind.ts";
 import type { Game } from "./tools.ts";
 import { handleMcp } from "./mcp.ts";
 import { awareness } from "./awareness.ts";
+import { Witness } from "./witness.ts";
+import { Lifecycle, crashCheck } from "./lifecycle.ts";
 import { PerceptionLog, diff as plogDiff, enrich as plogEnrich, line as plogLine } from "./perception-log.ts";
 import { readSettings, type Settings } from "./detect.ts";
 
@@ -379,6 +381,9 @@ const MIND_CONFIG = path.join(DATA_DIR, "openrouter.json");
 let awareSettings: { at: number; s: Settings } | null = null;
 // ---- perception log (perception-log.ts): a watcher records who noticed / saw / lost whom ----
 const plog = new PerceptionLog(DATA_DIR);
+/** What NPCs heard or saw happen (shots, deaths, doors), recorded while the watcher is on. Recording only. */
+const witness = new Witness(game, (es) => plog.add(es), () => plogWatch.on,
+  (o, t) => { const m = plog.mem.get(`${o}>${t}`); return !!m && (m.state === "seen" || m.pending === "seen"); });
 const plogWatch = { on: false, scope: "auto" as "auto" | "roles" | "scene", radius: 4000, every: 3, busy: false, boot: null as string | null, ticks: 0, last: null as string | null, err: null as string | null };
 async function plogTick() {
   if (!plogWatch.on || plogWatch.busy || !link.stageAlive) return;
@@ -410,6 +415,8 @@ function plogSet(o: { on?: boolean; scope?: string; radius?: number; every?: num
   const { busy, ...rest } = plogWatch;
   return rest;
 }
+/** Every reference the bench makes or removes, with its address in game memory (lifecycle.ts). */
+const lifecycle = new Lifecycle(DATA_DIR);
 const bench = createBench({
   game, world,
   stageAlive: () => link.stageAlive,
@@ -418,6 +425,7 @@ const bench = createBench({
   cam: { pose: (p) => camPose(p), leap: () => camLeap() },
   boot: () => (link.lastHb?.boot as string | undefined) ?? null,
   think: async (ref, model) => think(await packet(game, ref, { world }), { configFile: MIND_CONFIG, model }),
+  lifecycle,
   dataDir: path.join(DATA_DIR, "bench"),
   recipeDir: path.join(ROOT, "bench"),
   notify: (r) => broadcast("bench", { id: r.id, name: r.name, status: r.status, steps: r.log.length, samples: r.samples.length, checks: r.checks, last: r.log[r.log.length - 1] ?? null, pair: r.samples[r.samples.length - 1]?.pair ?? null }),
@@ -427,6 +435,7 @@ link.on("event", (e: StageEvent) => {
   pushFeed(e);
   rec.onEvent(e);
   if (isWorldEvent(e.ev)) world.onEvent(e).catch(() => {});
+  if (e.ev === "world.noise" || e.ev === "world.death" || e.ev === "world.open" || e.ev === "world.close") witness.onStage(e as Record<string, unknown>).catch(() => {});
   if (e.ev === "mission.end") {
     try {
       desk.applyEnd(e as unknown as MissionEnd, Date.now());
@@ -554,6 +563,7 @@ const tools = buildTools({
   bench,
   mindConfig: MIND_CONFIG,
   memory: { of: (ref, limit, since) => plog.of(ref, limit, since), watch: (o) => plogSet(o) },
+  crashCheck: (which) => crashCheck(GAME_DIR, lifecycle, which),
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
   brief: () => brief(),

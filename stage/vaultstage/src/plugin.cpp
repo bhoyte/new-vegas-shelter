@@ -454,6 +454,7 @@ bool ScriptEval(const std::string& expr, vs::EvalResult& out, std::string& err) 
   if (r.type == 2) {
     if (!r.form) { out.formId = 0; }
     else if (int ex = SehReadForm(r.form, &out.formId, &out.formType)) { err = "exception " + Hex(ex) + " reading the form"; return false; }
+    else out.addr = (unsigned)(uintptr_t)r.form;
   }
   if (r.type == 3 && r.str) out.str = r.str;  // copied, not freed (see nvse_abi.h Element)
   if (!ok) err = "the expression did not evaluate";
@@ -557,7 +558,7 @@ extern "C" {
 bool NVSEPlugin_Query(const NVSEInterface* nvse, PluginInfo* info) {
   info->infoVersion = PluginInfo::kInfoVersion;
   info->name = "VaultStage";
-  info->version = 6;  // 0.6.0
+  info->version = 7;  // 0.6.1
   if (nvse->isEditor) return false;  // game only
   if (nvse->runtimeVersion != RUNTIME_VERSION_1_4_0_525) return false;  // the decomp's and our pinned exe
   if (nvse->isNogore) return false;

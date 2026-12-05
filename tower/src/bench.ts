@@ -15,7 +15,9 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { type Game, evalNum, evalStr, refExpr, ToolError } from "./tools.ts";
+import { type Game, evalNum, evalStr, evalForm, refExpr, ToolError } from "./tools.ts";
+import type { Lifecycle } from "./lifecycle.ts";
+import { navNearest } from "./perception.ts";
 import type { WorldLog, WorldEntry } from "./world-events.ts";
 import { readInputs, readSettings, detect, type Settings } from "./detect.ts";
 
@@ -65,6 +67,8 @@ export interface BenchDeps {
   boot?(): string | null;
   /** npc_mind for one ref (mind.ts): a model's thought and line from the NPC's packet. */
   think?(ref: string, model?: string): Promise<{ model: string; thought: string; says: string | null; ms: number }>;
+  /** Every reference the bench makes or removes, with its address (lifecycle.ts), for crash logs. */
+  lifecycle?: Lifecycle;
 }
 
 export const EYE = 118; // first-person eye height above the feet (measured, engine-facts.md); used for NPC eyes too
@@ -86,7 +90,7 @@ export const atLeast = (have: string | null, need: string) => {
 };
 
 export const STEP_HELP: Record<string, string> = {
-  spawn: "{role, base, dist?=400, dir?=0 (0 front,1 back,2 left,3 right), near?: role, reuse?} PlaceAtMe a copy of a base NPC (editor ID or form id) by the player, or by another role; an actor already in the role is removed first (reuse: true keeps it and brings it back instead)",
+  spawn: "{role, base, dist?=400, dir?=0 (0 front,1 back,2 left,3 right), near?: role, at?: {x, y, z?, heading?}, reuse?} PlaceAtMe (at: on the navmesh nearest that point, from the bench's own marker, so the actor calls that spot home; far dist from PlaceAtMe was unreliable, 2026-12-05) a copy of a base NPC (editor ID or form id) by the player, or by another role; an actor already in the role is removed first (reuse: true keeps it and brings it back instead)",
   remove: "{role, how?: 'delete'|'disable'} take an actor out of the scene: Disable + MarkForDelete (default), or only Disable",
   clear: "{how?, prefix?} remove every role (or those whose name starts with prefix)",
   kill: "{role} Kill",
@@ -188,6 +192,18 @@ export function createBench(d: BenchDeps) {
     return !!(want && want.ok && want.data?.type === "form" && cur.data.form_id === want.data.form_id);
   }
 
+  /** The bench's own marker for `spawn at`: one per game session, moved each time, never deleted. */
+  let marker: { id: string; boot: string | null } | null = null;
+  async function benchMarker(): Promise<string> {
+    const boot = d.boot?.() ?? null;
+    if (marker && marker.boot === boot) return marker.id;
+    const f = await evalForm(g, "player.PlaceAtMe XMarkerHeading 1");
+    if (!f) throw new ToolError("couldn't place the bench marker");
+    d.lifecycle?.add({ op: "marker", ref: f.id, addr: f.addr ?? null, base: "XMarkerHeading", by: "bench" });
+    marker = { id: f.id, boot };
+    return f.id;
+  }
+
   async function removeRole(r: Role, how?: string) {
     if (await stillOurs(r).catch(() => false)) {
       // Empty the inventory before deleting. An actor with no script of its own that carries a scripted item is put on
@@ -195,6 +211,8 @@ export function createBench(d: BenchDeps) {
       // (0x0054ca90) only takes it off that list if the actor itself has a script. Deleted, it stays on the list and
       // TESObjectCELL::RunScripts (0x0054c740) reads freed memory: three crashes (S-02, 2026-12-02, 2026-12-03 arm A).
       // RemoveItem takes the actor off the list (TESObjectREFR::RemoveItem calls RemoveScriptedRef).
+      const addr = (await evalForm(g, refExpr(r.ref)).catch(() => null))?.addr ?? null;
+      d.lifecycle?.add({ op: how === "disable" ? "disable" : "delete", ref: r.ref, addr, base: r.base, name: r.name, role: r.role, by: "bench" });
       if (how !== "disable") await line(`${r.ref}.RemoveAllItems`);
       await line(`${r.ref}.Disable`);
       if (how !== "disable") await line(`${r.ref}.MarkForDelete`);
@@ -298,13 +316,23 @@ export function createBench(d: BenchDeps) {
           return;
         }
         if (old) await removeRole(old, "delete");
-        const by = a.near ? refExpr(role(String(a.near)).ref) : "player";
-        const r = await g.eval(`${by}.PlaceAtMe ${base} 1 ${Number(a.dist ?? 400)} ${Number(a.dir ?? 0)}`);
+        let by = a.near ? refExpr(role(String(a.near)).ref) : "player", dist = Number(a.dist ?? 400), dir = Number(a.dir ?? 0);
+        if (a.at && typeof a.at === "object") {
+          const want = { x: Number(a.at.x), y: Number(a.at.y), z: Number(a.at.z ?? (await evalNum(g, "player.GetPos Z"))) };
+          const p = (await navNearest(g, want, 600).catch(() => null))?.point ?? want;
+          const m = await benchMarker();
+          for (const k of ["x", "y", "z"] as const) await line(`${m}.SetPos ${k.toUpperCase()} ${p[k].toFixed(1)}`);
+          if (a.at.heading !== undefined) await line(`${m}.SetAngle Z ${Number(a.at.heading).toFixed(1)}`);
+          by = refExpr(m); dist = 0; dir = 0;
+        }
+        const r = await g.eval(`${by}.PlaceAtMe ${base} 1 ${dist} ${dir}`);
         const id = r.ok && r.data?.type === "form" ? String(r.data.form_id).toUpperCase() : null;
         if (!id) throw new ToolError(`PlaceAtMe ${base}: ${r.err ?? "no ref came back"}`);
         const nm = await evalStr(g, `GetName ${refExpr(id)}`).catch(() => null);
         const b = await g.eval(`${refExpr(id)}.GetBaseObject`).catch(() => null);
         const baseId = b?.ok && b.data?.type === "form" ? b.data.form_id : undefined;
+        d.lifecycle?.add({ op: "spawn", ref: id, addr: r.data?.addr ?? null, base, name: nm || null, role: name, by: "bench" });
+        if (a.at && typeof a.at === "object" && a.at.heading !== undefined) await line(`${id}.SetAngle Z ${Number(a.at.heading).toFixed(1)}`);
         roles = roles.filter((x) => x.role !== name).concat({ role: name, ref: id, base, baseId, name: nm || null, marks: null });
         saveRoles();
         row(true, `${name} = ${id} (${nm || base})`, { ref: id });

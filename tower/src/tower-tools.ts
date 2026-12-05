@@ -26,6 +26,8 @@ export interface Deps {
     of(ref: string | undefined, limit: number, since?: string): LogEntry[];
     watch(o: { on?: boolean; scope?: string; radius?: number; every?: number }): Record<string, unknown>;
   };
+  /** The newest (or a named) crash log checked against the references we made (lifecycle.ts). */
+  crashCheck?(which?: string): { file: string | null; text: string };
   gameUp(): boolean;
   stage(): Record<string, unknown>;
   brief(): string;
@@ -222,13 +224,23 @@ export function buildTools(d: Deps): Toolbox {
       },
     }),
     {
+      name: "crash_check", title: "Did a crash touch something we made?", scope: "host", readOnly: true,
+      input: { type: "object", properties: { which: { type: "string", description: "Part of a crash log's file name (e.g. 2026-12-05-11-33); default the newest" } }, additionalProperties: false },
+      description: "Reads the newest CrashLogger log in the game folder and checks every register and stack value against the addresses of the references the bench made, disabled or deleted (tower/data/ref-lifecycle.jsonl, VaultStage 0.6.1+). Says which of ours a pointer falls inside, with its history, and which runtime refs (FF...) the log names. Works without the game.",
+      run: async (a) => {
+        if (!d.crashCheck) throw new ToolError("crash check isn't wired in");
+        const r = d.crashCheck(a.which);
+        return { text: r.text, data: r as any };
+      },
+    },
+    {
       name: "npc_memory", title: "What an actor noticed, saw and lost", scope: "host", readOnly: true,
       input: { type: "object", properties: {
         ref: { type: "string", description: "Runtime form id (hex) of the observer; leave out for everyone" },
         limit: { type: "integer", minimum: 1, maximum: 200, default: 30 },
         since: { type: "string", description: "Only entries after this ISO time" },
       }, additionalProperties: false },
-      description: "The perception log, newest last: when an actor first noticed someone, saw them (with what they carried and wore, and which way), lost sight of them (with where they were last seen) or lost track of them. Written by the watcher (perception_watch); a change counts only once it holds for two reads. Works without the game.",
+      description: "The perception log, newest last: when an actor first noticed someone, saw them (with what they carried and wore, and which way), lost sight of them (with where they were last seen) or lost track of them; and what it witnessed: heard someone fire (within 5000, halved indoors), saw someone die (line of sight, with the killer), heard a door (within 800). Written by the watcher (perception_watch); a change counts only once it holds for two reads. Works without the game.",
       run: async (a) => {
         if (!d.memory) throw new ToolError("the perception log isn't wired in");
         const es = d.memory.of(a.ref, a.limit ?? 30, a.since);

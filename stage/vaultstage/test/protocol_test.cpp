@@ -126,7 +126,7 @@ int main() {
     std::vector<std::string> ran;
     sc.scripts.run = [&](const std::string& l, std::string& err) { ran.push_back(l); if (l == "bogus") { err = "nope"; return false; } return true; };
     sc.scripts.eval = [&](const std::string& e, vs::EvalResult& r, std::string& err) {
-      if (e == "player") { r.type = 2; r.formId = 0x14; r.formType = 0x3B; return true; }
+      if (e == "player") { r.type = 2; r.formId = 0x14; r.formType = 0x3B; r.addr = 0x186D65D4; return true; }
       if (e == "player.GetPos X") { r.type = 1; r.num = -70420.5; return true; }
       if (e == "GetName") { r.type = 3; r.str = "Courier \"6\""; return true; }
       err = "does not compile"; return false;
@@ -137,6 +137,7 @@ int main() {
     CHECK(!bad.get("ok")->b && bad.getStr("err") == "nope");
     json::Value f = one(R"({"sid":"t","seq":4,"cmd":"script.eval","args":{"expr":"player"}})");
     CHECK(f.get("ok")->b && f.get("data")->getStr("type") == "form" && f.get("data")->getStr("form_id") == "00000014" && f.get("data")->getNum("form_type") == 0x3B);
+    CHECK(f.get("data")->getStr("addr") == "186D65D4");  // 0.6.1: the form's address, for crash logs
     json::Value n = one(R"({"sid":"t","seq":5,"cmd":"script.eval","args":{"expr":"player.GetPos X"}})");
     CHECK(n.get("data")->getStr("type") == "number" && n.get("data")->getNum("num") == -70420.5);
     json::Value s3 = one(R"({"sid":"t","seq":6,"cmd":"script.eval","args":{"expr":"GetName"}})");

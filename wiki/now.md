@@ -492,3 +492,14 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   records, the perception log, the crash rule about markers.
 - Game left at site 1: player invisible; markers from the last run are in the world (never deleted, gone on reload).
 - Next steps: to be decided with the host.
+
+## 2026-12-05 12:10: diagnostics (host: "add the diagnostics and move on")
+- **One path:** the bench's `spawn` takes `at: {x, y, z?, heading?}` (the bench's own marker, moved, never deleted; the
+  actor spawns there and calls it home). Every test actor goes through the bench now; no side paths in job scripts.
+- **A witness for the next crash:** VaultStage 0.6.1 returns each form's address with `script.eval`; the bench writes
+  every spawn, marker, disable and delete with its address to `tower/data/ref-lifecycle.jsonl`; tool `crash_check`
+  matches the newest crash log's register and stack values against it. 0.6.1 built (native tests pass); install needs
+  the game closed and the host's OK.
+- Witness memory (witness.ts): `heard_shot` works live (settlers 1600 and 3800-4200 away, bighorners, no one moved);
+  `saw_death` not yet seen in a test (now also reads the engine's own detection record); doors fire only when NPCs use
+  them (SetOpenState / Activate on the Goodsprings gate gave no event).

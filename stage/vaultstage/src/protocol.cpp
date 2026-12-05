@@ -169,6 +169,7 @@ std::vector<std::string> Stage::onCommand(const std::string& line) {
       char hex[16];
       std::snprintf(hex, sizeof hex, "%08X", r.formId);
       data += ",\"form_id\":\"" + std::string(hex) + "\",\"form_type\":" + std::to_string(r.formType);
+      if (r.addr) { char ad[16]; std::snprintf(ad, sizeof ad, "%08X", r.addr); data += ",\"addr\":\"" + std::string(ad) + "\""; }
     }
     if (r.type == 3) data += ",\"str\":" + json::quote(r.str);
     data += "}";

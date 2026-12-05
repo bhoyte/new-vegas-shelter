@@ -97,7 +97,7 @@ export function checkArgs(s: Schema, args: unknown): Record<string, any> {
 
 // ---- game helpers -------------------------------------------------------------------------------------------
 // script.eval ack data (stage-protocol.md): {type: number/form/string/array/invalid, num?, form_id? (hex), form_type?, str?}
-export interface EvalData { type: string; num?: number; form_id?: string; form_type?: number; str?: string }
+export interface EvalData { type: string; num?: number; form_id?: string; form_type?: number; str?: string; /** VaultStage 0.6.1: the form's address in game memory */ addr?: string }
 /** npc.detection ack data (VaultStage 0.4.0, stage-protocol.md): an actor's raw detection records. */
 export interface DetectionRecord { form_id: string; level: number; value: number; pos: (number | null)[]; time: number | null; los: boolean }
 export interface DetectionData { us: number; process: number; detected: DetectionRecord[]; detecting: DetectionRecord[] }
@@ -140,9 +140,9 @@ export async function evalStr(g: Game, expr: string): Promise<string | null> {
   const v = String(a.data.str ?? "");
   return v === "<no name>" ? "" : v; // GetName's answer for things without a name (statics, markers), seen 2026-11-27
 }
-export async function evalForm(g: Game, expr: string): Promise<{ id: string; type: number } | null> {
+export async function evalForm(g: Game, expr: string): Promise<{ id: string; type: number; addr?: string } | null> {
   const a = await g.eval(expr);
-  return a.ok && a.data?.type === "form" && a.data.form_id ? { id: a.data.form_id.toUpperCase(), type: Number(a.data.form_type) } : null;
+  return a.ok && a.data?.type === "form" && a.data.form_id ? { id: a.data.form_id.toUpperCase(), type: Number(a.data.form_type), addr: a.data.addr } : null;
 }
 /** Run async jobs a few at a time (each eval is a file round trip of ~30 ms; acks come back per frame). */
 export async function inBatches<T, R>(items: T[], size: number, f: (x: T) => Promise<R>): Promise<R[]> {

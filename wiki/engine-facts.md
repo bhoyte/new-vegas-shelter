@@ -173,3 +173,17 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - **Rules from now on:** never delete a marker an actor may be linked to (keep a pool of markers for the session: they
   aren't saved, since we never save); before releasing or removing an actor we sent somewhere, `RemoveScriptPackage`,
   reset its linked ref (`SetLinkedReference` with no target), `EvaluatePackage`, and only then anything else.
+
+## 2026-12-05 11:33: crash in a bighorner's sandbox scan (cause NOT isolated)
+- During the witness test (job 516) the game crashed on an AI linear task thread: a vanilla Young Bighorner
+  (00107077, package DefaultSandboxEditorLocation16) choosing a sandbox activity: `ScanSandboxTargets` (0x009f54d0)
+  -> `TESDataHandler::GetReferencesInArea` -> `TESWorldSpace::EnumReferencesCloseToPoint` ->
+  `TESObjectCELL::EnumReferencesCloseToPoint` (0x0054da20) read through a bad pointer (eax = ecx = 0x401990D0, which the
+  crash logger couldn't name). Log: `spikes/B-01-runs/2026-12-05-crash-sandbox-scan.log`.
+- **What the evidence does and doesn't say:** none of our actors (FF...) or markers appears anywhere in the crash log.
+  Our last deletions were at the end of job 515, about 2 minutes before; job 516 crashed mid-fight, before its own
+  removals. Jobs 510-515 had spawned settlers outside the bench (a marker's PlaceAtMe, so they'd stand where asked)
+  and removed them with the bench's order (RemoveAllItems, Disable, MarkForDelete) but not through the bench (no
+  stillOurs check, no roster). A first write-up called our deletes "the likeliest cause" and set a rule; the host
+  rejected both: it's a theory, not an isolated cause. Open.
+- Isolating it needs a reproduction, not a rule (plan in now.md).

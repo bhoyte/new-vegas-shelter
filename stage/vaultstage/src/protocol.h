@@ -14,7 +14,7 @@ namespace vs {
 constexpr int kProtocol = 3;
 // 0.2.0 script.run/eval; 0.3.0 input.watch -> input.key; 0.4.0 npc.detection;
 // 0.5.0 world events from JohnnyGuitar's plugin messages (npc.said, world.subtitle, actor.dying, actor.process)
-constexpr const char* kVersion = "0.6.0";
+constexpr const char* kVersion = "0.6.1";
 
 // 0.5.0: something happened in the world (JohnnyGuitarNVSE messages, plugin.cpp). Strings are copied when the
 // message arrives; the event is written on the next main-loop frame.
@@ -36,6 +36,7 @@ struct EvalResult {
   int type = 0;  // 0 invalid, 1 number, 2 form, 3 string, 4 array (Element types)
   double num = 0;
   unsigned formId = 0;
+  unsigned addr = 0;  // 0.6.1: the form's address in game memory, to match against a crash log's bad pointer
   int formType = 0;
   std::string str;
 };
