@@ -480,3 +480,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   duck or run.
 - 00:50: cue starts 250-350 ms after the shot; listeners hold their mark through the freeze. A/B 3/3 vs 0/3.
   Next cues: armed NPCs step toward the shots and scan; civilians duck or run; creatures bolt.
+- 01:05 crash (ours): deleted a marker a settler's travel package still pointed at (engine-facts.md). Rules: markers
+  pooled, never deleted; release (package off, link reset) before anything else. Built the move cues on those rules:
+  unarmed/creatures within 2500 run 1200 away (10 s), armed stop 1.5 s then walk 40% toward the shots (12 s), then
+  released. Test `.agent/done/507-cues-live.ps1` (A/B, 3 each) waits for the game: not run yet.

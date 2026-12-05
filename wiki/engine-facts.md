@@ -161,3 +161,15 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   Ganger pairs with **no gap** (80 spawns in 149 s, every new actor reusing a freed ID 0.3-0.7 s after its delete): no
   crash; then 20 settler cycles, no crash; game still at 60 fps (runs `20261204-004122-ds-E-scripted-emptied-gap0`,
   `20261204-004351-ds-B-settlers-gap0`). The old way crashed at cycle 1-4 in all three tries.
+
+## 2026-12-05: crash: a travel package whose linked marker we deleted (our fault, cause certain)
+- Probe 506 sent a settler to a mark: `PlaceAtMe XMarkerHeading` -> `SetLinkedReference <marker>` ->
+  `AddScriptPackage DefaultTravelToLinkedPackage64` (FalloutNV.esm 0017BA1E). It worked (walk ~97 u/s, run with
+  SetForceRun ~370 u/s, stops 60 from the mark). At the end the bench removed the settler and then the job ran
+  `Disable` + `MarkForDelete` on the marker. The game crashed at once on an AI linear task thread:
+  `TESPackage::GetLocationCoord` (0x00675de0, package.cpp) <- `HighProcess::UpdateActorStateWithOptions` <-
+  `HighProcess::Update`, with the settler still high-process and still on that package (crash log in
+  `spikes/B-01-runs/2026-12-05-crash-deleted-linked-marker.log`). The package's location is the linked ref; it was gone.
+- **Rules from now on:** never delete a marker an actor may be linked to (keep a pool of markers for the session: they
+  aren't saved, since we never save); before releasing or removing an actor we sent somewhere, `RemoveScriptPackage`,
+  reset its linked ref (`SetLinkedReference` with no target), `EvaluatePackage`, and only then anything else.
