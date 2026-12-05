@@ -471,3 +471,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   shooter to pin down what each record is, then Tower's hearing model on `world.noise`, then "investigate".
 - Noise records pinned down (host fired 3 aimed shots; 3 more fights): a record is where an NPC's round landed, not
   where it fired; the player's shots leave none. Next: Tower's hearing model (impact at the record + shot at the maker).
+- **2026-12-05 00:20: the goal, per the host: an NPC firing draws attention like in real life / a modern game.**
+  hearing.ts built (tools `hearing`, `npc_turn`): bystanders within 5000 draw weapons and turn to the shooter. Live:
+  weapon drawn 6/6 with hearing on, 0/6 off. Turning not shown: walking NPCs' own AI overrides it within a second.
+  Next: hold attention (stop + face), then investigate / take cover. Details in detection-formula.md.

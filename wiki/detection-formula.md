@@ -226,3 +226,27 @@ In game:
     Reading: the level is the impact's own loudness by what was struck (body, ground, other): a hypothesis, not shown.
   - **Not confirmed:** whether every shot leaves a record (NPC ammo doesn't go down: 26 -> 26, so shots can't be
     counted that way; `GetEquippedCurrentAmmo` returned nothing), and what decides the level.
+
+## Bystanders react to gunfire (hearing.ts, 2026-12-05) — the goal
+**Host, 2026-12-04: "when an NPC fires it draws attention the way it would in the real world or any modern game."**
+Vanilla only lets the shooter's enemies react. Tower's `hearing.ts` (tool `hearing {on, ...}`, `npc_turn`): each
+`world.noise` (or a hit naming an actor) is a shot at the shooter; every fully processed NPC within 5000 (2500
+indoors) that isn't fighting reacts: people with a weapon draw it (`SetAlert 1`), everyone turns to face the shooter
+(`SetAngle Z` in 30-degree steps over 0.6 s). One shot per shooter per 2 s, one reaction per listener per 10 s.
+Logs: `spikes/B-01-runs/2026-12-05-bystander-reactions.log`.
+- **Reaction primitives, tested first:** `Look <ref>` does not turn a free NPC's body (0/9, NCR trooper standing
+  still); `SetAlert 1` draws the weapon (9/9) but doesn't turn; a restrained actor doesn't turn by itself;
+  `SetAV Confidence 0` + `StartCombat <shooter>` makes a settler run (134 -> 1040 in 7 s) but puts it in combat with the
+  shooter (not usable as is).
+- **Live, hearing off vs on (site 1, trooper vs ganger):**
+  - **Weapon drawn after the shot: on 6/6, off 0/6** (Goodsprings settler bystander, 650-2800 from the shooter).
+    Reaction 0.5-1.9 s after the first record (Tower reads each listener in turn).
+  - **Facing: not shown.** A second NCR trooper as bystander turns to the fight by itself (the engine: it's the ganger's
+    enemy), so it can't be a control. Spawned settlers walk off on their own (back to where they were spawned, or
+    toward the fight) and their own walking sets their facing within a second, with or without our turn. So the turn
+    command runs, but a moving NPC's AI overrides it.
+  - It also reached the ambient actors: Victor, the Goodsprings settler in town (4100-4400 away), Young Bighorners
+    (creatures: turn only, no weapon; fixed after the first run listed them as "weapon drawn").
+- **Next:** make attention *hold*: stop and face the shots for a few seconds (a package via AddScriptPackage, or
+  re-applying the turn while the listener is alert), then investigate (walk toward) for armed NPCs and take cover or
+  flee for civilians. Control bystander: one the engine leaves alone and that stands still on its own.
