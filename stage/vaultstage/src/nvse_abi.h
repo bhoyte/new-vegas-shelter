@@ -94,7 +94,27 @@ struct NVSEEventManagerInterface {
   bool (*SetNativeEventHandler)(const char* eventName, NativeEventHandler func);
   bool (*RemoveNativeEventHandler)(const char* eventName, NativeEventHandler func);
 };
-constexpr unsigned kTESObjectREFR_Pos = 0x30;  // float posX, posY, posZ (xNVSE GameObjects.h:142)  // PluginAPI.h:36-58 (Serialization 0 ... ArrayVar 5, Script 6);
+constexpr unsigned kTESObjectREFR_Pos = 0x30;  // float posX, posY, posZ (xNVSE GameObjects.h:142)
+
+// 0.6.0: the engine's own noises. Each high-process actor keeps the last noise it made: HighProcess
+// +0x3dc pActorsGeneratedDetectionEvent (decomp HighProcess.h:151; xNVSE GameProcess.h:1086 "detectionEvent 3DC").
+// HighProcess::SetActorsDetectionEvent (0x00903e40, src/fallout/ai/highprocess.cpp) replaces it with a new one:
+// iActionValue = the sound level argument, Location, fTimeStamp = combat timer, pRef. Layout from the constructor
+// DetectionEvent::DetectionEvent (0x008fdb10) and DetectionEvent::LoadGame (0x008d72e0): 0x1C bytes.
+constexpr unsigned kHigh_GeneratedEvent = 0x3DC;
+constexpr unsigned kNoise_Action = 0x00;  // int (the "action" term of the detection formula's SOUND part)
+constexpr unsigned kNoise_Pos = 0x04;     // NiPoint3
+constexpr unsigned kNoise_Time = 0x10;    // float, CombatTimer_GetTimer() when made
+constexpr unsigned kNoise_Type = 0x14;    // int iDetectionEventType (constructor: -1)
+constexpr unsigned kNoise_Ref = 0x18;     // TESObjectREFR* (may be null)
+// Where to find the high-process actors: ProcessLists, a global at 0x011e0e80 (decomp ProcessLists.h:4), holds
+// MobileObjectProcessArray at +0x04 = NiTPrimitiveArray (vtable, T* m_pBase +4, u16 max/size/esize/grow +8..+0xe;
+// NiTArray.h:16-17) then u32 head[4] and tail[4] indices per process level (MobileObjectProcessArray.h).
+constexpr unsigned kProcessLists = 0x011E0E80;
+constexpr unsigned kPL_Base = 0x04 + 0x04;    // MobileObject** m_pBase
+constexpr unsigned kPL_Max = 0x04 + 0x08;     // u16 m_usMaxSize
+constexpr unsigned kPL_HeadHigh = 0x04 + 0x10; // u32 head index, level 0 (high)
+constexpr unsigned kPL_TailHigh = 0x04 + 0x20; // u32 tail index, level 0  // PluginAPI.h:36-58 (Serialization 0 ... ArrayVar 5, Script 6);
                                           // handed out by PluginManager.cpp:447-462 (runtime only)
 
 struct NVSEConsoleInterface {  // PluginAPI.h:96-111, kVersion 3

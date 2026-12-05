@@ -235,6 +235,10 @@ int main() {
     f.game = "death"; f.other = 0;
     json::Value dv; CHECK(json::Parser(gs.world(f)).parse(dv));
     CHECK(dv.getStr("ev") == "world.death" && dv.get("other")->type == json::Value::Null);
+    f.game = "noise"; f.action = 2; f.noiseType = 1; f.stamp = 12.5f;
+    json::Value nv; CHECK(json::Parser(gs.world(f)).parse(nv));
+    CHECK(nv.getStr("ev") == "world.noise" && nv.getNum("action") == 2 && nv.getNum("type") == 1 && nv.getNum("stamp") == 12.5);
+    CHECK(!fv.get("action"));  // only noises carry action/type/stamp
   }
 
   std::printf("protocol_test: %d passed, %d failed\n", g_pass, g_fail);

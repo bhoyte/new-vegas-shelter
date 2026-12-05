@@ -6,6 +6,11 @@
 //   world.subtitle  a subtitle shown in the HUD (ambient lines): text, the target, where it came from
 //   actor.dying     an actor is dying
 //   actor.process   an actor's process level changed (0 = high: the ones whose senses run)
+// VaultStage 0.6.0 adds game events from xNVSE's event manager, each with the source's position:
+//   world.fire      source fired a weapon (other: the weapon)        world.hit     source was hit (other: the attacker)
+//   world.open/close source (a door or container) opened/closed (other: who)
+//   world.combat    source started combat (other: the target)        world.death   source died (other: the killer)
+//   world.noise     the engine's own noise record for source changed (HighProcess +0x3dc): action, type, where, ref
 
 import * as fs from "node:fs";
 import { type Game, evalNum, evalStr, refExpr } from "./tools.ts";
@@ -18,16 +23,20 @@ export const PLAYER = "00000014";
 type Pos = { x: number; y: number; z: number };
 export interface Who { ref: string; name: string | null }
 export interface WorldEntry {
-  n: number; at: number; kind: "said" | "subtitle" | "dying" | "process";
+  n: number; at: number; kind: "said" | "subtitle" | "dying" | "process" | GameKind;
   text?: string; voice?: string; emotion?: string; emotionValue?: number; response?: number;
   speaker?: Who | null;            // said: who is talking (the dialogue partner); subtitle: the nearest processed actor
   speakerDist?: number | null;     // subtitle: how far that actor is from where the line came from
   target?: Who | null;             // subtitle: whom it's aimed at (usually the player)
   pos?: Pos | null;                // subtitle: where the line came from
   actor?: Who | null; old?: number; new?: number;  // dying, process
+  other?: Who | null;              // game events: the second form (see the list at the top)
+  action?: number; noiseType?: number; stamp?: number;  // noise: the engine's action value (sound level), type, timer
 }
+export const GAME_KINDS = ["fire", "hit", "open", "close", "combat", "death", "noise"] as const;
+export type GameKind = typeof GAME_KINDS[number];
 
-const WORLD_EVENTS = new Set(["npc.said", "world.subtitle", "actor.dying", "actor.process"]);
+const WORLD_EVENTS = new Set(["npc.said", "world.subtitle", "actor.dying", "actor.process", ...GAME_KINDS.map((k) => `world.${k}`)]);
 export const isWorldEvent = (ev: unknown) => WORLD_EVENTS.has(String(ev));
 
 export class WorldLog {
@@ -94,6 +103,12 @@ export class WorldLog {
         w.pos = p;
         const near = p ? await this.nearest(p) : null;
         w.speaker = near?.who ?? null; w.speakerDist = near?.dist ?? null;
+      } else if (typeof e.ev === "string" && (GAME_KINDS as readonly string[]).includes(e.ev.slice(6)) && e.ev.startsWith("world.")) {
+        w.kind = e.ev.slice(6) as GameKind;
+        const p = Array.isArray(e.pos) && e.pos.length === 3 && e.pos.every((v) => typeof v === "number") ? { x: e.pos[0], y: e.pos[1], z: e.pos[2] } as Pos : null;
+        w.pos = p;
+        [w.actor, w.other] = await Promise.all([this.who(e.source), this.who(e.other)]);
+        if (w.kind === "noise") { w.action = Number(e.action); w.noiseType = Number(e.type); w.stamp = Number(e.stamp); }
       } else if (e.ev === "actor.dying") {
         w.kind = "dying";
         w.actor = await this.who(e.form_id);
@@ -123,5 +138,12 @@ export function line(w: WorldEntry): string {
     return `${t} ${by}, overheard${w.target && w.target.ref !== PLAYER ? ` (to ${nm(w.target)})` : ""}: "${w.text}"`;
   }
   if (w.kind === "dying") return `${t} ${nm(w.actor)} is dying`;
+  const at = w.pos ? ` at ${Math.round(w.pos.x)}, ${Math.round(w.pos.y)}, ${Math.round(w.pos.z)}` : "";
+  if (w.kind === "fire") return `${t} ${nm(w.actor)} fired${w.other ? ` a ${nm(w.other)}` : ""}${at}`;
+  if (w.kind === "hit") return `${t} ${nm(w.actor)} was hit${w.other ? ` by ${nm(w.other)}` : ""}${at}`;
+  if (w.kind === "open" || w.kind === "close") return `${t} ${nm(w.actor)} ${w.kind === "open" ? "opened" : "closed"}${w.other ? ` by ${nm(w.other)}` : ""}${at}`;
+  if (w.kind === "combat") return `${t} ${nm(w.actor)} started a fight${w.other ? ` with ${nm(w.other)}` : ""}${at}`;
+  if (w.kind === "noise") return `${t} ${nm(w.actor)} made a noise (action ${w.action}, type ${w.noiseType}${w.other ? `, ref ${nm(w.other)}` : ""})${at}`;
+  if (w.kind === "death") return `${t} ${nm(w.actor)} died${w.other ? `, killed by ${nm(w.other)}` : ""}${at}`;
   return `${t} ${nm(w.actor)}: process ${w.old} -> ${w.new}${w.new === 0 ? " (senses running)" : ""}`;
 }

@@ -294,11 +294,11 @@ export function buildTools(d: Deps): Toolbox {
         type: "object",
         properties: {
           limit: { type: "integer", minimum: 1, maximum: 200, default: 30 },
-          kinds: { type: "array", items: { type: "string", enum: ["said", "subtitle", "dying", "process"] }, description: "Default: said, subtitle, dying" },
+          kinds: { type: "array", items: { type: "string", enum: ["said", "subtitle", "dying", "process", "fire", "hit", "open", "close", "combat", "death", "noise"] }, description: "Default: said, subtitle, dying" },
         },
         additionalProperties: false,
       },
-      description: "Recent world events, oldest first, since Tower started: dialogue lines NPCs said (text, emotion, the speaker), subtitled lines overheard nearby (with the nearest actor to where they came from), deaths, and actors entering or leaving full processing. Needs VaultStage 0.5.0 (JohnnyGuitar's plugin messages); an older plugin sends none.",
+      description: "Recent world events, oldest first, since Tower started: dialogue lines NPCs said (text, emotion, the speaker), subtitled lines overheard nearby (with the nearest actor to where they came from), deaths, and actors entering or leaving full processing. Needs VaultStage 0.5.0 (JohnnyGuitar's plugin messages); an older plugin sends none. VaultStage 0.6.0 adds game events (ask for them in kinds): fire (who fired, the weapon), hit (victim, attacker), open/close (door or container, who), combat (who started, the target), death (who, the killer), each with where.",
       run: async (a) => {
         if (!d.world) throw new ToolError("this Tower has no world log");
         const kinds = (Array.isArray(a.kinds) && a.kinds.length ? a.kinds : ["said", "subtitle", "dying"]) as WorldEntry["kind"][];

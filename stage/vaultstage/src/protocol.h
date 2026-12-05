@@ -25,7 +25,9 @@ struct WorldEvent {
   unsigned form = 0;              // Said: the dialogue partner (0 = unknown); Subtitle: the target; Dying/Process: the actor
   float x = 0, y = 0, z = 0;      // Subtitle: where the line comes from
   int oldLevel = 0, newLevel = 0; // Process
-  std::string game;                // Game: the xNVSE event (fire, hit, open, close, combat, death)
+  std::string game;                // Game: fire, hit, open, close, combat, death (xNVSE events) or noise (engine memory)
+  int action = 0, noiseType = 0;  // noise: the event's action value (sound level) and type
+  float stamp = 0;                 // noise: the engine's combat-timer stamp
   unsigned other = 0;             // Game: the second form (fire: the weapon; hit: the attacker; combat: the target; death: the killer; open/close: who)
 };
 

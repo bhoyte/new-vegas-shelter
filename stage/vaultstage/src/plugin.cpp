@@ -199,6 +199,69 @@ template <int I> void GameHandler(void*, void* params) { OnGameEvent(I, params);
 const NVSEEventManagerInterface::NativeEventHandler kGameHandlers[] = {GameHandler<0>, GameHandler<1>, GameHandler<2>,
                                                                        GameHandler<3>, GameHandler<4>, GameHandler<5>};
 
+// The engine's own noises: scan the high-process actors every few frames (main thread) and report each new
+// pActorsGeneratedDetectionEvent (a new object or a new stamp). Reads only; SEH guards a list changing under us.
+struct NoiseRead { unsigned actor, ref; const void* ev; int action, type; float x, y, z, t; };
+std::map<unsigned, std::pair<const void*, float>> g_noiseSeen;  // main thread only
+int SehScanNoises(NoiseRead* out, int cap, int* n) {
+  *n = 0;
+  __try {
+    const char* pl = (const char*)(uintptr_t)kProcessLists;
+    const char* const* base = *(const char* const* const*)(pl + kPL_Base);
+    const unsigned max = *(const unsigned short*)(pl + kPL_Max);
+    const unsigned head = *(const unsigned*)(pl + kPL_HeadHigh), tail = *(const unsigned*)(pl + kPL_TailHigh);
+    if (!base) return 0;
+    for (unsigned i = head; i <= tail && i < max && *n < cap; i++) {
+      const char* a = base[i];
+      if (!a) continue;
+      const unsigned char ft = *(const unsigned char*)(a + kTESForm_FormType);
+      if (ft != kFormType_ActorRef && ft != kFormType_CreatureRef) continue;
+      const char* proc = *(const char* const*)(a + kActor_Process);
+      if (!proc || *(const unsigned*)(proc + kProcess_Level) != 0) continue;
+      const char* ev = *(const char* const*)(proc + kHigh_GeneratedEvent);
+      if (!ev) continue;
+      NoiseRead& r = out[(*n)++];
+      r.actor = *(const unsigned*)(a + kTESForm_FormID);
+      r.ev = ev;
+      r.action = *(const int*)(ev + kNoise_Action);
+      const float* p = (const float*)(ev + kNoise_Pos);
+      r.x = p[0]; r.y = p[1]; r.z = p[2];
+      r.t = *(const float*)(ev + kNoise_Time);
+      r.type = *(const int*)(ev + kNoise_Type);
+      const char* ref = *(const char* const*)(ev + kNoise_Ref);
+      r.ref = ref ? *(const unsigned*)(ref + kTESForm_FormID) : 0;
+    }
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+void ScanNoises() {
+  static unsigned frame = 0;
+  static bool warned = false;
+  if (++frame % 3) return;  // ~20 times a second at 60 fps
+  static NoiseRead buf[128];
+  int n = 0;
+  if (int ex = SehScanNoises(buf, 128, &n)) {
+    if (!warned) { warned = true; g_bridge.log("noise scan: exception " + std::to_string(ex) + " (reported once)"); }
+    return;
+  }
+  if (g_noiseSeen.size() > 1024) g_noiseSeen.clear();
+  std::lock_guard<std::mutex> g(g_worldM);
+  for (int i = 0; i < n; i++) {
+    const NoiseRead& r = buf[i];
+    auto& seen = g_noiseSeen[r.actor];
+    if (seen.first == r.ev && seen.second == r.t) continue;
+    const bool first = seen.first == nullptr;
+    seen = {r.ev, r.t};
+    if (first && frame <= 3) continue;  // what was already there when we started is old news
+    if (g_world.size() >= kMaxWorld) { g_worldDropped++; continue; }
+    vs::WorldEvent w;
+    w.kind = vs::WorldEvent::Game; w.game = "noise";
+    w.form = r.actor; w.other = r.ref; w.x = r.x; w.y = r.y; w.z = r.z;
+    w.action = r.action; w.noiseType = r.type; w.stamp = r.t;
+    g_world.push_back(std::move(w));
+  }
+}
+
 void ListenGameEvents() {
   if (!g_events || !g_events->SetNativeEventHandler) { g_bridge.log("game events: NOT available (no event manager)"); return; }
   std::string on, off;
@@ -254,6 +317,7 @@ void OnMainGameLoop() {
   std::string line;
   for (int k = 0; k < kMaxCommandsPerFrame && g_bridge.popCommand(line); k++)
     for (auto& e : g_stage->onCommand(line)) g_bridge.pushEvent(std::move(e));
+  ScanNoises();
   DrainWorld();
   // Watched keys (input.watch): report a press (up -> down) while the game is the front window. Win32 only, no game memory.
   {

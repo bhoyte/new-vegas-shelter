@@ -49,7 +49,10 @@ std::string Stage::world(const WorldEvent& w) {
                                         ",\"new\":" + std::to_string(w.newLevel));
     case WorldEvent::Game:  // 0.6.0: world.fire / world.hit / world.open / world.close / world.combat / world.death
       return event("world." + w.game, "\"source\":" + hex(w.form) + ",\"other\":" + hex(w.other) + ",\"pos\":[" +
-                                          fnum(w.x) + "," + fnum(w.y) + "," + fnum(w.z) + "]");
+                                          fnum(w.x) + "," + fnum(w.y) + "," + fnum(w.z) + "]" +
+                                          (w.game == "noise" ? ",\"action\":" + std::to_string(w.action) + ",\"type\":" +
+                                                                   std::to_string(w.noiseType) + ",\"stamp\":" + fnum(w.stamp)
+                                                             : std::string()));
   }
   return event("world.unknown");
 }
