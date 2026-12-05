@@ -517,3 +517,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   limit 300, over the tool's 200, so it got nothing back. Witness now keeps counters, shown in npc_memory.)
 - Bench: roles from an earlier game session are forgotten at the next run (their ids get reused: old "armed" FF001321
   = new "w1" FF001321, and stillOurs then refused to remove either).
+- 14:00 creatures pass 2: coyote / rat / mantis ladders repeat (3 runs); seeing isn't charging for aggression-1
+  creatures; gecko and radscorpion were killed by our leftover witness settlers in every run (the world log named the
+  killers). `bench_reset` doesn't remove roles: use the `clear` step to take test actors away. Next: rerun gecko and
+  radscorpion with site 1 clear.

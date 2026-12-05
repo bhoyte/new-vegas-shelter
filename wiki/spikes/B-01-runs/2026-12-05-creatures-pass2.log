@@ -1,0 +1,46 @@
+﻿Creatures pass 2: the target is an UNARMED held Powder Ganger (RemoveAllItems); combat flag (c) with every reading; 3 runs per type; then the creature released with the target 1500 in FRONT (does it charge?).
+=== Gecko run 1 (VCrTier2GeckoMed, Per 5, aggression 2, confidence 3)
+  creature->target (F front, B behind; c = creature in combat): F500: 94c F1000: 67 F1500: 67 F2500: 67 B500: 67 B1000: 67 B1500: 67 B2500: 67
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,508 1,508 1,508 1,508 1,508 1,508 1,508 1,508 1,508 1,508; ganger dead 0, creature dead 1
+=== Gecko run 2 (VCrTier2GeckoMed, Per 5, aggression 2, confidence 3)
+  creature->target (F front, B behind; c = creature in combat): F500: 94c F1000: 67c F1500: 67 F2500: 67 B500: 67 B1000: 67 B1500: 67 B2500: 67
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,508 1,508 1,508 1,508 1,508 1,508 1,508 1,508 1,508 1,508; ganger dead 0, creature dead 1
+=== Gecko run 3 (VCrTier2GeckoMed, Per 5, aggression 2, confidence 3)
+  creature->target (F front, B behind; c = creature in combat): F500: 94c F1000: 67 F1500: 67 F2500: 67 B500: 67 B1000: 67 B1500: 67 B2500: 67
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506; ganger dead 0, creature dead 1
+=== Coyote run 1 (VCrTier1CoyoteMed, Per 8, aggression 1, confidence 2)
+  creature->target (F front, B behind; c = creature in combat): F500: 108 F1000: 78 F1500: 51 F2500: 8 B500: -5 B1000: -11 B1500: -16 B2500: -25
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,510 1,507 1,523 1,523 1,522 1,524 1,523 1,523 1,524 1,522; ganger dead 0, creature dead 0
+=== Coyote run 2 (VCrTier1CoyoteMed, Per 8, aggression 1, confidence 2)
+  creature->target (F front, B behind; c = creature in combat): F500: 108 F1000: 78 F1500: 51 F2500: 8 B500: -5 B1000: -11 B1500: -16 B2500: -25
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,496 1,511 1,511 1,511 1,511 1,511 1,512 1,512 1,512c 1,504c; ganger dead 0, creature dead 0
+=== Coyote run 3 (VCrTier1CoyoteMed, Per 8, aggression 1, confidence 2)
+  creature->target (F front, B behind; c = creature in combat): F500: 108 F1000: 78 F1500: 51 F2500: 8 B500: -5 B1000: -11 B1500: -16 B2500: -25
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,075c 1,135c 1,566 1,553 1,545 1,545 1,545 1,545 1,545 1,545; ganger dead 0, creature dead 1
+=== Giant Rat run 1 (VCrTier1GiantRatMed, Per 4, aggression 1, confidence 3)
+  creature->target (F front, B behind; c = creature in combat): F500: 91c F1000: 65c F1500: 41c F2500: 3c B500: 3c B1000: -14c B1500: -22c B2500: -28c
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,530c 1,541c 1,660c 1,824c 2,060c 2,289c 2,573c 2,605c 2,471c 2,353c; ganger dead 0, creature dead 0
+=== Giant Rat run 2 (VCrTier1GiantRatMed, Per 4, aggression 1, confidence 3)
+  creature->target (F front, B behind; c = creature in combat): F500: 95 F1000: 67 F1500: 43 F2500: 4 B500: -17 B1000: -21 B1500: -24 B2500: -29
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506; ganger dead 0, creature dead 0
+=== Giant Rat run 3 (VCrTier1GiantRatMed, Per 4, aggression 1, confidence 3)
+  creature->target (F front, B behind; c = creature in combat): F500: 95 F1000: 67 F1500: 43 F2500: 5 B500: -17 B1000: -21 B1500: -24 B2500: -29
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506; ganger dead 0, creature dead 0
+=== Radscorpion run 1 (VCrTier2RadscorpionMed, Per 4, aggression 2, confidence 3)
+  creature->target (F front, B behind; c = creature in combat): F500: 91c F1000: 65c F1500: 41c F2500: 3c B500: -14c B1000: -14 B1500: -14 B2500: -14
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,507 1,507 1,507 1,507 1,507 1,507 1,507 1,507 1,507 1,507; ganger dead 0, creature dead 1
+=== Radscorpion run 2 (VCrTier2RadscorpionMed, Per 4, aggression 2, confidence 3)
+  creature->target (F front, B behind; c = creature in combat): F500: 91c F1000: 65c F1500: 41c F2500: 3c B500: 4 B1000: 4 B1500: 4 B2500: 4
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,509 1,509 1,509 1,509 1,509 1,509 1,509 1,509 1,509 1,509; ganger dead 0, creature dead 1
+=== Radscorpion run 3 (VCrTier2RadscorpionMed, Per 4, aggression 2, confidence 3)
+  creature->target (F front, B behind; c = creature in combat): F500: 91c F1000: 65c F1500: 41c F2500: 3 B500: 3 B1000: 3 B1500: 3 B2500: 3
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,507 1,507 1,507 1,507 1,507 1,507 1,507 1,507 1,507 1,507; ganger dead 0, creature dead 1
+=== Giant Mantis run 1 (VCrTier2GiantMantisMed, Per 3, aggression 1, confidence 2)
+  creature->target (F front, B behind; c = creature in combat): F500: 83 F1000: 58 F1500: 35 F2500: 1 B500: -21 B1000: -24 B1500: -26 B2500: -30
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,509; ganger dead 0, creature dead 0
+=== Giant Mantis run 2 (VCrTier2GiantMantisMed, Per 3, aggression 1, confidence 2)
+  creature->target (F front, B behind; c = creature in combat): F500: 70 F1000: 47 F1500: 28 F2500: -3 B500: -21 B1000: -24 B1500: -26 B2500: -30
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,460; ganger dead 0, creature dead 0
+=== Giant Mantis run 3 (VCrTier2GiantMantisMed, Per 3, aggression 1, confidence 2)
+  creature->target (F front, B behind; c = creature in combat): F500: 62 F1000: 42 F1500: 25 F2500: -3 B500: -21 B1000: -24 B1500: -26 B2500: -30
+  released, unarmed target 1500 in front (held): distance each s (c = in combat): 1,506 1,506 1,506 1,506 1,506 1,506 1,506 1,460 1,189 1,206; ganger dead 0, creature dead 0

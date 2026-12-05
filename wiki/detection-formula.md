@@ -287,3 +287,18 @@ placed in front / behind at 500-2500, then the creature released with the ganger
   reading is combat memory), and creatures and gangers died while both were held: the held ganger still has dynamite
   and a gun, and the coyote's "moving away" may be fleeing it. Pass 2: an unarmed target (RemoveAllItems), IsInCombat
   logged with every reading, 3 runs per type.
+
+## Creatures pass 2 (2026-12-05, 3 runs per type, unarmed held target, combat flag per reading)
+Script `tools/perception/creatures-pass2.ps1`, log `spikes/B-01-runs/2026-12-05-creatures-pass2.log`.
+- **Repeatable ladders (runs with no combat flag):** Coyote (Per 8) 3/3 identical: front 108 / 78 / 51 / 8, behind -5 /
+  -11 / -16 / -25. Giant Rat (Per 4) 2/2: front 95 / 67 / 43 / 4-5, behind -17 / -21 / -24 / -29. Giant Mantis (Per 3)
+  3/3 behind -21 / -24 / -26 / -30; its front values fell run by run (83 -> 62 at 500, 1 -> -3 at 2500): evening light
+  coming on is the candidate, not checked. Behind, the "noticed" cutoff (-20) sits between 1500 and 2500 for the coyote,
+  500-1000 for the rat, under 500 for the mantis: the same as pass 1.
+- **Seeing isn't charging:** released with the unarmed ganger 1500 in front and seen (25-51), the aggression-1 creatures
+  mostly stayed put for 10 s (rat 2/2, coyote 2/2 clean runs; the mantis started toward it at 8-9 s in 2 of 3).
+- **Gecko and radscorpion (aggression 2) died in every run, killed by our own leftover settlers.** The world log names
+  the killers: "Gecko died, killed by Goodsprings Settler FF001329" (and FF001321, FF001325, 00104F03 from town). The
+  settlers were bench roles from the witness tests: `bench_reset` resets the run, it does *not* remove roles, so four
+  test settlers stayed at site 1 and hunted every hostile creature we spawned. Cleared with the bench's
+  `clear {how: "disable"}`. Gecko and radscorpion need a rerun.
