@@ -264,3 +264,26 @@ Logs: `spikes/B-01-runs/2026-12-05-bystander-reactions.log`.
   frozen, the listener is put back on the shots every 0.7 s if anything turned it away (v5 had 1 of 3 turned away).
   **A/B v6 (3 each): on, facing the shots within 2-20 degrees through the freeze, weapon out, 3/3; off, facing away
   123-154 degrees, 3/3** (one control swung round on its own 8 s later).
+
+## Creatures, measured by behavior (pass 1, 2026-12-05, site 1, n = 1 per type)
+Engine values only (`GetDetectionValue` both ways), no formula. Each creature held facing north, a held Powder Ganger
+placed in front / behind at 500-2500, then the creature released with the ganger 1200 behind. Script
+`tools/perception/creatures-pass1.ps1`, log `spikes/B-01-runs/2026-12-05-creatures-pass1.log`.
+
+| creature (Per) | front 500 / 1000 / 1500 / 2500 | behind 500 / 1000 / 1500 / 2500 | released, ganger 1200 behind |
+|---|---|---|---|
+| Coyote (8) | 130 / 95 / 65 / 15 | -5 / -11 / -16 / -25 | combat at 2 s, moved *away* (1413 -> 2138) |
+| Giant Rat (4) | 95 / 67 / 43 / 5 | -17 / -21 / -24 / -29 | nothing in 10 s |
+| Giant Mantis (3) | 114 / 83 / 55 / 10 | -21 / -24 / -26 / -30 | nothing in 10 s |
+| Gecko (5) | 94, then 67 on every reading | 67 on every reading | gecko dead |
+| Radscorpion (4) | 91 on every reading | 91 on every reading | both dead |
+
+- Coyote, rat and mantis give clean ladders: in front they *see* the ganger past 2500 (value > 0); behind, the notice
+  cutoff (-20) falls between 1500 and 2500 for the Perception-8 coyote, at about 500-1000 for the Perception-4 rat, and
+  below 500 for the Perception-3 mantis. By eye that is the NPC pattern (notice radius by Perception, 1127 at Per 5);
+  not checked against the formula.
+- Unaware stays put: the released rat and mantis, below -20 for a ganger 1200 behind, didn't react in 10 s.
+- **Confounded, redo:** gecko and radscorpion went into combat at the first placement (a constant value on every
+  reading is combat memory), and creatures and gangers died while both were held: the held ganger still has dynamite
+  and a gun, and the coyote's "moving away" may be fleeing it. Pass 2: an unarmed target (RemoveAllItems), IsInCombat
+  logged with every reading, 3 runs per type.

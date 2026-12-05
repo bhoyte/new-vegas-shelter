@@ -1,0 +1,16 @@
+﻿Creatures, measured by behavior (engine values only, no formula). Site 1. Each creature held facing north; a held Powder Ganger placed in front (north) and behind (south) at 500/1000/1500/2500; then the creature released with the ganger 1200 behind it.
+=== Gecko (VCrTier2GeckoMed, Per 5, aggression 2, confidence 3)
+  detection value creature->ganger / ganger->creature: front 500: 94/-27; front 1000: 67/-20; front 1500: 67/-20; front 2500: 67/-20; behind 500: 67/-20; behind 1000: 67/-20; behind 1500: 67/-20; behind 2500: 67/-20
+  released with the ganger 1200 behind (held): distance each s (c = in combat): 1,205 1,205 1,205 1,205 1,205 1,205 1,205 1,205 1,205 1,205; ganger dead 0, creature dead 1
+=== Coyote (VCrTier1CoyoteMed, Per 8, aggression 1, confidence 2)
+  detection value creature->ganger / ganger->creature: front 500: 130/-26; front 1000: 95/-20; front 1500: 65/-23; front 2500: 15/-23; behind 500: -5/97; behind 1000: -11/76; behind 1500: -16/-17; behind 2500: -25/-26
+  released with the ganger 1200 behind (held): distance each s (c = in combat): 1,413 1,552c 2,088c 2,136 2,138 2,138 2,138 2,138 2,138 2,138; ganger dead 1, creature dead 1
+=== Giant Rat (VCrTier1GiantRatMed, Per 4, aggression 1, confidence 3)
+  detection value creature->ganger / ganger->creature: front 500: 95/-16; front 1000: 67/-16; front 1500: 43/-20; front 2500: 5/-29; behind 500: -17/97; behind 1000: -21/76; behind 1500: -24/-17; behind 2500: -29/-26
+  released with the ganger 1200 behind (held): distance each s (c = in combat): 1,200 1,200 1,200 1,200 1,200 1,200 1,200 1,200 1,200 1,200; ganger dead 0, creature dead 0
+=== Radscorpion (VCrTier2RadscorpionMed, Per 4, aggression 2, confidence 3)
+  detection value creature->ganger / ganger->creature: front 500: 91/-6; front 1000: 91/-6; front 1500: 91/-6; front 2500: 91/-6; behind 500: 91/-6; behind 1000: 91/-6; behind 1500: 91/-6; behind 2500: 91/-6
+  released with the ganger 1200 behind (held): distance each s (c = in combat): 909 909 909 909 909 909 909 909 909 909; ganger dead 1, creature dead 1
+=== Giant Mantis (VCrTier2GiantMantisMed, Per 3, aggression 1, confidence 2)
+  detection value creature->ganger / ganger->creature: front 500: 114/-20; front 1000: 83/-13; front 1500: 55/-22; front 2500: 10/-28; behind 500: -21/99; behind 1000: -24/79; behind 1500: -26/-15; behind 2500: -30/-25
+  released with the ganger 1200 behind (held): distance each s (c = in combat): 1,200 1,200 1,200 1,200 1,200 1,200 1,200 1,200 1,200 1,231; ganger dead 0, creature dead 0
