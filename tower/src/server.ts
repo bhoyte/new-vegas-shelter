@@ -23,7 +23,6 @@ import { Vault, RULES, PACKAGES, JOBS, type MissionEnd, type Special } from "./v
 import { Desk, HOW_TO } from "./desk.ts";
 import { buildTools } from "./tower-tools.ts";
 import { WorldLog, isWorldEvent } from "./world-events.ts";
-import { Hearing } from "./hearing.ts";
 import { createBench } from "./bench.ts";
 import { packet, think } from "./mind.ts";
 import type { Game } from "./tools.ts";
@@ -374,8 +373,6 @@ const game: Game = {
 };
 /** What NPCs said, overheard lines, deaths (VaultStage 0.5.0, JohnnyGuitar messages): world-events.ts. */
 const world = new WorldLog(game, path.join(DATA_DIR, "world-events.jsonl"));
-/** Bystanders react to gunfire (hearing.ts). Off until turned on (hearing tool). */
-const hearing = new Hearing(game);
 /** OpenRouter key and model for npc_mind (mind.ts); the host fills it in, tower/data is gitignored. */
 const MIND_CONFIG = path.join(DATA_DIR, "openrouter.json");
 /** The perception bench (B-01): recipes in tower/bench, runs in data/bench (bench.ts). */
@@ -429,7 +426,6 @@ const stageState = () => (link.lastHb?.state as string | undefined) ?? (link.ins
 link.on("event", (e: StageEvent) => {
   pushFeed(e);
   rec.onEvent(e);
-  if (e.ev === "world.noise" || e.ev === "world.hit") hearing.onStage(e as Record<string, unknown>).catch(() => {}); // the cue first, then the log
   if (isWorldEvent(e.ev)) world.onEvent(e).catch(() => {});
   if (e.ev === "mission.end") {
     try {
@@ -558,7 +554,6 @@ const tools = buildTools({
   bench,
   mindConfig: MIND_CONFIG,
   memory: { of: (ref, limit, since) => plog.of(ref, limit, since), watch: (o) => plogSet(o) },
-  hearing,
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
   brief: () => brief(),

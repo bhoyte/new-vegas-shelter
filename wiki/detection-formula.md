@@ -227,7 +227,9 @@ In game:
   - **Not confirmed:** whether every shot leaves a record (NPC ammo doesn't go down: 26 -> 26, so shots can't be
     counted that way; `GetEquippedCurrentAmmo` returned nothing), and what decides the level.
 
-## Bystanders react to gunfire (hearing.ts, 2026-12-05) — the goal
+## Bystanders react to gunfire (hearing.ts, 2026-12-05) — STOPPED, a dead end
+**Stopped by the host 2026-12-05 11:00 (jerky, robotic; rewriting the engine for effect). Code reverted on main, kept
+on branch `experiment/bystander-cues`; lessons in [`dead-ends.md`](dead-ends.md). The notes below are history.**
 **Host, 2026-12-04: "when an NPC fires it draws attention the way it would in the real world or any modern game."**
 Vanilla only lets the shooter's enemies react. Tower's `hearing.ts` (tool `hearing {on, ...}`, `npc_turn`): each
 `world.noise` (or a hit naming an actor) is a shot at the shooter; every fully processed NPC within 5000 (2500

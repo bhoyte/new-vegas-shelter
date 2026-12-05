@@ -484,3 +484,11 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   pooled, never deleted; release (package off, link reset) before anything else. Built the move cues on those rules:
   unarmed/creatures within 2500 run 1200 away (10 s), armed stop 1.5 s then walk 40% toward the shots (12 s), then
   released. Test `.agent/done/507-cues-live.ps1` (A/B, 3 each) waits for the game: not run yet.
+
+## 2026-12-05 11:00: bystander cues stopped (host): a dead end, rolled back
+- The stop-and-turn looked jerky and robotic on screen; we were rewriting engine behavior for effect. `main` reverts
+  the four hearing commits in one commit; the code is kept on branch `experiment/bystander-cues` (tag
+  `dead-end/bystander-cues`). Lessons: [`dead-ends.md`](dead-ends.md). Kept: VaultStage 0.6.0 events and noise
+  records, the perception log, the crash rule about markers.
+- Game left at site 1: player invisible; markers from the last run are in the world (never deleted, gone on reload).
+- Next steps: to be decided with the host.

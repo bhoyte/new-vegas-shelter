@@ -12,7 +12,6 @@ import { packet, think } from "./mind.ts";
 import { readInputs, readSettings, explain, detect, radius, type Settings } from "./detect.ts";
 import { awareness, awarenessText } from "./awareness.ts";
 import { line as memLine, type LogEntry } from "./perception-log.ts";
-import { type Hearing, reactionLine, turnToward } from "./hearing.ts";
 
 export interface Deps {
   game: Game;
@@ -27,8 +26,6 @@ export interface Deps {
     of(ref: string | undefined, limit: number, since?: string): LogEntry[];
     watch(o: { on?: boolean; scope?: string; radius?: number; every?: number }): Record<string, unknown>;
   };
-  /** Bystanders reacting to gunfire (hearing.ts). Optional so tests can leave it out. */
-  hearing?: Hearing;
   gameUp(): boolean;
   stage(): Record<string, unknown>;
   brief(): string;
@@ -254,33 +251,6 @@ export function buildTools(d: Deps): Toolbox {
         return { text: `watcher ${w.on ? `on (${w.scope}, every ${w.every} s, radius ${w.radius})` : "off"}`, data: w as any };
       },
     },
-    {
-      name: "hearing", title: "Bystanders react to gunfire", scope: "host", readOnly: false,
-      input: { type: "object", properties: {
-        on: { type: "boolean" }, shotRadius: { type: "number", minimum: 100, maximum: 20000 }, interiorMult: { type: "number", minimum: 0, maximum: 1 },
-        burstS: { type: "number", minimum: 0, maximum: 30 }, cooldownS: { type: "number", minimum: 0, maximum: 300 }, turnMs: { type: "number", minimum: 0, maximum: 5000 },
-        alert: { type: "boolean" }, freezeS: { type: "number", minimum: 0, maximum: 30 }, moves: { type: "boolean" }, fleeRadius: { type: "number", minimum: 0, maximum: 20000 }, fleeDist: { type: "number", minimum: 100, maximum: 5000 }, fleeS: { type: "number", minimum: 1, maximum: 60 }, lookS: { type: "number", minimum: 0, maximum: 10 }, investigateMax: { type: "number", minimum: 100, maximum: 5000 }, investigateS: { type: "number", minimum: 1, maximum: 60 }, release: { type: "boolean", description: "Release every actor hearing sent somewhere (before removing actors)" }, limit: { type: "integer", minimum: 0, maximum: 100, default: 20 },
-      }, additionalProperties: false },
-      description: "When an NPC fires (VaultStage 0.6.0 noise records and hits), every fully processed NPC within earshot that isn't fighting turns to face the shooter and, if armed, draws its weapon. Set any of the settings (on, shotRadius default 5000, halved indoors, burstS, cooldownS, turnMs, alert); returns them and the latest reactions.",
-      run: async (a) => {
-        if (!d.hearing) throw new ToolError("hearing isn't wired in");
-        if (a.release) await d.hearing.releaseAll();
-        const s = d.hearing.set(a);
-        const rs = d.hearing.reactions.slice(-(a.limit ?? 20));
-        return { text: [`hearing ${s.on ? "on" : "off"}: radius ${s.shotRadius} (x${s.interiorMult} indoors), burst ${s.burstS} s, cooldown ${s.cooldownS} s, turn ${s.turnMs} ms, alert ${s.alert}, hold still ${s.freezeS} s`, ...rs.map(reactionLine)].join("\n"), data: { settings: s, reactions: rs } as any };
-      },
-    },
-    game({
-      name: "npc_turn", title: "Turn an actor to face someone", scope: "host", readOnly: false,
-      input: { type: "object", properties: { ref: { type: "string" }, toward: { type: "string", description: "Runtime form id (hex) to face" }, ms: { type: "number", minimum: 0, maximum: 5000, default: 600 } }, required: ["ref", "toward"], additionalProperties: false },
-      description: "Turns an actor to face another, a few degrees at a time over `ms` (SetAngle Z steps), the turn hearing uses.",
-      run: async (a) => {
-        const r = a.toward === "00000014" ? "player" : refExpr(a.toward);
-        const [x, y, z] = await Promise.all(["X", "Y", "Z"].map((k) => evalNum(g, `${r}.GetPos ${k}`)));
-        const from = await turnToward(g, a.ref, { x, y, z }, a.ms ?? 600);
-        return { text: from === null ? "couldn't read the actor" : `turned from ${Math.round(from)}` };
-      },
-    }),
     game({
       name: "npc_scene", title: "Who knows about whom", scope: "host", readOnly: true,
       input: { type: "object", properties: { radius: { type: "number", minimum: 1, maximum: 50000, default: 8000, description: "Only actors this close to the player" }, limit: { type: "integer", minimum: 1, maximum: 60, default: 20 } }, additionalProperties: false },
