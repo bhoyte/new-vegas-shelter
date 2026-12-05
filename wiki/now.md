@@ -555,3 +555,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   auto vanity camera), so it moves during the 1-2 s screenshot. Tower measures before and after and skips a frame the
   camera moved too much in. `bDisableAutoVanityMode` (Fallout.ini, read at game start) would stop the orbit: the
   host's call. Tower's own free camera (overhead) doesn't orbit.
+- 16:11 crash (main thread, heap free list at end of frame), recorded in engine-facts.md; `crash_check` now also lists
+  the last commands the game acknowledged (from VaultStage's files), which it didn't before. Vision now works with any
+  camera (Tower's free camera doesn't orbit).

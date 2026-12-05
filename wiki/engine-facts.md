@@ -191,3 +191,14 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   stillOurs check, no roster). A first write-up called our deletes "the likeliest cause" and set a rule; the host
   rejected both: it's a theory, not an isolated cause. Open.
 - Isolating it needs a reproduction, not a rule (plan in now.md).
+
+## 2026-12-05 16:11: crash on the main thread, heap free-list during end-of-frame deallocation (recorded, not explained)
+- Stack: `Main_OnIdle` -> `Main_Swap` (0x0086ff70..) -> `BSNiAllocator::Deallocate` -> `MemoryManager_Deallocate` ->
+  `AbstractHeap::CoalesceFreeBlocks` -> `RemoveBlockFromFreeList` -> `HeapFreeBlock::RemoveFromFreeList` (0x00aaa60a):
+  the heap's free list was already damaged when a block was freed. Log `spikes/B-01-runs/2026-12-05-crash-heap-mainswap.log`.
+- `crash_check`: no register or stack value inside any of the 354 references the bench recorded; no runtime ref named.
+- The last commands the game acknowledged (VaultStage events + command files, now printed by `crash_check`):
+  a spawn-at of a Powder Ganger with Tower's free camera up: marker placed, Disable + MarkForDelete on the marker,
+  GetName / GetBaseObject on the new ganger, `SetAngle Z 180`, `SetRestrained 1` at 21:11:27.081 UTC; then nothing; the
+  heartbeat at 21:11:30.2 showed fps 0, stalled 3045 ms. Heap damage shows up later than its cause, so these are the
+  last things that ran, not a cause.

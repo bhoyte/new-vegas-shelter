@@ -53,6 +53,32 @@ export function matchCrash(values: { where: string; value: number }[], events: R
   return hits;
 }
 
+/** The last commands the game acknowledged before it stopped: VaultStage's events file (acks with times) joined with its
+ *  command file (by session and seq). A crash often shows up long after its cause; this is the record of what ran. */
+export function lastCommands(stageDir: string, n = 15): string[] {
+  const tail = (f: string, bytes: number) => {
+    if (!fs.existsSync(f)) return [] as string[];
+    const size = fs.statSync(f).size, fd = fs.openSync(f, "r"), len = Math.min(size, bytes), buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len); fs.closeSync(fd);
+    return buf.toString("utf8").split("\n").slice(1).filter(Boolean);
+  };
+  const acks: { ts: number; sid: string; seq: number; cmd: string; ok: boolean; err?: string }[] = [];
+  let lastHb: { ts: number; fps: number; stalled: number } | null = null;
+  for (const l of tail(path.join(stageDir, "vault_events.jsonl"), 1_500_000)) {
+    try { const e = JSON.parse(l); if (e.ev === "ack") acks.push(e); if (e.ev === "hb") lastHb = { ts: e.ts, fps: e.fps, stalled: e.stalled_ms ?? 0 }; } catch { /* torn */ }
+  }
+  const cmds = new Map<string, string>();
+  for (const l of tail(path.join(stageDir, "vault_cmd.jsonl"), 1_500_000)) {
+    try { const c = JSON.parse(l); cmds.set(`${c.sid}:${c.seq}`, c.cmd === "script.eval" ? `eval ${c.args?.expr}` : c.cmd === "script.run" ? `run ${c.args?.line}` : c.cmd); } catch { /* torn */ }
+  }
+  const last = acks.slice(-n);
+  const end = last.length ? last[last.length - 1]!.ts : 0;
+  return [
+    ...last.map((a) => `  ${new Date(a.ts).toISOString().slice(11, 23)} (${((a.ts - end) / 1000).toFixed(2)} s) ${cmds.get(`${a.sid}:${a.seq}`) ?? a.cmd}${a.ok ? "" : `  FAILED ${a.err ?? ""}`}`),
+    lastHb ? `  last heartbeat ${new Date(lastHb.ts).toISOString().slice(11, 23)}: fps ${lastHb.fps}, main loop stalled ${lastHb.stalled} ms` : "  no heartbeat found",
+  ];
+}
+
 /** The newest crash log in <game>/Crash Logs, checked against the lifecycle file. */
 export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
   const dir = path.join(gameDir, "Crash Logs");
@@ -68,6 +94,7 @@ export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
   const lines = [`${f}: thread ${thread}, top frame ${top}`,
     hits.length ? `points into ${hits.length} of our references:` : `no register or stack value points into a reference we made or removed (${events.length} recorded)`,
     ...hits.map((h) => `  ${h.where} = ${h.value}: ${h.ref} +0x${h.offset.toString(16)}; ${h.history.map((e) => `${e.op} ${e.at.slice(11, 19)}`).join(", ")}`),
-    ours.length ? `runtime refs (FF...) named in the log: ${[...new Set(ours)].join(", ")}` : "no runtime refs (FF...) named in the log"];
+    ours.length ? `runtime refs (FF...) named in the log: ${[...new Set(ours)].join(", ")}` : "no runtime refs (FF...) named in the log",
+    ...(!which ? ["the last commands the game acknowledged (newest last):", ...lastCommands(path.join(gameDir, "Data", "NVSE", "Plugins", "VaultStage"))] : [])];
   return { file: f, thread, top, hits, ours: [...new Set(ours)], text: lines.join("\n") };
 }
