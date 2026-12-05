@@ -464,3 +464,8 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   Tower's hearing model on `world.fire` (our numbers, not the engine's: loudness by weapon, distance, walls by raycast,
   Perception) and an "investigate" package: xNVSE `SetPackageLocationReference` on a travel package + a marker moved to
   the noise is the candidate (untested).
+- **0.6.0 installed and run (host restarts 22:20, 22:45).** `world.fire` never came (unscripted weapons don't mark
+  OnFire); combat, hit, death, open work. Added a reader for the engine's own noise records (HighProcess +0x3dc):
+  each shot leaves a record with the engine's sound level (seen 50 = normal, 10 = silent; settings 100/50/10) and a
+  location that is not the shooter's (impacts?). Details and numbers in detection-formula.md. Next: one controlled
+  shooter to pin down what each record is, then Tower's hearing model on `world.noise`, then "investigate".

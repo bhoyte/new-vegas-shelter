@@ -182,3 +182,21 @@ In game:
   At night the trooper only *noticed* the standing ganger at 600-930 ahead (formula agreed: light).
 - Seen once: a held ganger drifted ~275 units and the trooper logged `lost_track` at 1176, just past its notice radius,
   before we moved anything. The log was right; "hold" doesn't fully pin an actor.
+
+## Engine noise records (VaultStage 0.6.0, 2026-12-04)
+- Each high-process actor keeps the last noise it made: `HighProcess +0x3dc` (a `DetectionEvent`, 0x1C bytes: action
+  value, location, combat-timer stamp, type, ref; layout from the decomp's constructor 0x008fdb10 and
+  `HighProcess::SetActorsDetectionEvent` 0x00903e40). VaultStage reads every high actor's record ~20 times a second
+  (ProcessLists 0x011e0e80, high band of the process array) and sends each new one as `world.noise`.
+- Settings read in game: iSoundLevelLoud 100, iSoundLevelNormal 50, iSoundLevelSilent 10, fSneakSoundLosMult 0.1,
+  fSneakActionMult 2. The action values seen are exactly these levels.
+- **Live (4 trooper-vs-ganger fights, free, ~30 s each):** quiet for 15 s before the fight: no noise records (walking
+  NPCs don't leave one). In fights: 4, 8, 10 records from the trooper; 0, 0, 1, 0 from the ganger (it landed 0-8 hits).
+  Only 50 (normal) and 10 (silent) so far, never 100. Type always -1, ref always empty.
+- **The location is not the shooter's position:** 50s sat 125-870 from where the trooper ended, 10s 160-7750. Reading:
+  50 = the shot, 10 = where the round landed (a miss can land far away). Unproven; next probe: one shooter, held,
+  firing at a wall at a known spot.
+- xNVSE `OnFire` never arrived for these unscripted weapons: the engine only marks it for weapons with a script. So the
+  noise record, not `world.fire`, is the hearing layer's source.
+- Other events seen (same runs): `world.combat` (who, at whom), `world.hit` (victim, attacker; dynamite also "hits"
+  fences and plants), `world.death` (who, killer), `world.open` (a gate, but "by" itself: who opened it isn't given).
