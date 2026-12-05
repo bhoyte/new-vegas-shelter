@@ -302,3 +302,19 @@ Script `tools/perception/creatures-pass2.ps1`, log `spikes/B-01-runs/2026-12-05-
   settlers were bench roles from the witness tests: `bench_reset` resets the run, it does *not* remove roles, so four
   test settlers stayed at site 1 and hunted every hostile creature we spawned. Cleared with the bench's
   `clear {how: "disable"}`. Gecko and radscorpion need a rerun.
+- **Pass 2b, gecko and radscorpion rerun with site 1 clear (3 runs each, each run ends with the bench `clear`):**
+  Gecko (Per 5): front 82 / 57 / 35 / 0, behind -14 / -19 / -22 / -28 (runs 2-3; run 1 started in combat).
+  Radscorpion (Per 4) 3/3 identical: front 78 / 54 / 33 / -1, behind -17 / -21 / -24 / -29.
+  Both (aggression 2) go into combat the moment the target is in front at 500, and **released with the unarmed target
+  1500 in front they charge and kill it, 6/6**: gecko 1500 -> ~100 in 3-5 s, radscorpion in 4-5 s.
+
+### What a siege can use (passes 1-2b)
+| creature | Per | aggression | noticed from behind out to | seen in front out to | on seeing an NPC 1500 away |
+|---|---|---|---|---|---|
+| Coyote | 8 | 1 | 1500-2500 | ~2500 | stays put (10 s) |
+| Gecko | 5 | 2 | 1000-1500 | ~2500 | attacks, charges in 3-5 s |
+| Giant Rat | 4 | 1 | 500-1000 | ~2500 | stays put |
+| Radscorpion | 4 | 2 | 500-1000 | just under 2500 | attacks, charges in 4-5 s |
+| Giant Mantis | 3 | 1 | under 500 | ~2000-2500 | stays put, or starts late (8-9 s) |
+- Aggression decides who attacks; Perception decides how far behind they notice (the same steps as NPCs: a Per-5 NPC
+  notices to ~1127). Daylight, site 1, one target kind (a held, unarmed Powder Ganger); other targets and night untested.

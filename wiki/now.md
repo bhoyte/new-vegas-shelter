@@ -521,3 +521,5 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   creatures; gecko and radscorpion were killed by our leftover witness settlers in every run (the world log named the
   killers). `bench_reset` doesn't remove roles: use the `clear` step to take test actors away. Next: rerun gecko and
   radscorpion with site 1 clear.
+- 14:15 creatures done for now: gecko and radscorpion attack on sight and charge (6/6); coyote, rat, mantis see but
+  don't attack in 10 s; behind, notice range follows Perception like NPCs. Table in detection-formula.md.
