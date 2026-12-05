@@ -28,6 +28,7 @@ import { packet, think } from "./mind.ts";
 import type { Game } from "./tools.ts";
 import { handleMcp } from "./mcp.ts";
 import { awareness } from "./awareness.ts";
+import { PerceptionLog, diff as plogDiff, enrich as plogEnrich, line as plogLine } from "./perception-log.ts";
 import { readSettings, type Settings } from "./detect.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -376,6 +377,39 @@ const world = new WorldLog(game, path.join(DATA_DIR, "world-events.jsonl"));
 const MIND_CONFIG = path.join(DATA_DIR, "openrouter.json");
 /** The perception bench (B-01): recipes in tower/bench, runs in data/bench (bench.ts). */
 let awareSettings: { at: number; s: Settings } | null = null;
+// ---- perception log (perception-log.ts): a watcher records who noticed / saw / lost whom ----
+const plog = new PerceptionLog(DATA_DIR);
+const plogWatch = { on: false, scope: "auto" as "auto" | "roles" | "scene", radius: 4000, every: 3, busy: false, boot: null as string | null, ticks: 0, last: null as string | null, err: null as string | null };
+async function plogTick() {
+  if (!plogWatch.on || plogWatch.busy || !link.stageAlive) return;
+  plogWatch.busy = true;
+  try {
+    const boot = String(link.lastHb?.boot ?? "");
+    if (boot && plogWatch.boot !== boot) { plog.resetStates(); plogWatch.boot = boot; } // new game session: new baseline
+    if (!awareSettings || Date.now() - awareSettings.at > 300_000) awareSettings = { at: Date.now(), s: await readSettings(game) };
+    const scope = plogWatch.scope === "auto" ? (bench.roles().length >= 2 ? "roles" : "scene") : plogWatch.scope;
+    const w = await awareness(game, { refs: scope === "roles" ? bench.roles().map((r) => r.ref) : undefined, radius: plogWatch.radius, settings: awareSettings.s });
+    const es = plogDiff(plog.mem, w);
+    const byRef = new Map(w.actors.map((a) => [a.ref, a] as const));
+    for (const e of es.filter((x) => x.kind === "saw").slice(0, 8)) await plogEnrich(game, e, byRef.get(e.target)).catch(() => {});
+    plog.add(es);
+    plogWatch.ticks++; plogWatch.last = w.at; plogWatch.err = null;
+  } catch (e) { plogWatch.err = (e as Error).message; } finally { plogWatch.busy = false; }
+}
+let plogTimer: NodeJS.Timeout | null = null;
+function plogSet(o: { on?: boolean; scope?: string; radius?: number; every?: number }) {
+  const was = `${plogWatch.on}/${plogWatch.every}`;
+  if (o.scope === "auto" || o.scope === "roles" || o.scope === "scene") plogWatch.scope = o.scope;
+  if (Number.isFinite(Number(o.radius))) plogWatch.radius = Math.min(8000, Math.max(200, Number(o.radius)));
+  if (Number.isFinite(Number(o.every))) plogWatch.every = Math.min(30, Math.max(1, Number(o.every)));
+  if (typeof o.on === "boolean") plogWatch.on = o.on;
+  if (was !== `${plogWatch.on}/${plogWatch.every}` || (plogWatch.on && !plogTimer)) { // only re-arm on change: a GET must not starve the tick
+    if (plogTimer) clearInterval(plogTimer);
+    plogTimer = plogWatch.on ? setInterval(plogTick, plogWatch.every * 1000) : null;
+  }
+  const { busy, ...rest } = plogWatch;
+  return rest;
+}
 const bench = createBench({
   game, world,
   stageAlive: () => link.stageAlive,
@@ -519,6 +553,7 @@ const tools = buildTools({
   world,
   bench,
   mindConfig: MIND_CONFIG,
+  memory: { of: (ref, limit, since) => plog.of(ref, limit, since), watch: (o) => plogSet(o) },
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
   brief: () => brief(),
@@ -594,6 +629,8 @@ const API_DOC = {
     "GET /api/bench": "the perception bench: roles, recipes (tower/bench), step kinds, recent runs (B-01)",
     "GET /api/bench/run?id=&wait=": "one run (waits up to wait s while it is still going)",
     "GET /api/awareness?scope=roles|scene&radius=": "who sees / notices whom: the bench roles (default when 2+ exist) or the fully processed actors near the player; formula vs engine per pair, each actor's view cone, notice and sight reach",
+    "GET /api/perception-log?ref=&limit=&since=": "the perception log: who noticed / saw / lost whom, with what the target was doing (newest last); plus the watcher's settings",
+    "POST /api/perception-log/watch": "{on?, scope? auto|roles|scene, radius?, every? (s)}: start or stop the watcher that writes the log",
     "GET /api/bench/roster": "every role as the game sees it now: position, dead, disabled, health, combat, held, distance off its marks",
     "POST /api/bench/run": "{recipe} or {name?, steps[]}, wait? (s): start a run; returns it when done or after wait",
     "POST /api/bench/stop | /api/bench/reset": "stop the run | stop, then put every role back on its marks",
@@ -735,6 +772,10 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
       const refs = scope === "roles" ? bench.roles().map((r) => r.ref) : undefined;
       try { return send(res, 200, { scope, ...(await awareness(game, { refs, radius: Number(url.searchParams.get("radius") ?? 4000), settings: awareSettings.s })) }); }
       catch (e) { return send(res, 500, { error: (e as Error).message }); }
+    }
+    if (p === "/api/perception-log") {
+      const es = plog.of(url.searchParams.get("ref") ?? undefined, Number(url.searchParams.get("limit") ?? 30), url.searchParams.get("since") ?? undefined);
+      return send(res, 200, { watch: plogSet({}), entries: es, lines: es.map((e) => plogLine(e, !url.searchParams.get("ref"))) });
     }
     if (p === "/api/bench/roster") return send(res, 200, link.stageAlive ? { roles: await bench.roster().catch(() => bench.roles()) } : { roles: bench.roles(), offline: true });
     if (p === "/api/bench/run") {
@@ -906,6 +947,8 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
       }
       case "/api/bench/run":
         return send(res, 200, await bench.run({ recipe: body?.recipe, name: body?.name, steps: body?.steps, wait: body?.wait }));
+      case "/api/perception-log/watch":
+        return send(res, 200, plogSet((body ?? {}) as { on?: boolean; scope?: string; radius?: number; every?: number }));
       case "/api/bench/stop":
         return send(res, 200, await bench.stop());
       case "/api/bench/reset":

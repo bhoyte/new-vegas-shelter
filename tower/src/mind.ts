@@ -74,7 +74,7 @@ const SYSTEM = [
 
 /** The model's take on a packet. `key` and `model` come from tower/data/openrouter.json unless given. */
 export async function think(pk: Packet, o: { configFile: string; model?: string; fetchImpl?: typeof fetch }): Promise<Thought> {
-  let cfg: { key?: string; model?: string } = {};
+  let cfg: { key?: string; model?: string; reasoning?: string } = {};
   try { cfg = JSON.parse(fs.readFileSync(o.configFile, "utf8")); } catch { /* checked below */ }
   if (!cfg.key) throw new ToolError(`no OpenRouter key: put {"key": "...", "model": "..."} in ${o.configFile} (host only; it stays out of git)`);
   const model = o.model || cfg.model || "openrouter/auto";
@@ -89,7 +89,9 @@ export async function think(pk: Packet, o: { configFile: string; model?: string;
         { role: "user", content: `You are ${pk.name ?? "an NPC"}.\n${pk.text}` },
       ],
       temperature: 0.7,
-      max_tokens: 300,
+      // Reasoning effort (host 2026-12-04: GPT-6 Luna, low). Reasoning tokens count against max_tokens, hence 1500.
+      ...(cfg.reasoning === "none" ? {} : { reasoning: { effort: cfg.reasoning || "low" } }),
+      max_tokens: 1500,
     }),
   });
   const j: any = await r.json().catch(() => ({}));

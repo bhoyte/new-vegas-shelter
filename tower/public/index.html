@@ -85,6 +85,8 @@
           within <input id="aRadius" value="4000" size="5"> <button onclick="awareRefresh()">Refresh</button>
           <label><input type="checkbox" id="aLive"> live (3 s)</label></div>
         <pre id="aText" class="muted" style="white-space:pre-wrap">press Refresh</pre>
+        <div class="row"><b>Memories</b> <label><input type="checkbox" id="mOn" onchange="memWatch()"> record (uses the Show and within settings)</label> <span id="mState" class="muted"></span></div>
+        <pre id="mText" class="muted" style="white-space:pre-wrap;max-height:260px;overflow:auto">-</pre>
       </div>
     </div>
   </section>
@@ -298,6 +300,22 @@ function drawAware(w) {
     ...w.pairs.filter((p) => !p.agree).map((p) => `MISMATCH ${nm(p.from)} -> ${nm(p.to)}: formula ${p.formula}, engine ${p.engine}`)].join("\n");
 }
 setInterval(() => { if (!document.hidden && $("aLive").checked) awareRefresh(); }, 3000);
+// ---- perception log (what each actor noticed, saw, lost) ----
+async function memWatch() {
+  await post("/api/perception-log/watch", { on: $("mOn").checked, scope: $("aScope").value || "auto", radius: Number($("aRadius").value) || 4000 });
+  memRefresh();
+}
+async function memRefresh() {
+  try {
+    const r = await fetch(q("/api/perception-log?limit=25")), j = await r.json();
+    if (!r.ok) { $("mText").textContent = j.error || "error"; return; }
+    const w = j.watch; $("mOn").checked = !!w.on;
+    $("mState").textContent = w.on ? `${w.scope}, every ${w.every} s, ${w.ticks} reads${w.err ? " · error: " + w.err : ""}` : "off";
+    $("mText").textContent = j.entries.length ? j.lines.slice().reverse().join("\n") : "nothing yet";
+  } catch (e) { $("mText").textContent = String(e); }
+}
+memRefresh();
+setInterval(() => { if (!document.hidden) memRefresh(); }, 3000);
 
 const es = new EventSource(q("/api/stream"));
 es.addEventListener("bench", (e) => {

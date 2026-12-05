@@ -159,3 +159,26 @@ In game:
   - the "busy" rule isn't simply "combat target is someone else": the same trooper -> crouched ganger pair later read
     -26 (alert, not busy) while our read still said busy;
   - `IsRunning` reads 1 for a held trooper in combat.
+
+## Perception log: what each actor noticed, saw and lost (2026-12-04)
+- **`tower/src/perception-log.ts`**, MCP tools **`npc_memory {ref?, limit?, since?}`** and **`perception_watch {on,
+  scope, radius, every}`**, endpoints **`GET /api/perception-log?ref=&limit=&since=`** and **`POST
+  /api/perception-log/watch`**, and a **Memories** box under the Awareness map ("record" checkbox, newest lines first).
+- A watcher runs the awareness read every few seconds (default 3; scope auto = bench roles if 2+, else nearby actors)
+  and writes only **changes**, per ordered pair: `saw`, `noticed` (sensed without seeing), `lost_sight`, `lost_track`.
+  The engine's own value decides the state (the formula is the fallback). A change counts once it holds for **two
+  reads** (one-read flickers are dropped). The first read is a baseline: only "already sees/notices" is news.
+- **What the observer knows, not what is true now:** `lost_sight` carries where the target was last *seen*,
+  `lost_track` where it was last *sensed*; bearings are 8-point compass from the observer (north = +y).
+- **`saw` is enriched** with what the target is doing: weapon (drawn or carried), outfit, crouched, moving/running, in a
+  fight and with whom (script commands; up to 8 per read).
+  Example line: `Powder Ganger: saw NCR Trooper (FF001320) 918 away to the north: carrying a Service Rifle, wearing NCR Bandoleer Armor`.
+- On disk: `tower/data/perception-log.jsonl` (append-only, the last 2000 kept in memory). Memory of pair states resets
+  on a new game boot and on a Tower restart (so a restart re-announces who already sees whom).
+- **Live, 2026-12-04 (bench: held trooper facing north, standing ganger, crouched ganger 900 south of it facing it;
+  game time 21:00, night):** all four kinds came out as expected. The crouched ganger turning its back gave
+  `lost_sight ... last seen 918 away to the north`, turning back gave `saw` again; moving the standing ganger 3000 away
+  gave `lost_track ... last sensed 600 away` on both sides. Changes logged 2-6 s after they happened (two 2 s reads).
+  At night the trooper only *noticed* the standing ganger at 600-930 ahead (formula agreed: light).
+- Seen once: a held ganger drifted ~275 units and the trooper logged `lost_track` at 1176, just past its notice radius,
+  before we moved anything. The log was right; "hold" doesn't fully pin an actor.

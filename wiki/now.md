@@ -442,3 +442,12 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - **Perception toolkit, part 2: awareness map** (`npc_awareness`, `/api/awareness`, Tower page section). Bench actors:
   formula = engine on every pair. Open: wandering creatures as targets, creatures as observers, the exact "busy" rule.
   Next tool: perception memory timeline per NPC.
+- **2026-12-04: the mind answers; perception log built (toolkit part 3).** `tower/data/openrouter.json` filled in by the
+  host (model `openai/gpt-6-luna`, host's $10 limit); `npc_mind` smoke test OK in 1.9 s. `mind.ts` now sends
+  reasoning effort (`reasoning` in the config, default low; `none` turns it off) and allows 1500 tokens since
+  reasoning counts against them. Packet bug to fix before the mind test: two actors with the same name are
+  ambiguous (a raven "detected Raven" and took it for itself).
+- Perception log (`npc_memory`, `perception_watch`, Memories box on Tower's page): saw / noticed / lost sight / lost
+  track per pair, confirmed over two reads, with gear on "saw" and last-known spots on the losses. Live on the bench:
+  all four kinds as expected (detection-formula.md). Next (plan order): our own hearing layer + "investigate"
+  packages; then gossip and world state (bodies, doors); VaultStage bulk reads and raycasts; creatures; the mind last.
