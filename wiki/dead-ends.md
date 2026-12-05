@@ -30,8 +30,8 @@ final run's log). `main` reverted it in one commit; nothing of it runs in Tower.
   to a marker we place + `AddScriptPackage` sends any NPC to any point: walk ~97 u/s, run (`SetForceRun 1`) ~370 u/s,
   stops ~60 from the mark. `RemoveScriptPackage`, `SetLinkedReference` (no target), `EvaluatePackage` hand it back to
   its own package (checked: back to `GSSettlerSandbox`).
-- **Never delete a marker an actor's package points at:** it crashed the game (`TESPackage::GetLocationCoord`, AI thread;
-  `engine-facts.md` 2026-12-05).
+- **Deleting a marker an actor's package points at** is the likeliest cause of the 01:05 crash (`TESPackage::GetLocationCoord`,
+  AI thread; strong evidence, not reproduced: `engine-facts.md` 2026-12-05).
 - FalloutNV.esm has 15 FleeNotCombat packages (e.g. `GoodspringsFleePackage` `00107480`) and 100 travel-to-linked-ref
   packages (census of PACK records, 2026-12-05).
 - Goodsprings settlers within a few hundred units of a fight run off by themselves (vanilla); farther away they ignore it.

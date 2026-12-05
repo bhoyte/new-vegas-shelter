@@ -494,8 +494,8 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - Next steps: to be decided with the host.
 
 ## 2026-12-05 12:10: diagnostics (host: "add the diagnostics and move on")
-- **One path:** the bench's `spawn` takes `at: {x, y, z?, heading?}` (the bench's own marker, moved, never deleted; the
-  actor spawns there and calls it home). Every test actor goes through the bench now; no side paths in job scripts.
+- **One path:** the bench's `spawn` takes `at: {x, y, z?, heading?}` (a marker placed there, used once and deleted right after
+  the spawn, both logged; the actor spawns there and calls it home). Every test actor goes through the bench now; no side paths in job scripts.
 - **A witness for the next crash:** VaultStage 0.6.1 returns each form's address with `script.eval`; the bench writes
   every spawn, marker, disable and delete with its address to `tower/data/ref-lifecycle.jsonl`; tool `crash_check`
   matches the newest crash log's register and stack values against it. 0.6.1 built (native tests pass); install needs
@@ -503,3 +503,8 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - Witness memory (witness.ts): `heard_shot` works live (settlers 1600 and 3800-4200 away, bighorners, no one moved);
   `saw_death` not yet seen in a test (now also reads the engine's own detection record); doors fire only when NPCs use
   them (SetOpenState / Activate on the Goodsprings gate gave no event).
+- Correction (host asked why markers can't be deleted): they can. The 01:05 crash points (strongly, but not reproduced)
+  at deleting a marker while an actor's travel package still used it as its location. A marker nothing refers to can be deleted like any reference;
+  the bench reuses its one marker only to avoid churn. The "never delete markers" line (11:05) over-generalized one cause.
+- Host 12:30: crashes are recorded, not designed around. No changes to Tower's design from crash theories; when we don't
+  understand something, we build a better way to see it next time. Spawn markers are deleted after each spawn.

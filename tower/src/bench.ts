@@ -192,16 +192,18 @@ export function createBench(d: BenchDeps) {
     return !!(want && want.ok && want.data?.type === "form" && cur.data.form_id === want.data.form_id);
   }
 
-  /** The bench's own marker for `spawn at`: one per game session, moved each time, never deleted. */
-  let marker: { id: string; boot: string | null } | null = null;
-  async function benchMarker(): Promise<string> {
-    const boot = d.boot?.() ?? null;
-    if (marker && marker.boot === boot) return marker.id;
+  /** A marker for one `spawn at`: placed, used once, deleted right after the spawn (logged both ways). */
+  async function spawnMarker(): Promise<string> {
     const f = await evalForm(g, "player.PlaceAtMe XMarkerHeading 1");
-    if (!f) throw new ToolError("couldn't place the bench marker");
+    if (!f) throw new ToolError("couldn't place a spawn marker");
     d.lifecycle?.add({ op: "marker", ref: f.id, addr: f.addr ?? null, base: "XMarkerHeading", by: "bench" });
-    marker = { id: f.id, boot };
     return f.id;
+  }
+  async function dropMarker(id: string) {
+    const addr = (await evalForm(g, refExpr(id)).catch(() => null))?.addr ?? null;
+    d.lifecycle?.add({ op: "delete", ref: id, addr, base: "XMarkerHeading", by: "bench" });
+    await line(`${id}.Disable`);
+    await line(`${id}.MarkForDelete`);
   }
 
   async function removeRole(r: Role, how?: string) {
@@ -317,15 +319,17 @@ export function createBench(d: BenchDeps) {
         }
         if (old) await removeRole(old, "delete");
         let by = a.near ? refExpr(role(String(a.near)).ref) : "player", dist = Number(a.dist ?? 400), dir = Number(a.dir ?? 0);
+        let usedMarker: string | null = null;
         if (a.at && typeof a.at === "object") {
           const want = { x: Number(a.at.x), y: Number(a.at.y), z: Number(a.at.z ?? (await evalNum(g, "player.GetPos Z"))) };
           const p = (await navNearest(g, want, 600).catch(() => null))?.point ?? want;
-          const m = await benchMarker();
+          const m = await spawnMarker(); usedMarker = m;
           for (const k of ["x", "y", "z"] as const) await line(`${m}.SetPos ${k.toUpperCase()} ${p[k].toFixed(1)}`);
           if (a.at.heading !== undefined) await line(`${m}.SetAngle Z ${Number(a.at.heading).toFixed(1)}`);
           by = refExpr(m); dist = 0; dir = 0;
         }
         const r = await g.eval(`${by}.PlaceAtMe ${base} 1 ${dist} ${dir}`);
+        if (usedMarker) await dropMarker(usedMarker);
         const id = r.ok && r.data?.type === "form" ? String(r.data.form_id).toUpperCase() : null;
         if (!id) throw new ToolError(`PlaceAtMe ${base}: ${r.err ?? "no ref came back"}`);
         const nm = await evalStr(g, `GetName ${refExpr(id)}`).catch(() => null);
