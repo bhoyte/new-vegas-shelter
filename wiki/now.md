@@ -562,3 +562,11 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   ("dusty brown layered armor, a face-covering wrap, a brimmed helmet ... a long rifle slung over one shoulder") and the
   ganger ("dirty, worn tan shirt ... holding a small blade"). 965 tokens in, 108 out for both: $0.0002. Then a crash
   while the bench removed the trooper (engine-facts.md); crash_check named our trooper and the last commands.
+- 16:45 **the member scenario ran end to end, no crash** (Tower's free camera; `spikes/B-01-runs/2026-12-05-member-scenario.log`):
+  the member settler saw a Young Bighorner and the Powder Ganger and they were described from the frame (the ganger
+  after it died: "lies flat on their back ... dusty"); it only *sensed* the trooper, so the trooper got no look (the
+  honesty rule working). Its memory: heard both fire, saw the ganger die "killed by NCR Trooper", lost track of the
+  trooper. GPT-6 Luna, 2.1 s: thinks "That Powder Ganger's still lying out there. The NCR trooper was last somewhere to
+  the northwest, but I haven't sensed them since." says "Looks like trouble passed through here."
+  Vision spend so far $0.0003. Fixed after: a night look of the place was shown in the morning (place looks are now kept
+  per part of the day); a look skipped for timing now says so instead of "not in view".

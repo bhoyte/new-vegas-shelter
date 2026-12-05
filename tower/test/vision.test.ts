@@ -14,7 +14,8 @@ test("vision: in the camera's view (heading 0 = north, field 60 degrees)", () =>
 });
 
 test("vision: places keyed by grid cell outside, by name inside", () => {
-  assert.equal(placeKey("Mojave Wasteland", false, { x: -72517, y: -4911, z: 0 }), "place:Mojave Wasteland@-18,-2");
+  assert.equal(placeKey("Mojave Wasteland", false, { x: -72517, y: -4911, z: 0 }, 21.5), "place:Mojave Wasteland@-18,-2:night");
+  assert.equal(placeKey("Mojave Wasteland", false, { x: -72517, y: -4911, z: 0 }, 9), "place:Mojave Wasteland@-18,-2:day");
   assert.equal(placeKey("Prospector Saloon", true, { x: 10, y: 10, z: 0 }), "place:Prospector Saloon");
 });
 

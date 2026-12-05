@@ -79,7 +79,7 @@ export async function packet(g: Game, ref: string, o: { world?: WorldLog; minute
   const text = [
     `You: ${me ? actorLine(me) : label(null, id)}.`,
     `Where: ${place ? placeLine(place) : "?"}.`,
-    (() => { const l = place && o.looks?.place(placeKey(place.cell, place.inside, me?.pos ?? null)); return l ? `It looks like: ${l}` : null; })(),
+    (() => { const l = place && o.looks?.place(placeKey(place.cell, place.inside, me?.pos ?? null, place.hour)); return l ? `It looks like: ${l}` : null; })(),
     sees.length ? `You see:\n${sees.map((l) => "  " + l).join("\n")}` : "You see no one.",
     senses.length ? `You sense, without seeing:\n${senses.map((l) => "  " + l).join("\n")}` : null,
     memories.length ? `What you remember (oldest first):\n${memories.map((l) => "  " + l).join("\n")}` : "You remember nothing in particular from the last while.",

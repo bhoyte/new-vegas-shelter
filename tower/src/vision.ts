@@ -53,8 +53,10 @@ export function actorBox(c: CamPose, p: Pos, aspect = 16 / 9, lying = false): { 
 const side = (off: number) => (Math.abs(off) < 8 ? "near the middle of the frame" : off < 0 ? "left of the middle" : "right of the middle");
 
 /** Exterior places are keyed by the 4096-unit grid cell; interiors by name. Pure. */
-export const placeKey = (cell: string | null, inside: boolean | null, p: Pos | null) =>
-  inside || !p ? `place:${cell ?? "?"}` : `place:${cell ?? "?"}@${Math.floor(p.x / 4096)},${Math.floor(p.y / 4096)}`;
+export const placeKey = (cell: string | null, inside: boolean | null, p: Pos | null, hour: number | null = null) =>
+  (inside || !p ? `place:${cell ?? "?"}` : `place:${cell ?? "?"}@${Math.floor(p.x / 4096)},${Math.floor(p.y / 4096)}`) + (inside ? "" : `:${dayPart(hour)}`);
+/** Outside, a place looks different by night: a look is kept per part of the day (a night look was shown at 08:53). */
+export const dayPart = (h: number | null) => (h === null ? "day" : h < 5 || h >= 20 ? "night" : h < 8 ? "dawn" : h < 18 ? "day" : "dusk");
 
 export class Vision {
   s: VisionSettings = { ...DEFAULT_VISION };
@@ -136,7 +138,7 @@ export class Vision {
       "In two sentences, describe this place as someone standing there would: buildings, ground, cover, light, mood.",
       "Only what you can see; don't restate the engine's facts.",
     ].join(" ");
-    return this.ask(placeKey(p.cell, p.inside, f.pos), "place", `${p.cell}|${p.inside}`, prompt);
+    return this.ask(placeKey(p.cell, p.inside, f.pos, p.hour), "place", `${p.cell}|${p.inside}`, prompt);
   }
 
   private async camera(): Promise<{ pos: Pos; heading: number } | null> {
@@ -145,7 +147,8 @@ export class Vision {
   }
 
   private async ask(key: string, kind: Look["kind"], sig: string, prompt: string, ref?: string, box?: () => Promise<{ x: number; y: number; w: number; h: number } | null>): Promise<Look | null> {
-    if (this.busy || Date.now() - this.last < this.s.minGapS * 1000) return null;
+    if (this.busy) { this.stats.lastSkip = "another look was being taken"; return null; }
+    if (Date.now() - this.last < this.s.minGapS * 1000) { this.stats.lastSkip = `less than ${this.s.minGapS} s since the last look`; return null; }
     this.busy = true; this.last = Date.now();
     try {
       let cfg: { key?: string; model?: string } = {};

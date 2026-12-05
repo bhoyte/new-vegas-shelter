@@ -1,0 +1,93 @@
+﻿tower: stage: connected state=VAULT fps=60 boot=a19447fc VaultStage 0.6.1
+The member scenario with Tower's free camera: a member settler watches a trooper and a ganger fight in front of it; people it sees are described from the frame; then its packet and one model call.
+back at -72517, -5511
+exterior overhead: 600 back, 400 up, pitch 25, fov 30, HUD hidden
+camera settled: -72,517,-6,111,8,797 pitch 25.0; the view's middle on the ground: -72,517,-5,045
+members: FF001321
+--- the place
+no look: not in the camera's view
+--- vision status
+members: FF001321
+calls 4, off camera 0, not visible 0; tokens 1408 in / 289 out = $0.0003
+20:31:54 place:Mojave Wasteland@-18,-2 (2553+56 tokens, 1859 ms): Low, weathered buildings and a skeletal wooden structure sit beyond cracked, dusty ground, with dry scrub offering little cover. A clouded, star-speckled sky casts a faint, cold light over the deserted settlement, giving it a still, uneasy mood.
+20:32:04 actor:FF001325 (2576+266 tokens, 3039 ms): A distant, average-built figure stands upright in dark gray clothing, seen from behind; no carried weapon is clearly visible.
+20:41:29 actor:FF00132B (245+432 tokens, 5689 ms): A figure in dark, dusty clothing is sprawled on the ground, mostly cropped out at the lower-left edge. No carried items are visible.
+21:40:49 actor:0010769D (247+143 tokens, 1985 ms): A stocky, shaggy brown animal with sturdy legs and cloven hooves stands on the dirt, its upper body partly cropped out of view. It wears no clothes and carries nothing visible.
+21:41:03 actor:FF001323 (196+38 tokens, 788 ms): A slender figure in a light gray shirt and dark trousers lies flat on their back, arms at their sides. Their clothes appear dusty, and no carried items are visible.
+
+--- the member's packet
+You: Goodsprings Settler [FF001321], a man in Field Hand Outfit.
+Where: Mojave Wasteland (outside); 08:53; weather NVWastelandGS; around you: Varmint Rifle, Shovel, Mailbox, Empty Sunset Sarsaparilla Bottle.
+It looks like: Low, weathered buildings and a skeletal wooden structure sit beyond cracked, dusty ground, with dry scrub offering little cover. A clouded, star-speckled sky casts a faint, cold light over the deserted settlement, giving it a still, uneasy mood.
+You see:
+  Powder Ganger [FF001323], dead, 622 away to the north
+    looks: A slender figure in a light gray shirt and dark trousers lies flat on their back, arms at their sides. Their clothes appear dusty, and no carried items are visible.
+What you remember (oldest first):
+  16:40:42 saw Young Bighorner [0010769D] 1346 away to the north-east: moving
+  16:40:53 sensed NCR Trooper [FF001322] 716 away to the north-west, without seeing them
+  16:40:55 heard NCR Trooper [FF001322] fire a Service Rifle 965 away to the north-west
+  16:40:56 heard Powder Ganger [FF001323] fire a Varmint Rifle 983 away to the north
+  16:40:58 saw Powder Ganger [FF001323] 983 away to the north: moving, wearing Powder Gang Soldier Outfit, fighting NCR Trooper
+  16:40:58 lost sight of Young Bighorner [0010769D]; last seen 1346 away to the north-east
+  16:40:58 heard NCR Trooper [FF001322] fire a Service Rifle 1581 away to the north-west
+  16:40:59 saw Powder Ganger [FF001323] die 894 away to the north, killed by NCR Trooper
+  16:41:11 saw Young Bighorner [0010769D] 1100 away to the north-east
+  16:41:11 lost track of NCR Trooper [FF001322]; last sensed 860 away to the north-west
+
+{
+ "ref": "FF001321",
+ "name": "Goodsprings Settler",
+ "place": {
+  "cell": "Mojave Wasteland",
+  "inside": false
+ },
+ "hour": 8.89149,
+ "weather": "NVWastelandGS",
+ "me": {
+  "ref": "FF001321",
+  "name": "Goodsprings Settler",
+  "person": true,
+  "female": false,
+  "level": 1,
+  "health": 100,
+  "dead": false,
+  "weapon": null,
+  "weaponOut": false,
+  "outfit": "Field Hand Outfit",
+  "hat": null,
+  "fighting": false,
+  "target": null,
+  "targetName": null,
+  "sneaking": false,
+  "pos": {
+   "x": -72451.7,
+   "y": -5051.51,
+   "z": 8311.58
+  }
+ },
+ "sees": [
+  "Powder Ganger [FF001323], dead, 622 away to the north\n    looks: A slender figure in a light gray shirt and dark trousers lies flat on their back, arms at their sides. Their clothes appear dusty, and no carried items are visible."
+ ],
+ "senses": [],
+ "memories": [
+  "16:40:42 saw Young Bighorner [0010769D] 1346 away to the north-east: moving",
+  "16:40:53 sensed NCR Trooper [FF001322] 716 away to the north-west, without seeing them",
+  "16:40:55 heard NCR Trooper [FF001322] fire a Service Rifle 965 away to the north-west",
+  "16:40:56 heard Powder Ganger [FF001323] fire a Varmint Rifle 983 away to the north",
+  "16:40:58 saw Powder Ganger [FF001323] 983 away to the north: moving, wearing Powder Gang Soldier Outfit, fighting NCR Trooper",
+  "16:40:58 lost sight of Young Bighorner [0010769D]; last seen 1346 away to the north-east",
+  "16:40:58 heard NCR Trooper [FF001322] fire a Service Rifle 1581 away to the north-west",
+  "16:40:59 saw Powder Ganger [FF001323] die 894 away to the north, killed by NCR Trooper",
+  "16:41:11 saw Young Bighorner [0010769D] 1100 away to the north-east",
+  "16:41:11 lost track of NCR Trooper [FF001322]; last sensed 860 away to the north-west"
+ ],
+ "heard": [],
+ "text": "You: Goodsprings Settler [FF001321], a man in Field Hand Outfit.\nWhere: Mojave Wasteland (outside); 08:53; weather NVWastelandGS; around you: Varmint Rifle, Shovel, Mailbox, Empty Sunset Sarsaparilla Bottle.\nIt looks like: Low, weathered buildings and a skeletal wooden structure sit beyond cracked, dusty ground, with dry scrub offering little cover. A clouded, star-speckled sky casts a faint, cold light over the deserted settlement, giving it a still, uneasy mood.\nYou see:\n  Powder Ganger [FF001323], dead, 622 away to the north\n    looks: A slender figure in a light gray shirt and dark trousers lies flat on their back, arms at their sides. Their clothes appear dusty, and no carried items are visible.\nWhat you remember (oldest first):\n  16:40:42 saw Young Bighorner [0010769D] 1346 away to the north-east: moving\n  16:40:53 sensed NCR Trooper [FF001322] 716 away to the north-west, without seeing them\n  16:40:55 heard NCR Trooper [FF001322] fire a Service Rifle 965 away to the north-west\n  16:40:56 heard Powder Ganger [FF001323] fire a Varmint Rifle 983 away to the north\n  16:40:58 saw Powder Ganger [FF001323] 983 away to the north: moving, wearing Powder Gang Soldier Outfit, fighting NCR Trooper\n  16:40:58 lost sight of Young Bighorner [0010769D]; last seen 1346 away to the north-east\n  16:40:58 heard NCR Trooper [FF001322] fire a Service Rifle 1581 away to the north-west\n  16:40:59 saw Powder Ganger [FF001323] die 894 away to the north, killed by NCR Trooper\n  16:41:11 saw Young Bighorner [0010769D] 1100 away to the north-east\n  16:41:11 lost track of NCR Trooper [FF001322]; last sensed 860 away to the north-west"
+}
+--- the mind
+Goodsprings Settler (openai/gpt-6-luna, 2123 ms)
+thinks: That Powder Ganger’s still lying out there. The NCR trooper was last somewhere to the northwest, but I haven’t sensed them since.
+says: Looks like trouble passed through here.
+members: none
+back at -72517, -5511
+done
