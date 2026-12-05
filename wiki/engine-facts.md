@@ -225,3 +225,17 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - Decals are blood and bullet marks; the fight had just started. Why projecting one onto this actor failed isn't known.
 - Diagnostics added after: crash_check gives each named runtime ref's lifecycle story and how long before the crash it
   was spawned (it had only listed the id).
+
+## 2026-12-05 17:45: crash on an AI linear task thread while blending a walk animation, our trooper on the stack (recorded)
+- Thread `[FNV] AI Linear Task Thread 1`, access violation in `InterlockedDecrement` called from 0x00a3066b. The stack
+  holds a `NiControllerSequence` named `__TempBlendSequence__`, a `NiTransformInterpolator`, a `BSAnimGroupSequence`
+  `Characters\_Male\Locomotion\Male\mtforward.kf`, a `NiControllerManager`, and (slot 35) the `Character`
+  **FF001322, an NCR Trooper the bench spawned 7.9 s before** (role "subject"). Log
+  `spikes/B-01-runs/2026-12-05-crash-anim-blend-trooper.log`.
+- What was happening: subtitle spike 2, third run (the first stopped on a script error, the second completed). The trooper was spawned held (SetRestrained 1), a
+  Powder Ganger was spawned, and the trooper was released (SetRestrained 0) about 1 s before the crash, so it had just
+  started walking/fighting. Tower was placing a HUD text tile over its head (SetUIFloat on our injected
+  `HUDMainMenu/VSBubble`) twice a second, and reading its position.
+- Last commands acknowledged: the perception watcher's reads and the spike's GetPos reads of the two actors, then
+  SetUIFloat x/y on the tile, then a GetPos X (the crash came in that frame).
+- Why blending this walk animation failed isn't known.

@@ -1,0 +1,99 @@
+﻿
+Γä╣ tests 85
+Γä╣ pass 85
+Γä╣ fail 0
+tower: stage: connected state=VAULT fps=60 boot=c43cfc1b VaultStage 0.6.1
+Member scenario 2: camera higher (750 back, 650 up, 32 down, fov 40); a second ganger off to the left, which the member may see but the camera likely won't (its look should wait, its engine line should still be there): a member settler watches a trooper and a ganger fight in front of it; people it sees are described from the frame; then its packet and one model call.
+back at -72517, -5511
+exterior overhead: 750 back, 650 up, pitch 32, fov 40, HUD hidden
+camera settled: -72,517,-6,261,9,046 pitch 32.0; the view's middle on the ground: -72,517,-5,067
+members: FF001321
+--- the place
+place:Mojave Wasteland@-18,-2:day: A broad, dusty track runs past a weathered wooden structure, with cracked earth, scrub, and scattered spiky plants offering little cover. Low golden light stretches across the barren scene, giving it a quiet, exposed, and desolate feel. (2561+53 tokens, 2054 ms; box null; camera null)
+--- vision status
+members: FF001321
+calls 2, off camera 2 (last: FF001322: outside the frame (camera at -72517,-6261,9046 heading 0 pitch 32; actor at -73649,-4565,8278)), not visible 1; tokens 2777 in / 60 out = $0.0003
+  22:17:55 place:Mojave Wasteland@-18,-2:day: A broad, dusty track runs past a weathered wooden structure, with cracked earth, scrub, and scattered spiky plants offering little cover. Low golden light stretches across the barren scene, giving it a quiet, exposed, and desolate feel.
+--- roles
+  member    FF001321 Goodsprings Settler dead=False
+  subject   FF001322 NCR Trooper dead=False
+  stimulus  FF001323 Powder Ganger dead=True
+  flank     FF001325 Powder Ganger dead=True
+--- the member's packet
+You: Goodsprings Settler [FF001321], a man in Field Hand Outfit.
+Where: Mojave Wasteland (outside); 08:51; weather NVWastelandGS; around you: Bent Tin Can, Shovel, Mailbox, Coyote Tobacco, Empty Sunset Sarsaparilla Bottle.
+It looks like: A broad, dusty track runs past a weathered wooden structure, with cracked earth, scrub, and scattered spiky plants offering little cover. Low golden light stretches across the barren scene, giving it a quiet, exposed, and desolate feel.
+You see no one.
+You sense, without seeing:
+  someone you can't see, 684 away to the west
+What you remember (oldest first):
+  17:17:46 saw Young Bighorner [0010769D] 1582 away to the north-east: moving
+  17:18:02 heard Powder Ganger [FF001323] fire a Silenced .22 Pistol 786 away to the north
+  17:18:02 saw NCR Trooper [FF001322] 411 away to the north-west: moving, Service Rifle drawn, wearing NCR Face Wrap Armor
+  17:18:02 heard NCR Trooper [FF001322] fire a Service Rifle 694 away to the north-west
+  17:18:05 heard Powder Ganger [FF001323] fire a Silenced .22 Pistol 955 away to the north
+  17:18:13 heard NCR Trooper [FF001322] fire a Service Rifle 1257 away to the north-west
+  17:18:16 heard NCR Trooper [FF001322] fire a Service Rifle 1257 away to the north-west
+  17:18:17 sensed Powder Ganger [FF001325] 812 away to the west, without seeing them
+  17:18:30 lost sight of NCR Trooper [FF001322]; last seen 411 away to the north-west
+  17:18:34 lost sight of Young Bighorner [0010769D]; last seen 1732 away to the north-east
+
+{
+ "ref": "FF001321",
+ "name": "Goodsprings Settler",
+ "place": {
+  "cell": "Mojave Wasteland",
+  "inside": false
+ },
+ "hour": 8.86328,
+ "weather": "NVWastelandGS",
+ "me": {
+  "ref": "FF001321",
+  "name": "Goodsprings Settler",
+  "person": true,
+  "female": false,
+  "level": 1,
+  "health": 100,
+  "dead": false,
+  "weapon": null,
+  "weaponOut": false,
+  "outfit": "Field Hand Outfit",
+  "hat": null,
+  "fighting": false,
+  "target": null,
+  "targetName": null,
+  "sneaking": false,
+  "pos": {
+   "x": -73007.5,
+   "y": -5566.61,
+   "z": 8315.85
+  }
+ },
+ "sees": [],
+ "senses": [
+  "someone you can't see, 684 away to the west"
+ ],
+ "memories": [
+  "17:17:46 saw Young Bighorner [0010769D] 1582 away to the north-east: moving",
+  "17:18:02 heard Powder Ganger [FF001323] fire a Silenced .22 Pistol 786 away to the north",
+  "17:18:02 saw NCR Trooper [FF001322] 411 away to the north-west: moving, Service Rifle drawn, wearing NCR Face Wrap Armor",
+  "17:18:02 heard NCR Trooper [FF001322] fire a Service Rifle 694 away to the north-west",
+  "17:18:05 heard Powder Ganger [FF001323] fire a Silenced .22 Pistol 955 away to the north",
+  "17:18:13 heard NCR Trooper [FF001322] fire a Service Rifle 1257 away to the north-west",
+  "17:18:16 heard NCR Trooper [FF001322] fire a Service Rifle 1257 away to the north-west",
+  "17:18:17 sensed Powder Ganger [FF001325] 812 away to the west, without seeing them",
+  "17:18:30 lost sight of NCR Trooper [FF001322]; last seen 411 away to the north-west",
+  "17:18:34 lost sight of Young Bighorner [0010769D]; last seen 1732 away to the north-east"
+ ],
+ "heard": [],
+ "text": "You: Goodsprings Settler [FF001321], a man in Field Hand Outfit.\nWhere: Mojave Wasteland (outside); 08:51; weather NVWastelandGS; around you: Bent Tin Can, Shovel, Mailbox, Coyote Tobacco, Empty Sunset Sarsaparilla Bottle.\nIt looks like: A broad, dusty track runs past a weathered wooden structure, with cracked earth, scrub, and scattered spiky plants offering little cover. Low golden light stretches across the barren scene, giving it a quiet, exposed, and desolate feel.\nYou see no one.\nYou sense, without seeing:\n  someone you can't see, 684 away to the west\nWhat you remember (oldest first):\n  17:17:46 saw Young Bighorner [0010769D] 1582 away to the north-east: moving\n  17:18:02 heard Powder Ganger [FF001323] fire a Silenced .22 Pistol 786 away to the north\n  17:18:02 saw NCR Trooper [FF001322] 411 away to the north-west: moving, Service Rifle drawn, wearing NCR Face Wrap Armor\n  17:18:02 heard NCR Trooper [FF001322] fire a Service Rifle 694 away to the north-west\n  17:18:05 heard Powder Ganger [FF001323] fire a Silenced .22 Pistol 955 away to the north\n  17:18:13 heard NCR Trooper [FF001322] fire a Service Rifle 1257 away to the north-west\n  17:18:16 heard NCR Trooper [FF001322] fire a Service Rifle 1257 away to the north-west\n  17:18:17 sensed Powder Ganger [FF001325] 812 away to the west, without seeing them\n  17:18:30 lost sight of NCR Trooper [FF001322]; last seen 411 away to the north-west\n  17:18:34 lost sight of Young Bighorner [0010769D]; last seen 1732 away to the north-east"
+}
+--- the mind
+Goodsprings Settler (openai/gpt-6-luna, 1963 ms)
+thinks: Gunfire was a while ago, but someone’s still out west. Best keep my head down.
+says: No trouble coming this way, I hope.
+members: none
+back at -72517, -5511
+done
+
+

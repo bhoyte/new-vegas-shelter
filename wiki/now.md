@@ -573,3 +573,14 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - 17:11 crash (decal on a just-spawned ganger, engine-facts.md). Before it, the higher camera (750 back, 650 up, 32
   down, fov 40) gave a good day look of the place. Added: members' looks are retried each watcher read for anyone they
   still see without one (a sighting while off camera no longer loses its look; the engine line was always there).
+- 17:20 **higher camera, two runs, no crash** (`B-01-runs/2026-12-05-member-scenario2b.log`, `-scenario3.log`). Run 1:
+  the fight drifted out of frame, so no person looks, but the member's memory still had the trooper as *seen* with the
+  engine's facts and the flank ganger as *sensed*: the camera never decides what an NPC knows. Run 2 (fighters held
+  12 s in frame): trooper "slim, upright ... helmet, and a face covering ... long firearm", ganger "dark cap ... small
+  blade low at his side" (engine: Knife drawn); "saw Powder Ganger die ... killed by NCR Trooper". $0.0004.
+  To fix later: the place look mentioned a passing bighorner (cached all morning); a look taken alive stays after death.
+- Next open item: **when the member speaks** (triggers: new face, first shot of a burst, a death, being addressed;
+  events within ~2 s coalesce; ~20 s per member; priority death > addressed > shots > new face). The host chose
+  **subtitles above the NPC's head**: spike `spikes/S-03-head-subtitles.md` shows it can be done (HUD tile via JIP,
+  vanilla HUD hidden with JohnnyGuitar's override instead of `tm`, placed by `project()`); following a walker needs a
+  per-frame follow in the game. 17:45 crash during that spike (engine-facts.md).
