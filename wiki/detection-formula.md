@@ -213,3 +213,16 @@ In game:
     maker's position (from the maker's weapon).
   - Spacing matters: at 1000 apart behind the saloon (buildings in the way) trooper and ganger never fought in 3 x 30 s;
     at 400 apart they fought at once.
+- **Confirmation run (2026-12-04 23:40, site 1, open flat ground; 4 fights; `tools/perception/noise-confirm.ps1`,
+  log `spikes/B-01-runs/2026-12-04-noise-confirm.log`).** For each record Tower read the shooter's position and its
+  combat target's position on arrival; the job places the record against the shooter-to-target line.
+  - **Confirmed: every record (34 with positions, 39 in all) lies ahead of the shooter along its line of fire**, never at
+    the shooter: 0.65 to 13.5 times the shooter-target distance out, 32-1026 off the line (median ~60), 62-6324 from
+    the target. That is where rounds end up: on the ground near and past the target, or far beyond on misses.
+  - **Timing:** the trooper fires every ~250 ms; records and hits on the ganger interleave on that cadence (runs of
+    misses give records 249 ms apart). 4 records came within 20 ms of a hit, so a hit may also leave one: open.
+  - **Level vs place:** 10 = always at ground level (10-186 below the shooter), mostly near the target; 100 = always at
+    body height (+57-78) within 100-820 of the target; 50 = both (far misses, and body height near the target).
+    Reading: the level is the impact's own loudness by what was struck (body, ground, other): a hypothesis, not shown.
+  - **Not confirmed:** whether every shot leaves a record (NPC ammo doesn't go down: 26 -> 26, so shots can't be
+    counted that way; `GetEquippedCurrentAmmo` returned nothing), and what decides the level.

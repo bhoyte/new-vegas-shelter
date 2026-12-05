@@ -13,7 +13,7 @@
 //   world.noise     the engine's own noise record for source changed (HighProcess +0x3dc): action, type, where, ref
 
 import * as fs from "node:fs";
-import { type Game, evalNum, evalStr, refExpr } from "./tools.ts";
+import { type Game, evalForm, evalNum, evalStr, refExpr } from "./tools.ts";
 import { actorList } from "./perception.ts";
 
 /** GECK emotion types, in order (0-7). */
@@ -32,7 +32,7 @@ export interface WorldEntry {
   actor?: Who | null; old?: number; new?: number;  // dying, process
   other?: Who | null;              // game events: the second form (see the list at the top)
   action?: number; noiseType?: number; stamp?: number;  // noise: the engine's action value (sound level), type, timer
-  sourcePos?: Pos; fromSource?: number;                 // noise: where its maker was on arrival, and how far the noise was from it
+  sourcePos?: Pos; fromSource?: number; targetPos?: Pos;  // noise: maker on arrival, distance to it, its combat target's spot                 // noise: where its maker was on arrival, and how far the noise was from it
 }
 export const GAME_KINDS = ["fire", "hit", "open", "close", "combat", "death", "noise"] as const;
 export type GameKind = typeof GAME_KINDS[number];
@@ -118,6 +118,14 @@ export class WorldLog {
             if ([x, y, z].every(Number.isFinite)) {
               w.sourcePos = { x, y, z };
               if (p) w.fromSource = Math.round(Math.hypot(p.x - x, p.y - y, p.z - z));
+            }
+            // whom it was fighting and where they were: lets a test check the record against the line of fire
+            const ct = await evalForm(this.g, `${r}.GetCombatTarget`).catch(() => null);
+            if (ct) {
+              const tr = ct.id === PLAYER ? "player" : refExpr(ct.id);
+              const [tx, ty, tz] = await Promise.all(["X", "Y", "Z"].map((k) => evalNum(this.g, `${tr}.GetPos ${k}`).catch(() => NaN)));
+              w.target = await this.who(ct.id);
+              if ([tx, ty, tz].every(Number.isFinite)) w.targetPos = { x: tx, y: ty, z: tz };
             }
           }
         }
