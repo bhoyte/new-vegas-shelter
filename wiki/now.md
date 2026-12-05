@@ -523,3 +523,9 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   radscorpion with site 1 clear.
 - 14:15 creatures done for now: gecko and radscorpion attack on sight and charge (6/6); coyote, rat, mantis see but
   don't attack in 10 s; behind, notice range follows Perception like NPCs. Table in detection-formula.md.
+- **Host, 14:17 (standing principle):** this is a Bethesda game we mod experimentally; it will crash, and we make peace
+  with that. Use the bench's normal paths (spawn, adopt, remove with the full delete); no side paths and no "disable
+  only" hedges against crashes. When it crashes we record it, learn, and move on. (Twice this session I routed around the
+  bench to hedge; that's what this corrects.)
+- Bench `adopt {role, ref}`: takes an actor already in the world into a role (base, name, address logged), so leftovers
+  are removed through the bench like anything it spawned.

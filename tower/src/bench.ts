@@ -92,6 +92,7 @@ export const atLeast = (have: string | null, need: string) => {
 export const STEP_HELP: Record<string, string> = {
   spawn: "{role, base, dist?=400, dir?=0 (0 front,1 back,2 left,3 right), near?: role, at?: {x, y, z?, heading?}, reuse?} PlaceAtMe (at: on the navmesh nearest that point, from the bench's own marker, so the actor calls that spot home; far dist from PlaceAtMe was unreliable, 2026-12-05) a copy of a base NPC (editor ID or form id) by the player, or by another role; an actor already in the role is removed first (reuse: true keeps it and brings it back instead)",
   remove: "{role, how?: 'delete'|'disable'} take an actor out of the scene: Disable + MarkForDelete (default), or only Disable",
+  adopt: "{role, ref} take an actor already in the world (runtime or editor ref id, hex) into a role, so the bench can move, read and remove it like one it spawned (e.g. leftovers from an earlier test)",
   clear: "{how?, prefix?} remove every role (or those whose name starts with prefix)",
   kill: "{role} Kill",
   revive: "{role} Resurrect, back on its marks",
@@ -345,6 +346,23 @@ export function createBench(d: BenchDeps) {
         roles = roles.filter((x) => x.role !== name).concat({ role: name, ref: id, base, baseId, name: nm || null, marks: null });
         saveRoles();
         row(true, `${name} = ${id} (${nm || base})`, { ref: id });
+        return;
+      }
+      case "adopt": {
+        const name = String(a.role), id = String(a.ref ?? "").toUpperCase();
+        if (!/^[0-9A-F]{8}$/.test(id)) throw new ToolError("adopt needs ref: an 8-digit hex form id");
+        if (roles.some((x) => x.ref === id)) throw new ToolError(`${id} is already the role ${roles.find((x) => x.ref === id)!.role}`);
+        const f = await evalForm(g, refExpr(id));
+        if (!f) throw new ToolError(`${id} isn't in the game`);
+        const b = await g.eval(`${refExpr(id)}.GetBaseObject`).catch(() => null);
+        const baseId = b?.ok && b.data?.type === "form" ? b.data.form_id : undefined;
+        const nm = await evalStr(g, `GetName ${refExpr(id)}`).catch(() => null);
+        const old = roles.find((x) => x.role === name);
+        if (old) await removeRole(old, "delete");
+        roles = roles.filter((x) => x.role !== name).concat({ role: name, ref: id, base: baseId ?? "?", baseId, name: nm || null, marks: null });
+        saveRoles();
+        d.lifecycle?.add({ op: "adopt", ref: id, addr: f.addr ?? null, base: baseId, name: nm || null, role: name, by: "bench" });
+        row(true, `${name} = ${id} (${nm || baseId}), adopted`);
         return;
       }
       case "remove": { const r = role(String(a.role)); await removeRole(r, a.how); row(true, `${r.role} (${r.ref}) ${a.how === "disable" ? "disabled" : "deleted"}`); return; }

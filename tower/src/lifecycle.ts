@@ -8,7 +8,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 export interface RefEvent {
-  at: string; op: "spawn" | "marker" | "disable" | "delete" | "enable";
+  at: string; op: "spawn" | "marker" | "disable" | "delete" | "enable" | "adopt";
   ref: string; addr: string | null; base?: string; name?: string | null; role?: string; by?: string;
 }
 
