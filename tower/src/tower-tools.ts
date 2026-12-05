@@ -12,6 +12,7 @@ import { packet, think } from "./mind.ts";
 import { readInputs, readSettings, explain, detect, radius, type Settings } from "./detect.ts";
 import { awareness, awarenessText } from "./awareness.ts";
 import { line as memLine, type LogEntry } from "./perception-log.ts";
+import { type Vision, spend } from "./vision.ts";
 
 export interface Deps {
   game: Game;
@@ -30,6 +31,9 @@ export interface Deps {
   };
   /** The newest (or a named) crash log checked against the references we made (lifecycle.ts). */
   crashCheck?(which?: string): { file: string | null; text: string };
+  /** Member NPCs' vision (vision.ts) and the cached looks the packet uses. */
+  vision?: Vision;
+  looks?: { actor(ref: string): string | null; place(key: string): string | null };
   gameUp(): boolean;
   stage(): Record<string, unknown>;
   brief(): string;
@@ -236,6 +240,38 @@ export function buildTools(d: Deps): Toolbox {
       },
     },
     {
+      name: "member", title: "Give an NPC the member kit", scope: "host", readOnly: false,
+      input: { type: "object", properties: { ref: { type: "string" }, on: { type: "boolean", default: true } }, required: ["ref"], additionalProperties: false },
+      description: "Marks an NPC as a member's: while the perception watcher runs, each person it sees for the first time (or who changed: gear, injuries, death) is described from the stream camera by the vision model, and its packet shows those looks for people it sees now. Returns the members.",
+      run: async (a) => {
+        if (!d.vision) throw new ToolError("vision isn't wired in");
+        const id = String(a.ref).toUpperCase();
+        if (a.on === false) d.vision.members.delete(id); else d.vision.members.add(id);
+        return { text: `members: ${[...d.vision.members].join(", ") || "none"}`, data: { members: [...d.vision.members] } as any };
+      },
+    },
+    {
+      name: "vision_status", title: "What the vision layer has seen and spent", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "Members, every cached look (who or which place, when, tokens), calls made, skips (off camera / not visible), the spend at GPT-6 Luna prices, and the last error.",
+      run: async () => {
+        if (!d.vision) throw new ToolError("vision isn't wired in");
+        const v = d.vision, st = v.stats;
+        return { text: [`members: ${[...v.members].join(", ") || "none"}`,
+          `calls ${st.calls}, off camera ${st.skippedOffCamera}, not visible ${st.notVisible}; tokens ${st.tokensIn} in / ${st.tokensOut} out = $${spend(st.tokensIn, st.tokensOut).toFixed(4)}${st.lastErr ? `; last error ${st.lastErr}` : ""}`,
+          ...v.all().map((l) => `${l.at.slice(11, 19)} ${l.key} (${l.tokensIn}+${l.tokensOut} tokens, ${l.ms} ms): ${l.text}`)].join("\n"), data: { stats: st, looks: v.all() } as any };
+      },
+    },
+    game({
+      name: "vision_look", title: "Describe an NPC or its place now", scope: "host", readOnly: false,
+      input: { type: "object", properties: { ref: { type: "string" }, place: { type: "boolean", default: false, description: "Describe the place around it instead" } }, required: ["ref"], additionalProperties: false },
+      description: "Takes a frame from the stream camera and asks the vision model how this NPC looks (it must be in the camera's view), or how the place around it looks. Caches the result (vision_status).",
+      run: async (a) => {
+        if (!d.vision) throw new ToolError("vision isn't wired in");
+        const l = a.place ? await d.vision.describePlace(String(a.ref)) : await d.vision.describeActor(String(a.ref));
+        return { text: l ? `${l.key}: ${l.text} (${l.tokensIn}+${l.tokensOut} tokens, ${l.ms} ms)` : `no look: ${d.vision.stats.lastErr ?? "not in the camera's view (or the camera isn't the player's)"}`, data: l as any };
+      },
+    }),
+    {
       name: "npc_memory", title: "What an actor noticed, saw and lost", scope: "host", readOnly: true,
       input: { type: "object", properties: {
         ref: { type: "string", description: "Runtime form id (hex) of the observer; leave out for everyone" },
@@ -291,7 +327,7 @@ export function buildTools(d: Deps): Toolbox {
       name: "npc_packet", title: "What one NPC knows", scope: "host", readOnly: true,
       input: { type: "object", properties: { ref: { type: "string", description: "The NPC's ref id (hex)" }, minutes: { type: "integer", minimum: 1, maximum: 600, default: 30, description: "How far back its heard lines go" } }, required: ["ref"], additionalProperties: false },
       description: "Everything one NPC could know right now, and nothing else, in plain words: itself (gear, health, fight), the place (cell, hour, weather, light, named things around it), who it sees and senses (the engine's detection values), its memories (npc_memory), the lines it said or heard. Everyone is labelled Name [id]. As plain lines (what npc_mind gives a model) plus the data.",
-      run: async (a) => { const p = await packet(g, String(a.ref), { world: d.world, minutes: a.minutes, memory: d.memory ? (r) => d.memory!.of(r, 200) : undefined }); return { text: p.text, data: p as any }; },
+      run: async (a) => { const p = await packet(g, String(a.ref), { world: d.world, minutes: a.minutes, memory: d.memory ? (r) => d.memory!.of(r, 200) : undefined, looks: d.looks }); return { text: p.text, data: p as any }; },
     }),
     game({
       name: "npc_mind", title: "Ask a model what the NPC thinks", scope: "host", readOnly: true,
@@ -299,7 +335,7 @@ export function buildTools(d: Deps): Toolbox {
       description: "Builds the NPC's packet (npc_packet) and sends it to a model through OpenRouter, which answers in character with an inner thought and a line it would say, using only the packet. A check on perception: does it sound aware? Needs the host's key in tower/data/openrouter.json.",
       run: async (a) => {
         if (!d.mindConfig) throw new ToolError("this Tower has no model config");
-        const p = await packet(g, String(a.ref), { world: d.world, memory: d.memory ? (r) => d.memory!.of(r, 200) : undefined });
+        const p = await packet(g, String(a.ref), { world: d.world, memory: d.memory ? (r) => d.memory!.of(r, 200) : undefined, looks: d.looks });
         const r = await think(p, { configFile: d.mindConfig, model: a.model });
         return { text: [`${p.name ?? p.ref} (${r.model}, ${r.ms} ms)`, `thinks: ${r.thought}`, `says: ${r.says ?? "(nothing)"}`].join("\n"), data: { thought: r, packet: p.text } as any };
       },

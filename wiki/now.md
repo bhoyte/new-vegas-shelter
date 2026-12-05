@@ -540,3 +540,11 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - Found and fixed: ids are reused at once, so a new settler inherited an old one's memories. Memories now start at the
   actor's spawn/adopt (lifecycle `bornAt`). Log: `spikes/B-01-runs/2026-12-05-member-packet.log`.
 - Next: vision layer (model choice and cost first), places named better than "Mojave Wasteland".
+- 15:35 the mind, step 2: vision for members (vision.ts; tools `member`, `vision_look`, `vision_status`). First live
+  run: the place and one person described from the stream camera, cached, shown in the member's packet; GPT-6 Luna
+  takes ~2,550 input tokens per 1080p frame: $0.0007 for both calls (~$0.0004 each). The place description is good.
+  **The person's is the wrong person:** asked for the NCR trooper, the model described a dark-clothed figure next to
+  him (the trooper is the one with the hat and the rifle on his back; frames in `spikes/B-01-runs/vision/`). The
+  camera is third person (the player is in the shot), and "about N units, left of the middle" isn't enough to point at
+  someone. Next: project the person into the frame from the camera's real pose (cam marks already measure it) and
+  crop around them: unambiguous, and a smaller image costs less.

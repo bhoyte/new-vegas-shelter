@@ -1,0 +1,160 @@
+﻿
+Γä╣ tests 84
+Γä╣ pass 84
+Γä╣ fail 0
+tower: stage: connected state=VAULT fps=59.9 boot=45359621 VaultStage 0.6.1
+Vision test at site 1. Camera (player) at (-72517,-5511) looking north. Member settler beside it, also looking north. A trooper and a ganger fight 600-1100 north of the camera.
+members: FF001324
+
+{
+ "members": [
+  "FF001324"
+ ]
+}
+--- the place, described from the camera
+place:Mojave Wasteland@-18,-2: Low, weathered buildings and a skeletal wooden structure sit beyond cracked, dusty ground, with dry scrub offering little cover. A clouded, star-speckled sky casts a faint, cold light over the deserted settlement, giving it a still, uneasy mood. (2553+56 tokens, 1859 ms)
+
+{
+ "key": "place:Mojave Wasteland@-18,-2",
+ "kind": "place",
+ "sig": "Mojave Wasteland|false",
+ "text": "Low, weathered buildings and a skeletal wooden structure sit beyond cracked, dusty ground, with dry scrub offering little cover. A clouded, star-speckled sky casts a faint, cold light over the deserted settlement, giving it a still, uneasy mood.",
+ "at": "2026-12-05T20:31:54.615Z",
+ "model": "openai/gpt-6-luna",
+ "tokensIn": 2553,
+ "tokensOut": 56,
+ "ms": 1859
+}
+--- vision status
+members: FF001324
+calls 2, off camera 0, not visible 0; tokens 5129 in / 322 out = $0.0007
+20:31:54 place:Mojave Wasteland@-18,-2 (2553+56 tokens, 1859 ms): Low, weathered buildings and a skeletal wooden structure sit beyond cracked, dusty ground, with dry scrub offering little cover. A clouded, star-speckled sky casts a faint, cold light over the deserted settlement, giving it a still, uneasy mood.
+20:32:04 actor:FF001325 (2576+266 tokens, 3039 ms): A distant, average-built figure stands upright in dark gray clothing, seen from behind; no carried weapon is clearly visible.
+
+{
+ "stats": {
+  "calls": 2,
+  "skippedOffCamera": 0,
+  "notVisible": 0,
+  "tokensIn": 5129,
+  "tokensOut": 322,
+  "lastErr": null
+ },
+ "looks": [
+  {
+   "key": "place:Mojave Wasteland@-18,-2",
+   "kind": "place",
+   "sig": "Mojave Wasteland|false",
+   "text": "Low, weathered buildings and a skeletal wooden structure sit beyond cracked, dusty ground, with dry scrub offering little cover. A clouded, star-speckled sky casts a faint, cold light over the deserted settlement, giving it a still, uneasy mood.",
+   "at": "2026-12-05T20:31:54.615Z",
+   "model": "openai/gpt-6-luna",
+   "tokensIn": 2553,
+   "tokensOut": 56,
+   "ms": 1859
+  },
+  {
+   "key": "actor:FF001325",
+   "ref": "FF001325",
+   "kind": "actor",
+   "sig": "alive|Service Rifle|NCR Trooper Armor|-|healthy",
+   "text": "A distant, average-built figure stands upright in dark gray clothing, seen from behind; no carried weapon is clearly visible.",
+   "at": "2026-12-05T20:32:04.498Z",
+   "model": "openai/gpt-6-luna",
+   "tokensIn": 2576,
+   "tokensOut": 266,
+   "ms": 3039
+  }
+ ]
+}
+--- the member's packet
+You: Goodsprings Settler [FF001324], a man in Field Hand Outfit.
+Where: Mojave Wasteland (outside); 05:49; weather NVWastelandGS; around you: Knife, 4 x Bent Tin Can, Empty Sunset Sarsaparilla Bottle.
+It looks like: Low, weathered buildings and a skeletal wooden structure sit beyond cracked, dusty ground, with dry scrub offering little cover. A clouded, star-speckled sky casts a faint, cold light over the deserted settlement, giving it a still, uneasy mood.
+You see:
+  Young Bighorner [0010769D], a creature; an ally; 1152 away to the north-east
+  NCR Trooper [FF001325], a man in NCR Trooper Armor, carrying a Service Rifle (holstered); 285 away to the north
+    looks: A distant, average-built figure stands upright in dark gray clothing, seen from behind; no carried weapon is clearly visible.
+  Powder Ganger [FF001329], dead, 647 away to the north-west
+What you remember (oldest first):
+  15:31:59 saw NCR Trooper [FF001325] 153 away to the north: carrying a Service Rifle, wearing NCR Trooper Armor
+  15:31:59 saw Young Bighorner [0010769D] 1017 away to the north-east
+  15:32:04 heard NCR Trooper [FF001325] fire a Service Rifle 493 away to the north-west
+  15:32:07 saw Powder Ganger [FF001329] die 925 away to the north-west, killed by NCR Trooper
+  15:32:21 lost sight of NCR Trooper [FF001325]; last seen 566 away to the north-west
+  15:32:21 lost sight of Young Bighorner [0010769D]; last seen 1231 away to the north
+  15:32:29 saw NCR Trooper [FF001325] 223 away to the north: running, carrying a Service Rifle, wearing NCR Trooper Armor
+  15:32:29 saw Young Bighorner [0010769D] 1187 away to the north: moving
+
+{
+ "ref": "FF001324",
+ "name": "Goodsprings Settler",
+ "place": {
+  "cell": "Mojave Wasteland",
+  "inside": false
+ },
+ "hour": 5.81872,
+ "weather": "NVWastelandGS",
+ "me": {
+  "ref": "FF001324",
+  "name": "Goodsprings Settler",
+  "person": true,
+  "female": false,
+  "level": 1,
+  "health": 100,
+  "dead": false,
+  "weapon": null,
+  "weaponOut": false,
+  "outfit": "Field Hand Outfit",
+  "hat": null,
+  "fighting": false,
+  "target": null,
+  "targetName": null,
+  "sneaking": false,
+  "pos": {
+   "x": -72275.7,
+   "y": -5290.72,
+   "z": 8315.85
+  }
+ },
+ "sees": [
+  "Young Bighorner [0010769D], a creature; an ally; 1152 away to the north-east",
+  "NCR Trooper [FF001325], a man in NCR Trooper Armor, carrying a Service Rifle (holstered); 285 away to the north\n    looks: A distant, average-built figure stands upright in dark gray clothing, seen from behind; no carried weapon is clearly visible.",
+  "Powder Ganger [FF001329], dead, 647 away to the north-west"
+ ],
+ "senses": [],
+ "memories": [
+  "15:31:59 saw NCR Trooper [FF001325] 153 away to the north: carrying a Service Rifle, wearing NCR Trooper Armor",
+  "15:31:59 saw Young Bighorner [0010769D] 1017 away to the north-east",
+  "15:32:04 heard NCR Trooper [FF001325] fire a Service Rifle 493 away to the north-west",
+  "15:32:07 saw Powder Ganger [FF001329] die 925 away to the north-west, killed by NCR Trooper",
+  "15:32:21 lost sight of NCR Trooper [FF001325]; last seen 566 away to the north-west",
+  "15:32:21 lost sight of Young Bighorner [0010769D]; last seen 1231 away to the north",
+  "15:32:29 saw NCR Trooper [FF001325] 223 away to the north: running, carrying a Service Rifle, wearing NCR Trooper Armor",
+  "15:32:29 saw Young Bighorner [0010769D] 1187 away to the north: moving"
+ ],
+ "heard": [],
+ "text": "You: Goodsprings Settler [FF001324], a man in Field Hand Outfit.\nWhere: Mojave Wasteland (outside); 05:49; weather NVWastelandGS; around you: Knife, 4 x Bent Tin Can, Empty Sunset Sarsaparilla Bottle.\nIt looks like: Low, weathered buildings and a skeletal wooden structure sit beyond cracked, dusty ground, with dry scrub offering little cover. A clouded, star-speckled sky casts a faint, cold light over the deserted settlement, giving it a still, uneasy mood.\nYou see:\n  Young Bighorner [0010769D], a creature; an ally; 1152 away to the north-east\n  NCR Trooper [FF001325], a man in NCR Trooper Armor, carrying a Service Rifle (holstered); 285 away to the north\n    looks: A distant, average-built figure stands upright in dark gray clothing, seen from behind; no carried weapon is clearly visible.\n  Powder Ganger [FF001329], dead, 647 away to the north-west\nWhat you remember (oldest first):\n  15:31:59 saw NCR Trooper [FF001325] 153 away to the north: carrying a Service Rifle, wearing NCR Trooper Armor\n  15:31:59 saw Young Bighorner [0010769D] 1017 away to the north-east\n  15:32:04 heard NCR Trooper [FF001325] fire a Service Rifle 493 away to the north-west\n  15:32:07 saw Powder Ganger [FF001329] die 925 away to the north-west, killed by NCR Trooper\n  15:32:21 lost sight of NCR Trooper [FF001325]; last seen 566 away to the north-west\n  15:32:21 lost sight of Young Bighorner [0010769D]; last seen 1231 away to the north\n  15:32:29 saw NCR Trooper [FF001325] 223 away to the north: running, carrying a Service Rifle, wearing NCR Trooper Armor\n  15:32:29 saw Young Bighorner [0010769D] 1187 away to the north: moving"
+}
+--- the mind
+Goodsprings Settler (openai/gpt-6-luna, 1178 ms)
+thinks: The trooper is back in sight, and the Powder Ganger is dead. I’ll keep my distance and stay alert.
+says: (nothing)
+
+{
+ "thought": {
+  "model": "openai/gpt-6-luna",
+  "thought": "The trooper is back in sight, and the Powder Ganger is dead. I’ll keep my distance and stay alert.",
+  "says": null,
+  "raw": "{\"thought\":\"The trooper is back in sight, and the Powder Ganger is dead. I’ll keep my distance and stay alert.\",\"says\":null}",
+  "ms": 1178
+ },
+ "packet": "You: Goodsprings Settler [FF001324], a man in Field Hand Outfit.\nWhere: Mojave Wasteland (outside); 05:52; weather NVWastelandGS; around you: Knife, Mailbox, Empty Sunset Sarsaparilla Bottle.\nIt looks like: Low, weathered buildings and a skeletal wooden structure sit beyond cracked, dusty ground, with dry scrub offering little cover. A clouded, star-speckled sky casts a faint, cold light over the deserted settlement, giving it a still, uneasy mood.\nYou see:\n  Young Bighorner [0010769D], a creature; an ally; 1155 away to the north-east\n  NCR Trooper [FF001325], a man in NCR Trooper Armor, carrying a Service Rifle (holstered); 170 away to the north-east\n    looks: A distant, average-built figure stands upright in dark gray clothing, seen from behind; no carried weapon is clearly visible.\n  Powder Ganger [FF001329], dead, 436 away to the north\nWhat you remember (oldest first):\n  15:31:59 saw NCR Trooper [FF001325] 153 away to the north: carrying a Service Rifle, wearing NCR Trooper Armor\n  15:31:59 saw Young Bighorner [0010769D] 1017 away to the north-east\n  15:32:04 heard NCR Trooper [FF001325] fire a Service Rifle 493 away to the north-west\n  15:32:07 saw Powder Ganger [FF001329] die 925 away to the north-west, killed by NCR Trooper\n  15:32:21 lost sight of NCR Trooper [FF001325]; last seen 566 away to the north-west\n  15:32:21 lost sight of Young Bighorner [0010769D]; last seen 1231 away to the north\n  15:32:29 saw NCR Trooper [FF001325] 223 away to the north: running, carrying a Service Rifle, wearing NCR Trooper Armor\n  15:32:29 saw Young Bighorner [0010769D] 1187 away to the north: moving"
+}
+members: none
+
+{
+ "members": []
+}
+cleared
+
+

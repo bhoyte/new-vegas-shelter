@@ -30,6 +30,7 @@ import { handleMcp } from "./mcp.ts";
 import { awareness } from "./awareness.ts";
 import { Witness } from "./witness.ts";
 import { Lifecycle, crashCheck } from "./lifecycle.ts";
+import { Vision } from "./vision.ts";
 import { PerceptionLog, diff as plogDiff, enrich as plogEnrich, line as plogLine } from "./perception-log.ts";
 import { readSettings, type Settings } from "./detect.ts";
 
@@ -398,6 +399,8 @@ async function plogTick() {
     const byRef = new Map(w.actors.map((a) => [a.ref, a] as const));
     for (const e of es.filter((x) => x.kind === "saw").slice(0, 8)) await plogEnrich(game, e, byRef.get(e.target)).catch(() => {});
     plog.add(es);
+    // members: a first sighting (or a changed one) gets a look from the stream camera, one call at a time
+    for (const e of es) if (e.kind === "saw" && vision.members.has(e.observer)) await vision.onSaw(e.observer, e.target).catch(() => null);
     plogWatch.ticks++; plogWatch.last = w.at; plogWatch.err = null;
   } catch (e) { plogWatch.err = (e as Error).message; } finally { plogWatch.busy = false; }
 }
@@ -417,6 +420,10 @@ function plogSet(o: { on?: boolean; scope?: string; radius?: number; every?: num
 }
 /** Every reference the bench makes or removes, with its address in game memory (lifecycle.ts). */
 const lifecycle = new Lifecycle(DATA_DIR);
+/** Member NPCs' vision (vision.ts): looks described from the stream camera, cached, refreshed on change. */
+const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, shot: (o) => takeShot(o), cameraIsPlayer: () => cam.mode !== "overhead" });
+lifecycle.onAdd = (e) => { if (e.op === "spawn" || e.op === "adopt") vision.forget(e.ref); };
+const looks = { actor: (r: string) => vision.lookOf(r)?.text ?? null, place: (k: string) => vision.placeLook(k)?.text ?? null };
 const bench = createBench({
   game, world,
   stageAlive: () => link.stageAlive,
@@ -424,7 +431,7 @@ const bench = createBench({
   shot: (out) => takeShot(out),
   cam: { pose: (p) => camPose(p), leap: () => camLeap() },
   boot: () => (link.lastHb?.boot as string | undefined) ?? null,
-  think: async (ref, model) => think(await packet(game, ref, { world, memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined) }), { configFile: MIND_CONFIG, model }),
+  think: async (ref, model) => think(await packet(game, ref, { world, memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined), looks }), { configFile: MIND_CONFIG, model }),
   lifecycle,
   dataDir: path.join(DATA_DIR, "bench"),
   recipeDir: path.join(ROOT, "bench"),
@@ -564,6 +571,8 @@ const tools = buildTools({
   mindConfig: MIND_CONFIG,
   memory: { of: (ref, limit, since) => plog.of(ref, limit, since ?? (ref ? lifecycle.bornAt(ref) ?? undefined : undefined)), watch: (o) => plogSet(o), witness: () => witness.stats },
   crashCheck: (which) => crashCheck(GAME_DIR, lifecycle, which),
+  vision,
+  looks,
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
   brief: () => brief(),

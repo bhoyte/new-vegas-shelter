@@ -14,6 +14,7 @@ import { type Game, evalNum, refExpr, inBatches, ToolError } from "./tools.ts";
 import { actorList } from "./perception.ts";
 import { actorFacts, actorLine, label, placeFacts, placeLine, relation, where, type ActorFacts } from "./describe.ts";
 import { line as memLine, type LogEntry } from "./perception-log.ts";
+import { placeKey } from "./vision.ts";
 import type { WorldLog, WorldEntry } from "./world-events.ts";
 import { line as worldLine } from "./world-events.ts";
 
@@ -52,7 +53,9 @@ export function heardBy(entries: WorldEntry[], ref: string, at: { x: number; y: 
 
 /** What one NPC knows right now, in plain words: itself, the place, who it sees and senses (the engine's own
  *  detection values), its memories (the perception log) and what it heard. Everyone is labelled "Name [id]". */
-export async function packet(g: Game, ref: string, o: { world?: WorldLog; minutes?: number; memory?: (ref: string) => LogEntry[]; memoryLimit?: number } = {}): Promise<Packet> {
+export async function packet(g: Game, ref: string, o: { world?: WorldLog; minutes?: number; memory?: (ref: string) => LogEntry[]; memoryLimit?: number;
+  /** Member NPCs: cached vision descriptions (vision.ts), shown only for people it sees now and for its place. */
+  looks?: { actor(ref: string): string | null; place(key: string): string | null } } = {}): Promise<Packet> {
   const id = ref.toUpperCase();
   const [me, place] = await Promise.all([actorFacts(g, id).catch(() => null), placeFacts(g, id).catch(() => null)]);
   const others = (await actorList(g, "GetActorsByProcessingLevel 0", 40).catch(() => [] as string[])).filter((x) => x !== id);
@@ -67,7 +70,7 @@ export async function packet(g: Game, ref: string, o: { world?: WorldLog; minute
     if (x.v === null || x.v <= -20) continue;
     const f = await actorFacts(g, x.id).catch(() => null);
     if (!f) continue;
-    if (x.v > 0) sees.push(actorLine(f, me?.pos ?? null, await relation(g, id, x.id)));
+    if (x.v > 0) { const look = o.looks?.actor(x.id); sees.push(actorLine(f, me?.pos ?? null, await relation(g, id, x.id)) + (look ? `\n    looks: ${look}` : "")); }
     else senses.push(`someone you can't see, ${where(me?.pos ?? null, f.pos) || "nearby"}`);
   }
   const memories = (o.memory?.(id) ?? []).slice(-(o.memoryLimit ?? 15)).map((e) => memLine(e, false));
@@ -76,6 +79,7 @@ export async function packet(g: Game, ref: string, o: { world?: WorldLog; minute
   const text = [
     `You: ${me ? actorLine(me) : label(null, id)}.`,
     `Where: ${place ? placeLine(place) : "?"}.`,
+    (() => { const l = place && o.looks?.place(placeKey(place.cell, place.inside, me?.pos ?? null)); return l ? `It looks like: ${l}` : null; })(),
     sees.length ? `You see:\n${sees.map((l) => "  " + l).join("\n")}` : "You see no one.",
     senses.length ? `You sense, without seeing:\n${senses.map((l) => "  " + l).join("\n")}` : null,
     memories.length ? `What you remember (oldest first):\n${memories.map((l) => "  " + l).join("\n")}` : "You remember nothing in particular from the last while.",

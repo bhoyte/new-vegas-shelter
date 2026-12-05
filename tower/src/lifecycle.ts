@@ -18,7 +18,9 @@ export const OBJECT_SPAN = 0x400;
 export class Lifecycle {
   readonly file: string;
   constructor(dataDir: string) { this.file = path.join(dataDir, "ref-lifecycle.jsonl"); fs.mkdirSync(dataDir, { recursive: true }); }
-  add(e: Omit<RefEvent, "at">) { try { fs.appendFileSync(this.file, JSON.stringify({ at: new Date().toISOString(), ...e }) + "\n"); } catch { /* never stop the bench */ } }
+  /** Called after every event (vision.ts forgets a reused id's old look). */
+  onAdd?: (e: Omit<RefEvent, "at">) => void;
+  add(e: Omit<RefEvent, "at">) { try { fs.appendFileSync(this.file, JSON.stringify({ at: new Date().toISOString(), ...e }) + "\n"); } catch { /* never stop the bench */ } try { this.onAdd?.(e); } catch { /* ditto */ } }
   /** When the actor now holding this id came into the world (its last spawn or adopt), or null if not ours. Ids are reused
    *  at once after a delete, so memories keyed by id must start here (2026-12-05: a new settler got an old one's memories). */
   bornAt(ref: string): string | null {
