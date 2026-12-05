@@ -257,10 +257,19 @@ export function buildTools(d: Deps): Toolbox {
         if (!d.vision) throw new ToolError("vision isn't wired in");
         const v = d.vision, st = v.stats;
         return { text: [`members: ${[...v.members].join(", ") || "none"}`,
-          `calls ${st.calls}, off camera ${st.skippedOffCamera}, not visible ${st.notVisible}; tokens ${st.tokensIn} in / ${st.tokensOut} out = $${spend(st.tokensIn, st.tokensOut).toFixed(4)}${st.lastErr ? `; last error ${st.lastErr}` : ""}`,
+          `calls ${st.calls}, off camera ${st.skippedOffCamera}${st.lastSkip ? ` (last: ${st.lastSkip})` : ""}, not visible ${st.notVisible}; tokens ${st.tokensIn} in / ${st.tokensOut} out = $${spend(st.tokensIn, st.tokensOut).toFixed(4)}${st.lastErr ? `; last error ${st.lastErr}` : ""}`,
           ...v.all().map((l) => `${l.at.slice(11, 19)} ${l.key} (${l.tokensIn}+${l.tokensOut} tokens, ${l.ms} ms): ${l.text}`)].join("\n"), data: { stats: st, looks: v.all() } as any };
       },
     },
+    game({
+      name: "cam_pose", title: "Where the camera is and where it looks", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "The stream camera's position, heading (0 = north), pitch (> 0 looks down) and horizontal field of view, measured by raycasts (the same pose vision uses to find people in a frame).",
+      run: async () => {
+        if (!d.vision) throw new ToolError("vision isn't wired in");
+        const c = await d.vision.pose();
+        return { text: `camera at ${c.pos.x.toFixed(0)}, ${c.pos.y.toFixed(0)}, ${c.pos.z.toFixed(0)}, heading ${c.heading.toFixed(1)}, pitch ${c.pitch.toFixed(1)}, field ${c.fov.toFixed(1)}`, data: c as any };
+      },
+    }),
     game({
       name: "vision_look", title: "Describe an NPC or its place now", scope: "host", readOnly: false,
       input: { type: "object", properties: { ref: { type: "string" }, place: { type: "boolean", default: false, description: "Describe the place around it instead" } }, required: ["ref"], additionalProperties: false },
@@ -268,7 +277,7 @@ export function buildTools(d: Deps): Toolbox {
       run: async (a) => {
         if (!d.vision) throw new ToolError("vision isn't wired in");
         const l = a.place ? await d.vision.describePlace(String(a.ref)) : await d.vision.describeActor(String(a.ref));
-        return { text: l ? `${l.key}: ${l.text} (${l.tokensIn}+${l.tokensOut} tokens, ${l.ms} ms)` : `no look: ${d.vision.stats.lastErr ?? "not in the camera's view (or the camera isn't the player's)"}`, data: l as any };
+        return { text: l ? `${l.key}: ${l.text} (${l.tokensIn}+${l.tokensOut} tokens, ${l.ms} ms; box ${JSON.stringify(d.vision.lastBox)}; camera ${JSON.stringify(d.vision.lastCam)})` : `no look: ${d.vision.stats.lastSkip ?? d.vision.stats.lastErr ?? "not in the camera's view"}`, data: l as any };
       },
     }),
     {

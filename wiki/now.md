@@ -548,3 +548,10 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   camera is third person (the player is in the shot), and "about N units, left of the middle" isn't enough to point at
   someone. Next: project the person into the frame from the camera's real pose (cam marks already measure it) and
   crop around them: unambiguous, and a smaller image costs less.
+- 15:50 vision: frames are cut to where the person stands (projected from the camera's measured pose, 16:9 field 91.3;
+  `tools/img-crop.ps1`): ~245 input tokens a look instead of ~2,550 (about $0.0003). Fixed on the way: the crop script's
+  `$x` was its own `-X` parameter (PowerShell ignores case). Calibration is blocked by the camera itself: idle in
+  third person, the camera orbits the player (cam_pose 1 s apart: heading 105, 91, 77, 63, 48: ~14 deg/s, the
+  auto vanity camera), so it moves during the 1-2 s screenshot. Tower measures before and after and skips a frame the
+  camera moved too much in. `bDisableAutoVanityMode` (Fallout.ini, read at game start) would stop the orbit: the
+  host's call. Tower's own free camera (overhead) doesn't orbit.

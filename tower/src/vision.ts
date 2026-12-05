@@ -23,6 +23,33 @@ export function inView(cam: Pos, heading: number, to: Pos, fov: number, maxDist:
   const off = ((((a - heading) % 360) + 540) % 360) - 180;
   return { yes: Math.abs(off) <= fov / 2 && dist <= maxDist, off: Math.round(off), dist: Math.round(dist) };
 }
+export interface CamPose { pos: Pos; heading: number; pitch: number; fov: number }
+/** Where a world point lands in the frame: sx, sy in 0..1 (left/top = 0), or null behind the camera. FNV headings:
+ *  0 = north (+y), clockwise; pitch > 0 looks down (server.ts measureCamera); fov is horizontal. Pure. */
+export function project(c: CamPose, p: Pos, aspect = 16 / 9): { sx: number; sy: number; depth: number } | null {
+  const h = (c.heading * Math.PI) / 180, t = (c.pitch * Math.PI) / 180;
+  const f = { x: Math.sin(h) * Math.cos(t), y: Math.cos(h) * Math.cos(t), z: -Math.sin(t) };
+  const r = { x: Math.cos(h), y: -Math.sin(h), z: 0 };
+  const u = { x: Math.sin(h) * Math.sin(t), y: Math.cos(h) * Math.sin(t), z: Math.cos(t) };
+  const d = { x: p.x - c.pos.x, y: p.y - c.pos.y, z: p.z - c.pos.z };
+  const dot = (a: Pos, b: Pos) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const zc = dot(d, f);
+  if (zc <= 1) return null;
+  const th = Math.tan(((c.fov / 2) * Math.PI) / 180), tv = th / aspect;
+  return { sx: 0.5 + dot(d, r) / (zc * 2 * th), sy: 0.5 - dot(d, u) / (zc * 2 * tv), depth: zc };
+}
+/** The box around a standing actor (feet at `p`, about 128 tall) in frame fractions, with room around it; null when
+ *  it isn't in the frame. Pure. */
+export function actorBox(c: CamPose, p: Pos, aspect = 16 / 9, lying = false): { x: number; y: number; w: number; h: number } | null {
+  const feet = project(c, p, aspect), head = project(c, { ...p, z: p.z + (lying ? 30 : 128) }, aspect);
+  if (!feet || !head) return null;
+  const mx = (feet.sx + head.sx) / 2, my = (feet.sy + head.sy) / 2;
+  if (mx < 0 || mx > 1 || my < 0 || my > 1) return null;
+  const hh = Math.max(0.25, Math.min(1, Math.abs(feet.sy - head.sy) * (lying ? 4 : 2))); // at least a quarter of the frame's height
+  const ww = Math.min(1, hh / aspect);                                       // square in pixels
+  const x = Math.max(0, Math.min(1 - ww, mx - ww / 2)), y = Math.max(0, Math.min(1 - hh, my - hh / 2));
+  return { x, y, w: ww, h: hh };
+}
 const side = (off: number) => (Math.abs(off) < 8 ? "near the middle of the frame" : off < 0 ? "left of the middle" : "right of the middle");
 
 /** Exterior places are keyed by the 4096-unit grid cell; interiors by name. Pure. */
@@ -35,15 +62,24 @@ export class Vision {
   private looks = new Map<string, Look>();
   private file: string;
   private busy = false;
+  lastBox: { x: number; y: number; w: number; h: number } | null = null;
+  lastCam: CamPose | null = null;
+  lastCamPeek: CamPose | null = null;
+  private midCam: CamPose | null = null;
+  /** The camera's pose now (server.ts measureCamera, 16:9 field of view). */
+  pose(): Promise<CamPose> { return this.camPose(); }
   private last = 0;
-  stats = { calls: 0, skippedOffCamera: 0, notVisible: 0, tokensIn: 0, tokensOut: 0, lastErr: null as string | null };
+  stats = { calls: 0, skippedOffCamera: 0, notVisible: 0, tokensIn: 0, tokensOut: 0, lastErr: null as string | null, lastSkip: null as string | null };
   private g: Game;
   private shot: (out: string) => Promise<{ ok: boolean; err?: string }>;
   private cfgFile: string;
   private shotsDir: string;
   private cameraIsPlayer: () => boolean;
-  constructor(o: { game: Game; dataDir: string; configFile: string; shot: (out: string) => Promise<{ ok: boolean; err?: string }>; cameraIsPlayer: () => boolean }) {
-    this.g = o.game; this.shot = o.shot; this.cfgFile = o.configFile; this.cameraIsPlayer = o.cameraIsPlayer;
+  private camPose: () => Promise<CamPose>;
+  private crop: (inp: string, out: string, box: { x: number; y: number; w: number; h: number }) => Promise<{ ok: boolean; err?: string }>;
+  constructor(o: { game: Game; dataDir: string; configFile: string; shot: (out: string) => Promise<{ ok: boolean; err?: string }>; cameraIsPlayer: () => boolean;
+    camPose: () => Promise<CamPose>; crop: (inp: string, out: string, box: { x: number; y: number; w: number; h: number }) => Promise<{ ok: boolean; err?: string }> }) {
+    this.g = o.game; this.shot = o.shot; this.cfgFile = o.configFile; this.cameraIsPlayer = o.cameraIsPlayer; this.camPose = o.camPose; this.crop = o.crop;
     this.file = path.join(o.dataDir, "vision-looks.jsonl");
     this.shotsDir = path.join(o.dataDir, "vision-shots");
     if (fs.existsSync(this.file)) for (const l of fs.readFileSync(this.file, "utf8").split("\n").filter(Boolean)) { try { const k: Look = JSON.parse(l); this.looks.set(k.key, k); } catch { /* torn line */ } }
@@ -64,23 +100,28 @@ export class Vision {
     return this.describeActor(target);
   }
 
-  /** Describe one actor from the stream camera, if it is in view now. */
+  /** Describe one actor from the stream camera, if it is in view now: the frame is cut down to the box where the
+   *  camera's real pose puts them (first run, 2026-12-05: from the whole frame the model described the wrong person). */
   async describeActor(ref: string): Promise<Look | null> {
     const id = ref.toUpperCase();
     if (!this.cameraIsPlayer()) { this.stats.skippedOffCamera++; return null; }
     const f = await actorFacts(this.g, id);
-    const cam = await this.camera();
-    if (!cam || !f.pos) return null;
-    const v = inView(cam.pos, cam.heading, f.pos, this.s.fovDeg, this.s.maxDist);
-    const los = await evalNum(this.g, `player.GetLOS ${refExpr(id)}`).catch(() => 1);
-    if (!v.yes || los !== 1) { this.stats.skippedOffCamera++; return null; }
+    if (!f.pos) return null;
     const prompt = [
-      "This is a frame from the game Fallout: New Vegas (the HUD may show).",
-      `The game engine says this person or creature is in it: ${actorLine(f)}. They are about ${v.dist} units from the camera, ${side(v.off)}.`,
+      "This is part of a frame from the game Fallout: New Vegas, cut around one person or creature.",
+      `The game engine says it is: ${actorLine(f)}.`,
       "In one or two sentences, describe how they look: build, clothes and their condition, posture, what they carry.",
-      "Only what you can see in the frame; don't restate the engine's facts. If you can't find them, answer exactly NOT VISIBLE.",
+      "Only what you can see; don't restate the engine's facts. If there's nobody in the middle of the picture, answer exactly NOT VISIBLE.",
     ].join(" ");
-    return this.ask(`actor:${id}`, "actor", signature(f), prompt, id);
+    return this.ask(`actor:${id}`, "actor", signature(f), prompt, id, async () => {
+      const c = this.midCam;
+      if (!c) { this.stats.lastSkip = `${id}: couldn't measure the camera`; return null; }
+      const b = actorBox(c, f.pos!, 16 / 9, f.dead);
+      this.lastCam = c;
+      if (!b) this.stats.lastSkip = `${id}: outside the frame (camera at ${c.pos.x.toFixed(0)},${c.pos.y.toFixed(0)},${c.pos.z.toFixed(0)} heading ${c.heading.toFixed(0)} pitch ${c.pitch.toFixed(0)}; actor at ${f.pos!.x.toFixed(0)},${f.pos!.y.toFixed(0)},${f.pos!.z.toFixed(0)})`;
+      else this.lastBox = b;
+      return b;
+    });
   }
 
   /** Describe the place around an actor from the stream camera (the camera must be near it). */
@@ -103,7 +144,7 @@ export class Vision {
     return [x, y, z, h].every(Number.isFinite) ? { pos: { x, y, z: z + 118 }, heading: h } : null; // eye 118 above the feet
   }
 
-  private async ask(key: string, kind: Look["kind"], sig: string, prompt: string, ref?: string): Promise<Look | null> {
+  private async ask(key: string, kind: Look["kind"], sig: string, prompt: string, ref?: string, box?: () => Promise<{ x: number; y: number; w: number; h: number } | null>): Promise<Look | null> {
     if (this.busy || Date.now() - this.last < this.s.minGapS * 1000) return null;
     this.busy = true; this.last = Date.now();
     try {
@@ -112,9 +153,30 @@ export class Vision {
       if (!cfg.key) throw new ToolError(`no OpenRouter key in ${this.cfgFile}`);
       fs.mkdirSync(this.shotsDir, { recursive: true });
       const out = path.join(this.shotsDir, `${new Date().toISOString().replace(/[-:.]/g, "").slice(0, 15)}-${key.replace(/[^A-Za-z0-9]/g, "_")}.jpg`);
+      const before = box ? await this.camPose().catch(() => null) : null;
       const s = await this.shot(out);
       if (!s.ok || !fs.existsSync(out)) throw new ToolError(`screenshot: ${s.err ?? "no file"} (the game must be the front window)`);
-      const img = fs.readFileSync(out).toString("base64");
+      let file = out;
+      if (box) {
+        // The camera may be moving while the frame is taken: the idle third-person camera orbits the player (~14 deg/s
+        // measured 2026-12-05), and the host may steer it. The pose is measured before and after the shot and the frame
+        // is placed at the midpoint; a move too big to place it is skipped.
+        const after = this.lastCamPeek = await this.camPose().catch(() => null);
+        const turn = before && after ? ((after.heading - before.heading + 540) % 360) - 180 : 999;
+        if (!before || !after || Math.abs(turn) > 15 || Math.abs(after.pitch - before.pitch) > 8 ||
+            Math.hypot(after.pos.x - before.pos.x, after.pos.y - before.pos.y, after.pos.z - before.pos.z) > 150) {
+          this.stats.lastSkip = "the camera moved too much while the frame was taken"; this.stats.skippedOffCamera++; return null;
+        }
+        this.midCam = { pos: { x: (before.pos.x + after.pos.x) / 2, y: (before.pos.y + after.pos.y) / 2, z: (before.pos.z + after.pos.z) / 2 },
+          heading: (before.heading + turn / 2 + 360) % 360, pitch: (before.pitch + after.pitch) / 2, fov: after.fov };
+        const b = await box();
+        if (!b) { this.stats.skippedOffCamera++; return null; }
+        const cut = out.replace(/\.jpg$/, "-crop.jpg");
+        const c = await this.crop(out, cut, b);
+        if (!c.ok) throw new ToolError(`crop: ${c.err ?? "failed"}`);
+        file = cut;
+      }
+      const img = fs.readFileSync(file).toString("base64");
       const t0 = Date.now(), model = cfg.model || "openai/gpt-6-luna";
       const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",

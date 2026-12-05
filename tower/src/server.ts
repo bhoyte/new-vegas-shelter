@@ -421,7 +421,18 @@ function plogSet(o: { on?: boolean; scope?: string; radius?: number; every?: num
 /** Every reference the bench makes or removes, with its address in game memory (lifecycle.ts). */
 const lifecycle = new Lifecycle(DATA_DIR);
 /** Member NPCs' vision (vision.ts): looks described from the stream camera, cached, refreshed on change. */
-const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, shot: (o) => takeShot(o), cameraIsPlayer: () => cam.mode !== "overhead" });
+const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, shot: (o) => takeShot(o), cameraIsPlayer: () => cam.mode !== "overhead",
+  // fov: Tower's 75 is the game's 4:3 value; on a 16:9 frame the horizontal field is wider: 2 atan(tan(37.5) * (16/9)/(4/3)) = 91.1
+  camPose: async () => { const m = await measureCamera(); const f43 = cam.fov ?? 75; const fov = (2 * Math.atan(Math.tan((f43 / 2) * Math.PI / 180) * (16 / 9) / (4 / 3)) * 180) / Math.PI;
+    return { pos: { x: m.pos[0], y: m.pos[1], z: m.pos[2] }, heading: m.heading, pitch: m.pitch, fov }; },
+  crop: (inp, out, b) => new Promise((resolve) => {
+    const ps = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(REPO, "tools", "img-crop.ps1"),
+      "-In", inp, "-Out", out, "-X", String(b.x), "-Y", String(b.y), "-W", String(b.w), "-H", String(b.h)], { windowsHide: true });
+    let text = "";
+    ps.stdout.on("data", (d) => (text += d));
+    ps.on("error", (err) => resolve({ ok: false, err: String(err) }));
+    ps.on("close", () => { try { resolve(JSON.parse(text.trim().split("\n").pop() || "")); } catch { resolve({ ok: false, err: `img-crop: ${text.trim().slice(0, 200)}` }); } });
+  }) });
 lifecycle.onAdd = (e) => { if (e.op === "spawn" || e.op === "adopt") vision.forget(e.ref); };
 const looks = { actor: (r: string) => vision.lookOf(r)?.text ?? null, place: (k: string) => vision.placeLook(k)?.text ?? null };
 const bench = createBench({
