@@ -256,3 +256,9 @@ Logs: `spikes/B-01-runs/2026-12-05-bystander-reactions.log`.
   **Live A/B (settler spawned where it stands, 2500 east; 3 trials each): hearing on: faced the shooter after the
   shot and kept facing it (3, 3, 42 degrees off at the end; weapon out) 3/3; off: faced away (80-175 off) 3/3.**
   Each reaction takes ~2.1 s end to end (reads, alert, 0.6 s turn): to speed up.
+- **Faster, and holds its mark (00:50).** Tower now keeps a roster of the processed actors (refreshed every 1.5 s:
+  position, dead, fighting, restrained, indoors; name/person/armed once), reacts to the raw stage event before
+  logging it, and sends freeze + draw + turn at once. **The cue starts 250-350 ms after the shot** (was ~2 s+). While
+  frozen, the listener is put back on the shots every 0.7 s if anything turned it away (v5 had 1 of 3 turned away).
+  **A/B v6 (3 each): on, facing the shots within 2-20 degrees through the freeze, weapon out, 3/3; off, facing away
+  123-154 degrees, 3/3** (one control swung round on its own 8 s later).

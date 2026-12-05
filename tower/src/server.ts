@@ -429,7 +429,8 @@ const stageState = () => (link.lastHb?.state as string | undefined) ?? (link.ins
 link.on("event", (e: StageEvent) => {
   pushFeed(e);
   rec.onEvent(e);
-  if (isWorldEvent(e.ev)) world.onEvent(e).then((w) => { if (w) hearing.onWorld(w).catch(() => {}); }).catch(() => {});
+  if (e.ev === "world.noise" || e.ev === "world.hit") hearing.onStage(e as Record<string, unknown>).catch(() => {}); // the cue first, then the log
+  if (isWorldEvent(e.ev)) world.onEvent(e).catch(() => {});
   if (e.ev === "mission.end") {
     try {
       desk.applyEnd(e as unknown as MissionEnd, Date.now());

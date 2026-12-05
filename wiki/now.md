@@ -478,3 +478,5 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - 00:30: bystanders now stop for 4 s, draw and face the shots (host: a performance, they're performers). A/B: faced
   the shooter and stayed 3/3 on, 0/3 off. Next: faster reaction (~2.1 s now), then cues: armed go look, civilians
   duck or run.
+- 00:50: cue starts 250-350 ms after the shot; listeners hold their mark through the freeze. A/B 3/3 vs 0/3.
+  Next cues: armed NPCs step toward the shots and scan; civilians duck or run; creatures bolt.

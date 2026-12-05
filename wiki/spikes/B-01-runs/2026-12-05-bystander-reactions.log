@@ -1133,3 +1133,558 @@ hearing off: radius 5000 (x0.5 indoors), burst 2 s, cooldown 10 s, turn 600 ms, 
 }
 
 
+﻿
+Γä╣ tests 76
+Γä╣ pass 76
+Γä╣ fail 0
+Bystander test v5 (fast cue: roster read ahead, commands sent at once): settler spawned 2500 east of the player facing east; shooter NCR trooper 300 north of the player fights a Powder Ganger 400 north of it. Hearing off vs on.
+  trial 1 hearing False bystander FF00132C 834 from the shooter, process 0; shooter's first shot record at 3.0 s; bystander off-facing per second (w = weapon out): 71 39 19 19 27 29 29 29 29 29 29 29; in combat 0
+  trial 1 hearing True  bystander FF00132C 422 from the shooter, process 0; shooter's first shot record at 4.0 s; bystander off-facing per second (w = weapon out): 154 78 -2 -7 -7w -7w -7w -7w -7w -7w -7w -7w; in combat 0
+  trial 2 hearing False bystander FF00132C 823 from the shooter, process 0; shooter's first shot record at 2.4 s; bystander off-facing per second (w = weapon out): 143 133 23 20 26 37 37 37 37 37 37 37; in combat 0
+  trial 2 hearing True  bystander FF00132C 1,533 from the shooter, process 0; shooter's first shot record at 4.0 s; bystander off-facing per second (w = weapon out): 138 169 174 -134 -132 -124 -124 -124 -124 -112 -46 14; in combat 0
+  trial 3 hearing False bystander FF00132C 1,176 from the shooter, process 0; shooter's first shot record at 2.4 s; bystander off-facing per second (w = weapon out): 158 144 140 143 143 143 143 143 143 143 143 143; in combat 0
+  trial 3 hearing True  bystander FF00132C 1,215 from the shooter, process 0; shooter's first shot record at 4.4 s; bystander off-facing per second (w = weapon out): 101 39 -13 -10 -10 -10w -10w -10w -10w -10w -10w -10w; in combat 0
+--- reactions logged
+hearing off: radius 5000 (x0.5 indoors), burst 2 s, cooldown 10 s, turn 600 ms, alert true, hold still 4 s
+05:42:41 Young Bighorner (0010769D) heard NCR Trooper fire 1250 away to the south-west: turned to face it (was facing 104), held still 4 s (cue began 349 ms after the shot, took 1024 ms)
+05:42:41 Victor (001073E8) heard NCR Trooper fire 360 away to the north-west: turned to face it (was facing 190), held still 4 s (cue began 349 ms after the shot, took 1242 ms)
+05:42:41 Young Bighorner (0010706E) heard Powder Ganger fire 4874 away to the south-west: turned to face it (was facing 134), held still 4 s (cue began 247 ms after the shot, took 1101 ms)
+05:42:41 Goodsprings Settler (FF00132C) heard NCR Trooper fire 469 away to the north: turned to face it (was facing 191), weapon drawn, held still 4 s (cue began 350 ms after the shot, took 1467 ms)
+05:43:22 Victor (001073E8) heard NCR Trooper fire 1444 away to the west: turned to face it (was facing 244), held still 4 s (cue began 308 ms after the shot, took 202 ms)
+05:43:23 Young Bighorner (0010769D) heard NCR Trooper fire 2539 away to the south-west: turned to face it (was facing 143), held still 4 s (cue began 309 ms after the shot, took 1039 ms)
+05:43:23 Goodsprings Settler (FF00132C) heard NCR Trooper fire 1374 away to the west: turned to face it (was facing 38), weapon drawn, held still 4 s (cue began 309 ms after the shot, took 1239 ms)
+05:43:29 Young Bighorner (0010706E) heard Powder Ganger fire 4671 away to the south-west: turned to face it (was facing 214), held still 4 s (cue began 336 ms after the shot, took 213 ms)
+05:43:30 Young Bighorner (00107077) heard Powder Ganger fire 4610 away to the south-west: turned to face it (was facing 273), held still 4 s (cue began 336 ms after the shot, took 1004 ms)
+05:43:30 Goodsprings Settler (00104F03) heard Powder Ganger fire 3861 away to the south-west: turned to face it (was facing 91), weapon drawn, held still 4 s (cue began 337 ms after the shot, took 1249 ms)
+05:43:30 Young Bighorner (0015EF63) heard Powder Ganger fire 4927 away to the south-west: turned to face it (was facing 40), held still 4 s (cue began 336 ms after the shot, took 1456 ms)
+05:43:40 Victor (001073E8) heard NCR Trooper fire 1261 away to the north-west: turned to face it (was facing 198), held still 4 s (cue began 265 ms after the shot, took 1059 ms)
+05:43:40 Young Bighorner (0010769D) heard NCR Trooper fire 1849 away to the south-west: turned to face it (was facing 358), held still 4 s (cue began 266 ms after the shot, took 1058 ms)
+05:43:40 Goodsprings Settler (FF00132C) heard NCR Trooper fire 1282 away to the north-west: turned to face it (was facing 47), weapon drawn, held still 4 s (cue began 266 ms after the shot, took 1057 ms)
+05:43:42 Young Bighorner (00107077) heard NCR Trooper fire 4915 away to the south-west: turned to face it (was facing 272), held still 4 s (cue began 331 ms after the shot, took 989 ms)
+05:43:42 Goodsprings Settler (00104F03) heard NCR Trooper fire 4203 away to the south-west: turned to face it (was facing 91), weapon drawn, held still 4 s (cue began 331 ms after the shot, took 1273 ms)
+05:44:17 Young Bighorner (0010769D) heard NCR Trooper fire 1654 away to the south-west: turned to face it (was facing 290), held still 4 s (cue began 304 ms after the shot, took 987 ms)
+05:44:17 Goodsprings Settler (FF00132C) heard NCR Trooper fire 652 away to the west: turned to face it (was facing 186), weapon drawn, held still 4 s (cue began 304 ms after the shot, took 1048 ms)
+05:44:17 Victor (001073E8) heard NCR Trooper fire 503 away to the west: turned to face it (was facing 147), held still 4 s (cue began 303 ms after the shot, took 1243 ms)
+05:44:17 Goodsprings Settler (00104F03) heard NCR Trooper fire 4461 away to the south-west: turned to face it (was facing 91), weapon drawn, held still 4 s (cue began 304 ms after the shot, took 1241 ms)
+
+{
+ "settings": {
+  "on": false,
+  "shotRadius": 5000,
+  "interiorMult": 0.5,
+  "burstS": 2,
+  "cooldownS": 10,
+  "turnMs": 600,
+  "alert": true,
+  "freezeS": 4
+ },
+ "reactions": [
+  {
+   "at": "2026-12-05T05:42:41.092Z",
+   "listener": "0010769D",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 1250,
+   "bearing": "south-west",
+   "turnedFrom": 104.112,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1024,
+   "startedMs": 349
+  },
+  {
+   "at": "2026-12-05T05:42:41.309Z",
+   "listener": "001073E8",
+   "listenerName": "Victor",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 360,
+   "bearing": "north-west",
+   "turnedFrom": 189.847,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1242,
+   "startedMs": 349
+  },
+  {
+   "at": "2026-12-05T05:42:41.387Z",
+   "listener": "0010706E",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131D",
+   "shooterName": "Powder Ganger",
+   "dist": 4874,
+   "bearing": "south-west",
+   "turnedFrom": 133.587,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1101,
+   "startedMs": 247
+  },
+  {
+   "at": "2026-12-05T05:42:41.535Z",
+   "listener": "FF00132C",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 469,
+   "bearing": "north",
+   "turnedFrom": 190.635,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1467,
+   "startedMs": 350
+  },
+  {
+   "at": "2026-12-05T05:43:22.326Z",
+   "listener": "001073E8",
+   "listenerName": "Victor",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 1444,
+   "bearing": "west",
+   "turnedFrom": 243.575,
+   "alerted": false,
+   "froze": 4,
+   "ms": 202,
+   "startedMs": 308
+  },
+  {
+   "at": "2026-12-05T05:43:23.164Z",
+   "listener": "0010769D",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 2539,
+   "bearing": "south-west",
+   "turnedFrom": 143.335,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1039,
+   "startedMs": 309
+  },
+  {
+   "at": "2026-12-05T05:43:23.365Z",
+   "listener": "FF00132C",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 1374,
+   "bearing": "west",
+   "turnedFrom": 37.8949,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1239,
+   "startedMs": 309
+  },
+  {
+   "at": "2026-12-05T05:43:29.755Z",
+   "listener": "0010706E",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131D",
+   "shooterName": "Powder Ganger",
+   "dist": 4671,
+   "bearing": "south-west",
+   "turnedFrom": 213.683,
+   "alerted": false,
+   "froze": 4,
+   "ms": 213,
+   "startedMs": 336
+  },
+  {
+   "at": "2026-12-05T05:43:30.545Z",
+   "listener": "00107077",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131D",
+   "shooterName": "Powder Ganger",
+   "dist": 4610,
+   "bearing": "south-west",
+   "turnedFrom": 272.503,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1004,
+   "startedMs": 336
+  },
+  {
+   "at": "2026-12-05T05:43:30.791Z",
+   "listener": "00104F03",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131D",
+   "shooterName": "Powder Ganger",
+   "dist": 3861,
+   "bearing": "south-west",
+   "turnedFrom": 90.71,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1249,
+   "startedMs": 337
+  },
+  {
+   "at": "2026-12-05T05:43:30.997Z",
+   "listener": "0015EF63",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131D",
+   "shooterName": "Powder Ganger",
+   "dist": 4927,
+   "bearing": "south-west",
+   "turnedFrom": 39.5498,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1456,
+   "startedMs": 336
+  },
+  {
+   "at": "2026-12-05T05:43:40.437Z",
+   "listener": "001073E8",
+   "listenerName": "Victor",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 1261,
+   "bearing": "north-west",
+   "turnedFrom": 198.375,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1059,
+   "startedMs": 265
+  },
+  {
+   "at": "2026-12-05T05:43:40.437Z",
+   "listener": "0010769D",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 1849,
+   "bearing": "south-west",
+   "turnedFrom": 358.118,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1058,
+   "startedMs": 266
+  },
+  {
+   "at": "2026-12-05T05:43:40.437Z",
+   "listener": "FF00132C",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 1282,
+   "bearing": "north-west",
+   "turnedFrom": 46.7195,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1057,
+   "startedMs": 266
+  },
+  {
+   "at": "2026-12-05T05:43:42.492Z",
+   "listener": "00107077",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 4915,
+   "bearing": "south-west",
+   "turnedFrom": 272.298,
+   "alerted": false,
+   "froze": 4,
+   "ms": 989,
+   "startedMs": 331
+  },
+  {
+   "at": "2026-12-05T05:43:42.777Z",
+   "listener": "00104F03",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 4203,
+   "bearing": "south-west",
+   "turnedFrom": 90.71,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1273,
+   "startedMs": 331
+  },
+  {
+   "at": "2026-12-05T05:44:17.292Z",
+   "listener": "0010769D",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 1654,
+   "bearing": "south-west",
+   "turnedFrom": 290.008,
+   "alerted": false,
+   "froze": 4,
+   "ms": 987,
+   "startedMs": 304
+  },
+  {
+   "at": "2026-12-05T05:44:17.354Z",
+   "listener": "FF00132C",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 652,
+   "bearing": "west",
+   "turnedFrom": 186.127,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1048,
+   "startedMs": 304
+  },
+  {
+   "at": "2026-12-05T05:44:17.547Z",
+   "listener": "001073E8",
+   "listenerName": "Victor",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 503,
+   "bearing": "west",
+   "turnedFrom": 146.581,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1243,
+   "startedMs": 303
+  },
+  {
+   "at": "2026-12-05T05:44:17.547Z",
+   "listener": "00104F03",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 4461,
+   "bearing": "south-west",
+   "turnedFrom": 90.71,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1241,
+   "startedMs": 304
+  }
+ ]
+}
+
+
+﻿
+Γä╣ tests 76
+Γä╣ pass 76
+Γä╣ fail 0
+Bystander test v6 (fast cue + hold the mark during the 4 s freeze): settler spawned 2500 east of the player facing east; shooter NCR trooper 300 north of the player fights a Powder Ganger 400 north of it. Hearing off vs on.
+  trial 1 hearing False bystander FF00132C 1,960 from the shooter, process 0; shooter's first shot record at 2.9 s; bystander off-facing per second (w = weapon out): 149 136 130 135 139 144 144 144 143 133 130 123; in combat 0
+  trial 1 hearing True  bystander FF00132C 454 from the shooter, process 0; shooter's first shot record at 3.2 s; bystander off-facing per second (w = weapon out): 71w 33w 2w -2w -2w -2w -2w -2w -2w -2w -1w 2w; in combat 0
+  trial 2 hearing False bystander FF00132C 1,238 from the shooter, process 0; shooter's first shot record at 2.3 s; bystander off-facing per second (w = weapon out): -158 -179 162 155 154 154 154 154 154 154 154 154; in combat 0
+  trial 2 hearing True  bystander FF00132C 1,047 from the shooter, process 0; shooter's first shot record at 3.7 s; bystander off-facing per second (w = weapon out): -112 -17 -25 -20 -20w -20w -20w -20w -20w -20w -20w -20w; in combat 0
+  trial 3 hearing False bystander FF00132C 982 from the shooter, process 0; shooter's first shot record at 4.8 s; bystander off-facing per second (w = weapon out): -75 -91 -110 -109 -111 -111 -111 -111 24 35 38 41; in combat 0
+  trial 3 hearing True  bystander FF00132C 1,350 from the shooter, process 0; shooter's first shot record at 2.9 s; bystander off-facing per second (w = weapon out): -53 -49 -4 2 5 5w 5w 5w 5w 5w 5w 5w; in combat 0
+--- reactions logged
+hearing off: radius 5000 (x0.5 indoors), burst 2 s, cooldown 10 s, turn 600 ms, alert true, hold still 4 s
+05:46:32 Young Bighorner (0010769D) heard Powder Ganger fire 1790 away to the south-west: turned to face it (was facing 138), held still 4 s (cue began 307 ms after the shot, took 1083 ms)
+05:46:32 Goodsprings Settler (00104F03) heard Powder Ganger fire 4665 away to the south-west: turned to face it (was facing 91), weapon drawn, held still 4 s (cue began 307 ms after the shot, took 1237 ms)
+05:46:32 Victor (001073E8) heard Powder Ganger fire 584 away to the west: turned to face it (was facing 84), held still 4 s (cue began 306 ms after the shot, took 1464 ms)
+05:46:32 Goodsprings Settler (FF00132C) heard Powder Ganger fire 787 away to the west: turned to face it (was facing 90), weapon drawn, held still 4 s (cue began 307 ms after the shot, took 1462 ms)
+05:46:34 Young Bighorner (00107077) heard NCR Trooper fire 4926 away to the south-west: turned to face it (was facing 234), held still 4 s (cue began 284 ms after the shot, took 248 ms)
+05:47:23 Young Bighorner (0010769D) heard NCR Trooper fire 1425 away to the south-west: turned to face it (was facing 188), held still 4 s (cue began 326 ms after the shot, took 991 ms)
+05:47:23 Goodsprings Settler (00104F03) heard NCR Trooper fire 4501 away to the south-west: turned to face it (was facing 148), weapon drawn, held still 4 s (cue began 327 ms after the shot, took 988 ms)
+05:47:23 Goodsprings Settler (FF00132C) heard NCR Trooper fire 316 away to the west: turned to face it (was facing 29), weapon drawn, held still 4 s (cue began 327 ms after the shot, took 1067 ms)
+05:47:23 Victor (001073E8) heard NCR Trooper fire 301 away to the north-west: turned to face it (was facing 188), held still 4 s (cue began 326 ms after the shot, took 1242 ms)
+05:48:11 Victor (001073E8) heard NCR Trooper fire 511 away to the west: turned to face it (was facing 320), held still 4 s (cue began 259 ms after the shot, took 987 ms)
+05:48:11 Goodsprings Settler (FF00132C) heard NCR Trooper fire 679 away to the west: turned to face it (was facing 319), weapon drawn, held still 4 s (cue began 260 ms after the shot, took 1107 ms)
+05:48:12 Goodsprings Settler (00104F03) heard NCR Trooper fire 4474 away to the south-west: turned to face it (was facing 91), weapon drawn, held still 4 s (cue began 261 ms after the shot, took 1247 ms)
+05:48:12 Young Bighorner (0010769D) heard NCR Trooper fire 1509 away to the south-west: turned to face it (was facing 65), held still 4 s (cue began 260 ms after the shot, took 1436 ms)
+
+{
+ "settings": {
+  "on": false,
+  "shotRadius": 5000,
+  "interiorMult": 0.5,
+  "burstS": 2,
+  "cooldownS": 10,
+  "turnMs": 600,
+  "alert": true,
+  "freezeS": 4
+ },
+ "reactions": [
+  {
+   "at": "2026-12-05T05:46:32.498Z",
+   "listener": "0010769D",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131D",
+   "shooterName": "Powder Ganger",
+   "dist": 1790,
+   "bearing": "south-west",
+   "turnedFrom": 138.314,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1083,
+   "startedMs": 307
+  },
+  {
+   "at": "2026-12-05T05:46:32.655Z",
+   "listener": "00104F03",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131D",
+   "shooterName": "Powder Ganger",
+   "dist": 4665,
+   "bearing": "south-west",
+   "turnedFrom": 90.71,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1237,
+   "startedMs": 307
+  },
+  {
+   "at": "2026-12-05T05:46:32.877Z",
+   "listener": "001073E8",
+   "listenerName": "Victor",
+   "shooter": "FF00131D",
+   "shooterName": "Powder Ganger",
+   "dist": 584,
+   "bearing": "west",
+   "turnedFrom": 84.3026,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1464,
+   "startedMs": 306
+  },
+  {
+   "at": "2026-12-05T05:46:32.878Z",
+   "listener": "FF00132C",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131D",
+   "shooterName": "Powder Ganger",
+   "dist": 787,
+   "bearing": "west",
+   "turnedFrom": 90,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1462,
+   "startedMs": 307
+  },
+  {
+   "at": "2026-12-05T05:46:34.563Z",
+   "listener": "00107077",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 4926,
+   "bearing": "south-west",
+   "turnedFrom": 233.877,
+   "alerted": false,
+   "froze": 4,
+   "ms": 248,
+   "startedMs": 284
+  },
+  {
+   "at": "2026-12-05T05:47:23.346Z",
+   "listener": "0010769D",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 1425,
+   "bearing": "south-west",
+   "turnedFrom": 188.475,
+   "alerted": false,
+   "froze": 4,
+   "ms": 991,
+   "startedMs": 326
+  },
+  {
+   "at": "2026-12-05T05:47:23.346Z",
+   "listener": "00104F03",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 4501,
+   "bearing": "south-west",
+   "turnedFrom": 148.006,
+   "alerted": true,
+   "froze": 4,
+   "ms": 988,
+   "startedMs": 327
+  },
+  {
+   "at": "2026-12-05T05:47:23.423Z",
+   "listener": "FF00132C",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 316,
+   "bearing": "west",
+   "turnedFrom": 28.7053,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1067,
+   "startedMs": 327
+  },
+  {
+   "at": "2026-12-05T05:47:23.595Z",
+   "listener": "001073E8",
+   "listenerName": "Victor",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 301,
+   "bearing": "north-west",
+   "turnedFrom": 187.817,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1242,
+   "startedMs": 326
+  },
+  {
+   "at": "2026-12-05T05:48:11.818Z",
+   "listener": "001073E8",
+   "listenerName": "Victor",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 511,
+   "bearing": "west",
+   "turnedFrom": 320.155,
+   "alerted": false,
+   "froze": 4,
+   "ms": 987,
+   "startedMs": 259
+  },
+  {
+   "at": "2026-12-05T05:48:11.941Z",
+   "listener": "FF00132C",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 679,
+   "bearing": "west",
+   "turnedFrom": 319.04,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1107,
+   "startedMs": 260
+  },
+  {
+   "at": "2026-12-05T05:48:12.083Z",
+   "listener": "00104F03",
+   "listenerName": "Goodsprings Settler",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 4474,
+   "bearing": "south-west",
+   "turnedFrom": 90.71,
+   "alerted": true,
+   "froze": 4,
+   "ms": 1247,
+   "startedMs": 261
+  },
+  {
+   "at": "2026-12-05T05:48:12.268Z",
+   "listener": "0010769D",
+   "listenerName": "Young Bighorner",
+   "shooter": "FF00131C",
+   "shooterName": "NCR Trooper",
+   "dist": 1509,
+   "bearing": "south-west",
+   "turnedFrom": 64.8939,
+   "alerted": false,
+   "froze": 4,
+   "ms": 1436,
+   "startedMs": 260
+  }
+ ]
+}
+
+
