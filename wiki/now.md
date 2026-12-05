@@ -475,3 +475,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   hearing.ts built (tools `hearing`, `npc_turn`): bystanders within 5000 draw weapons and turn to the shooter. Live:
   weapon drawn 6/6 with hearing on, 0/6 off. Turning not shown: walking NPCs' own AI overrides it within a second.
   Next: hold attention (stop + face), then investigate / take cover. Details in detection-formula.md.
+- 00:30: bystanders now stop for 4 s, draw and face the shots (host: a performance, they're performers). A/B: faced
+  the shooter and stayed 3/3 on, 0/3 off. Next: faster reaction (~2.1 s now), then cues: armed go look, civilians
+  duck or run.

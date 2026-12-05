@@ -10,6 +10,7 @@
 // What they do (engine commands only, each checked in game 2026-12-05 before use):
 //   turn   face the shooter: SetAngle Z stepped over `turnMs` (Look did not turn a free NPC's body: 0/9 trials)
 //   alert  draw their weapon: SetAlert 1 (9/9 trials), if they carry one
+//   freeze stop where they are for freezeS s (SetRestrained 1, then 0): the show is a performance (host 2026-12-05)
 // Not yet: investigate (walk over), civilians fleeing or taking cover (Confidence 0 + StartCombat makes a settler run,
 // but puts it in combat with the shooter: not acceptable as is).
 
@@ -18,12 +19,12 @@ import { actorList } from "./perception.ts";
 import type { WorldEntry } from "./world-events.ts";
 
 type Pos = { x: number; y: number; z: number };
-export interface HearingSettings { on: boolean; shotRadius: number; interiorMult: number; burstS: number; cooldownS: number; turnMs: number; alert: boolean }
-export const DEFAULT_HEARING: HearingSettings = { on: false, shotRadius: 5000, interiorMult: 0.5, burstS: 2, cooldownS: 10, turnMs: 600, alert: true };
+export interface HearingSettings { on: boolean; shotRadius: number; interiorMult: number; burstS: number; cooldownS: number; turnMs: number; alert: boolean; freezeS: number }
+export const DEFAULT_HEARING: HearingSettings = { on: false, shotRadius: 5000, interiorMult: 0.5, burstS: 2, cooldownS: 10, turnMs: 600, alert: true, freezeS: 4 };
 
 export interface Reaction {
   at: string; listener: string; listenerName: string | null; shooter: string; shooterName: string | null;
-  dist: number; bearing: string; turnedFrom: number | null; alerted: boolean; ms: number;
+  dist: number; bearing: string; turnedFrom: number | null; alerted: boolean; froze: number; ms: number;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -116,10 +117,18 @@ export class Hearing {
       const person = (await evalNum(this.g, `GetType (${r}.GetBaseObject)`).catch(() => NaN)) === 42;
       const armed = this.s.alert && person ? await evalForm(this.g, `${r}.GetEquippedObject 5`).catch(() => null) : null;
       if (armed) await this.g.run(`${id}.SetAlert 1`);
+      // The show is a performance: the listener stops where it is and keeps facing the shots for freezeS seconds
+      // (its own walking AI would turn it away again within a second: 2026-12-05). Only release what we froze.
+      let froze = 0;
+      if (this.s.freezeS > 0 && (await evalNum(this.g, `${r}.GetRestrained`).catch(() => 1)) === 0) {
+        froze = this.s.freezeS;
+        await this.g.run(`${id}.SetRestrained 1`);
+        setTimeout(() => { this.g.run(`${id}.SetRestrained 0`).catch(() => {}); }, froze * 1000);
+      }
       const from = await turnToward(this.g, id, at, this.s.turnMs);
       const [name, sName] = await Promise.all([this.name(id), shooterName ? Promise.resolve(shooterName) : this.name(shooter)]);
       const rec: Reaction = { at: new Date().toISOString(), listener: id, listenerName: name, shooter, shooterName: sName,
-        dist: Math.round(h.dist), bearing: compass(headingTo(p, at)), turnedFrom: from, alerted: !!armed, ms: Date.now() - t0 };
+        dist: Math.round(h.dist), bearing: compass(headingTo(p, at)), turnedFrom: from, alerted: !!armed, froze, ms: Date.now() - t0 };
       this.reactions.push(rec);
       if (this.reactions.length > 300) this.reactions.splice(0, this.reactions.length - 300);
       this.onReact?.(rec);
@@ -133,4 +142,4 @@ export class Hearing {
 }
 
 export const reactionLine = (r: Reaction) =>
-  `${r.at.slice(11, 19)} ${r.listenerName ?? r.listener} (${r.listener}) heard ${r.shooterName ?? r.shooter} fire ${r.dist} away to the ${r.bearing}: turned to face it${r.turnedFrom !== null ? ` (was facing ${Math.round(r.turnedFrom)})` : ""}${r.alerted ? ", weapon drawn" : ""} (${r.ms} ms)`;
+  `${r.at.slice(11, 19)} ${r.listenerName ?? r.listener} (${r.listener}) heard ${r.shooterName ?? r.shooter} fire ${r.dist} away to the ${r.bearing}: turned to face it${r.turnedFrom !== null ? ` (was facing ${Math.round(r.turnedFrom)})` : ""}${r.alerted ? ", weapon drawn" : ""}${r.froze ? `, held still ${r.froze} s` : ""} (${r.ms} ms)`;

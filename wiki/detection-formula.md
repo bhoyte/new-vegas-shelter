@@ -250,3 +250,9 @@ Logs: `spikes/B-01-runs/2026-12-05-bystander-reactions.log`.
 - **Next:** make attention *hold*: stop and face the shots for a few seconds (a package via AddScriptPackage, or
   re-applying the turn while the listener is alert), then investigate (walk toward) for armed NPCs and take cover or
   flee for civilians. Control bystander: one the engine leaves alone and that stands still on its own.
+- **Performance, not simulation (host 2026-12-05 00:23: "think of them as performers ... it just has to look good").**
+  So the listener now **stops and holds** (`SetRestrained 1` for `freezeS` = 4 s, released after; never releases an
+  actor someone else restrained), draws, and turns to the shots.
+  **Live A/B (settler spawned where it stands, 2500 east; 3 trials each): hearing on: faced the shooter after the
+  shot and kept facing it (3, 3, 42 degrees off at the end; weapon out) 3/3; off: faced away (80-175 off) 3/3.**
+  Each reaction takes ~2.1 s end to end (reads, alert, 0.6 s turn): to speed up.

@@ -259,14 +259,14 @@ export function buildTools(d: Deps): Toolbox {
       input: { type: "object", properties: {
         on: { type: "boolean" }, shotRadius: { type: "number", minimum: 100, maximum: 20000 }, interiorMult: { type: "number", minimum: 0, maximum: 1 },
         burstS: { type: "number", minimum: 0, maximum: 30 }, cooldownS: { type: "number", minimum: 0, maximum: 300 }, turnMs: { type: "number", minimum: 0, maximum: 5000 },
-        alert: { type: "boolean" }, limit: { type: "integer", minimum: 0, maximum: 100, default: 20 },
+        alert: { type: "boolean" }, freezeS: { type: "number", minimum: 0, maximum: 30 }, limit: { type: "integer", minimum: 0, maximum: 100, default: 20 },
       }, additionalProperties: false },
       description: "When an NPC fires (VaultStage 0.6.0 noise records and hits), every fully processed NPC within earshot that isn't fighting turns to face the shooter and, if armed, draws its weapon. Set any of the settings (on, shotRadius default 5000, halved indoors, burstS, cooldownS, turnMs, alert); returns them and the latest reactions.",
       run: async (a) => {
         if (!d.hearing) throw new ToolError("hearing isn't wired in");
         const s = d.hearing.set(a);
         const rs = d.hearing.reactions.slice(-(a.limit ?? 20));
-        return { text: [`hearing ${s.on ? "on" : "off"}: radius ${s.shotRadius} (x${s.interiorMult} indoors), burst ${s.burstS} s, cooldown ${s.cooldownS} s, turn ${s.turnMs} ms, alert ${s.alert}`, ...rs.map(reactionLine)].join("\n"), data: { settings: s, reactions: rs } as any };
+        return { text: [`hearing ${s.on ? "on" : "off"}: radius ${s.shotRadius} (x${s.interiorMult} indoors), burst ${s.burstS} s, cooldown ${s.cooldownS} s, turn ${s.turnMs} ms, alert ${s.alert}, hold still ${s.freezeS} s`, ...rs.map(reactionLine)].join("\n"), data: { settings: s, reactions: rs } as any };
       },
     },
     game({
