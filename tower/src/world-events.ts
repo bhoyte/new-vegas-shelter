@@ -32,6 +32,7 @@ export interface WorldEntry {
   actor?: Who | null; old?: number; new?: number;  // dying, process
   other?: Who | null;              // game events: the second form (see the list at the top)
   action?: number; noiseType?: number; stamp?: number;  // noise: the engine's action value (sound level), type, timer
+  sourcePos?: Pos; fromSource?: number;                 // noise: where its maker was on arrival, and how far the noise was from it
 }
 export const GAME_KINDS = ["fire", "hit", "open", "close", "combat", "death", "noise"] as const;
 export type GameKind = typeof GAME_KINDS[number];
@@ -108,7 +109,18 @@ export class WorldLog {
         const p = Array.isArray(e.pos) && e.pos.length === 3 && e.pos.every((v) => typeof v === "number") ? { x: e.pos[0], y: e.pos[1], z: e.pos[2] } as Pos : null;
         w.pos = p;
         [w.actor, w.other] = await Promise.all([this.who(e.source), this.who(e.other)]);
-        if (w.kind === "noise") { w.action = Number(e.action); w.noiseType = Number(e.type); w.stamp = Number(e.stamp); }
+        if (w.kind === "noise") {
+          w.action = Number(e.action); w.noiseType = Number(e.type); w.stamp = Number(e.stamp);
+          // where the noise-maker is now (read on arrival, ~0.1 s late): the record's location isn't the maker's
+          if (w.actor) {
+            const r = refExpr(w.actor.ref);
+            const [x, y, z] = await Promise.all(["X", "Y", "Z"].map((k) => evalNum(this.g, `${r}.GetPos ${k}`).catch(() => NaN)));
+            if ([x, y, z].every(Number.isFinite)) {
+              w.sourcePos = { x, y, z };
+              if (p) w.fromSource = Math.round(Math.hypot(p.x - x, p.y - y, p.z - z));
+            }
+          }
+        }
       } else if (e.ev === "actor.dying") {
         w.kind = "dying";
         w.actor = await this.who(e.form_id);
@@ -143,7 +155,7 @@ export function line(w: WorldEntry): string {
   if (w.kind === "hit") return `${t} ${nm(w.actor)} was hit${w.other ? ` by ${nm(w.other)}` : ""}${at}`;
   if (w.kind === "open" || w.kind === "close") return `${t} ${nm(w.actor)} ${w.kind === "open" ? "opened" : "closed"}${w.other ? ` by ${nm(w.other)}` : ""}${at}`;
   if (w.kind === "combat") return `${t} ${nm(w.actor)} started a fight${w.other ? ` with ${nm(w.other)}` : ""}${at}`;
-  if (w.kind === "noise") return `${t} ${nm(w.actor)} made a noise (action ${w.action}, type ${w.noiseType}${w.other ? `, ref ${nm(w.other)}` : ""})${at}`;
+  if (w.kind === "noise") return `${t} ${nm(w.actor)} made a noise (action ${w.action}, type ${w.noiseType}${w.other ? `, ref ${nm(w.other)}` : ""})${at}${w.fromSource !== undefined ? `, ${w.fromSource} from it` : ""}`;
   if (w.kind === "death") return `${t} ${nm(w.actor)} died${w.other ? `, killed by ${nm(w.other)}` : ""}${at}`;
   return `${t} ${nm(w.actor)}: process ${w.old} -> ${w.new}${w.new === 0 ? " (senses running)" : ""}`;
 }

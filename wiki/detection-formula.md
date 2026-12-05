@@ -200,3 +200,16 @@ In game:
   noise record, not `world.fire`, is the hearing layer's source.
 - Other events seen (same runs): `world.combat` (who, at whom), `world.hit` (victim, attacker; dynamite also "hits"
   fences and plants), `world.death` (who, killer), `world.open` (a gate, but "by" itself: who opened it isn't given).
+- **Pinned down 2026-12-04 night (host's 3 aimed shots + 3 more fights behind the saloon):**
+  - **The player's shots leave no noise record** (3 shots at bottles/wall, F11 marks before and after): the player
+    isn't in the high-process band read, or doesn't get one. Their hits do arrive, with the *projectile* as attacker
+    (NPC hits name the actor).
+  - Tower now reads the maker's position when a noise arrives (`fromSource`). **The record is never at the maker:**
+    260-900 away when the shots hit (the target stood 400-800 off), 2000-9150 when they missed. So the record is where
+    the round landed: the impact the engine lets others hear, at its sound level (100, 50 and 10 all seen; not
+    "50 = shot, 10 = impact" as guessed). The gunshot itself isn't a record: in the detection formula it is the
+    shooter's own "action" term, heard by whoever is near the shooter.
+  - So each `world.noise` means two sounds for our layer: the impact at `pos` (its action level) and the shot at the
+    maker's position (from the maker's weapon).
+  - Spacing matters: at 1000 apart behind the saloon (buildings in the way) trooper and ganger never fought in 3 x 30 s;
+    at 400 apart they fought at once.

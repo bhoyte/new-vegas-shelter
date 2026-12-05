@@ -469,3 +469,5 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   each shot leaves a record with the engine's sound level (seen 50 = normal, 10 = silent; settings 100/50/10) and a
   location that is not the shooter's (impacts?). Details and numbers in detection-formula.md. Next: one controlled
   shooter to pin down what each record is, then Tower's hearing model on `world.noise`, then "investigate".
+- Noise records pinned down (host fired 3 aimed shots; 3 more fights): a record is where an NPC's round landed, not
+  where it fired; the player's shots leave none. Next: Tower's hearing model (impact at the record + shot at the maker).
