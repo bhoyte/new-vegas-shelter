@@ -91,7 +91,7 @@ export class Hearing {
       if (typeof DEFAULT_HEARING[k] === "boolean") (this.s as any)[k] = !!v;
       else if (Number.isFinite(Number(v))) (this.s as any)[k] = Number(v);
     }
-    if (this.s.on && !this.timer) { this.timer = setInterval(() => this.refresh().catch(() => {}), 1500); this.refresh().catch(() => {}); }
+    if (this.s.on && !this.timer) { this.roster.clear(); this.timer = setInterval(() => this.refresh().catch(() => {}), 1500); this.refresh().catch(() => {}); }
     if (!this.s.on && this.timer) { clearInterval(this.timer); this.timer = null; this.releaseAll().catch(() => {}); }
     return this.s;
   }
@@ -116,6 +116,8 @@ export class Hearing {
           this.roster.set(id, l);
         }
         // an actor we froze reads as restrained: keep it as "free" so it can react again later
+        // armed can change (RemoveAllItems, picking a gun up): read it every time
+        if (l.person) l.armed = !!(await evalForm(this.g, `${r}.GetEquippedObject 5`).catch(() => null));
         const ours = (this.frozenUntil.get(id) ?? 0) > Date.now();
         Object.assign(l, { pos: p, dead: dead === 1, fighting: fighting === 1, restrained: restrained === 1 && !ours, interior: interior === 1, seen: now });
       });

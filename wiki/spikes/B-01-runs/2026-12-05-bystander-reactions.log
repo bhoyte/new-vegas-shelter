@@ -1688,3 +1688,34 @@ hearing off: radius 5000 (x0.5 indoors), burst 2 s, cooldown 10 s, turn 600 ms, 
 }
 
 
+
+Γä╣ tests 76
+Γä╣ pass 76
+Γä╣ fail 0
+stage: connected state=VAULT fps=59.9 boot=4dff1bb8 VaultStage 0.6.0
+--- player to site 1
+player at -72,517, -5,211
+Cue test: shooter NCR trooper 300 north of the player fights a Powder Ganger 400 north of it. Armed settler 2000 east (should go and look), unarmed settler 2000 west (should run away). Hearing off vs on. Shooter set at (-72517, -4911); settlers spawned at their own spots 2000 east and west (markers of ours, kept).
+  armed FF00132D, unarmed FF00132F
+  trial 1 hearing False armed settler from the shooter: start 2,000, each s: 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000
+  trial 1 hearing False unarmed settler from the shooter: start 1,921, each s: 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921
+  armed FF00132D, unarmed FF00132F
+  trial 1 hearing True  armed settler from the shooter: start 2,000, each s: 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000
+  trial 1 hearing True  unarmed settler from the shooter: start 1,921, each s: 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921
+  after release (s 16): armed package , linked ; unarmed package , linked 
+  armed FF00132D, unarmed FF00132F
+  trial 2 hearing False armed settler from the shooter: start 2,000, each s: 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000
+  trial 2 hearing False unarmed settler from the shooter: start 1,921, each s: 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921
+  armed FF00132D, unarmed FF00132F
+  trial 2 hearing True  armed settler from the shooter: start 2,000, each s: 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000
+  trial 2 hearing True  unarmed settler from the shooter: start 1,921, each s: 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921
+  after release (s 16): armed package , linked ; unarmed package , linked 
+  armed FF00132D, unarmed FF00132F
+  trial 3 hearing False armed settler from the shooter: start 2,000, each s: 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000
+  trial 3 hearing False unarmed settler from the shooter: start 1,921, each s: 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921
+  armed FF00132D, unarmed FF00132F
+  trial 3 hearing True  armed settler from the shooter: start 2,000, each s: 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000 2,000
+  trial 3 hearing True  unarmed settler from the shooter: start 1,921, each s: 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921 1,921
+  after release (s 16): armed package , linked ; unarmed package , linked 
+
+
