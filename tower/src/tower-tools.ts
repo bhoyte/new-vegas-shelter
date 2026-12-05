@@ -25,6 +25,8 @@ export interface Deps {
   memory?: {
     of(ref: string | undefined, limit: number, since?: string): LogEntry[];
     watch(o: { on?: boolean; scope?: string; radius?: number; every?: number }): Record<string, unknown>;
+    /** witness.ts counters (events seen, skipped, written, last error) */
+    witness?(): Record<string, unknown>;
   };
   /** The newest (or a named) crash log checked against the references we made (lifecycle.ts). */
   crashCheck?(which?: string): { file: string | null; text: string };
@@ -246,7 +248,9 @@ export function buildTools(d: Deps): Toolbox {
         const es = d.memory.of(a.ref, a.limit ?? 30, a.since);
         const w = d.memory.watch({});
         const head = `watcher ${w.on ? `on (${w.scope}, every ${w.every} s, radius ${w.radius})` : "off"}${w.err ? `, last error: ${w.err}` : ""}; ${es.length} entries`;
-        return { text: [head, ...es.map((e) => memLine(e, !a.ref))].join("\n"), data: { watch: w, entries: es } as any };
+        const ws = d.memory.witness?.();
+        const wline = ws ? `witness: ${ws.events} events, ${ws.skippedOff} while off, ${ws.throttled} same burst, ${ws.noPlace} no position, ${ws.listeners} listeners checked, ${ws.written} written${ws.lastErr ? `; last error ${ws.lastErr}` : ""}` : null;
+        return { text: [head, ...(wline ? [wline] : []), ...es.map((e) => memLine(e, !a.ref))].join("\n"), data: { watch: w, witness: ws ?? null, entries: es } as any };
       },
     },
     {

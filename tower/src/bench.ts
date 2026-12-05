@@ -136,7 +136,12 @@ export function createBench(d: BenchDeps) {
   try { state = { ...state, ...JSON.parse(fs.readFileSync(stateFile, "utf8")) }; } catch { /* defaults */ }
   const saveState = () => fs.writeFileSync(stateFile, JSON.stringify({ ...state, boot: d.boot?.() ?? null }));
   // a new game session starts with detection on, whatever we remembered
-  const freshState = () => { const b = d.boot?.() ?? null; if (b && state.boot && b !== state.boot) state = { playerDetect: true, boot: b }; };
+  // A new game session: nothing we spawned exists any more (we never save), and its ids get reused by new spawns
+  // (2026-12-05: old role "armed" FF001321 = new role "w1" FF001321). Forget the old roles.
+  const freshState = () => {
+    const b = d.boot?.() ?? null;
+    if (b && state.boot && b !== state.boot) { state = { playerDetect: true, boot: b }; roles = []; saveRoles(); saveState(); }
+  };
   const role = (name: string) => {
     const r = roles.find((x) => x.role === name);
     if (!r) throw new ToolError(`no role "${name}" (spawn it first)`);
@@ -527,6 +532,7 @@ export function createBench(d: BenchDeps) {
 
   /** Start a recipe (by name) or ad-hoc steps. Resolves when it finishes or after `waitS`, whichever is first. */
   async function run(o: { recipe?: string; name?: string; steps?: Step[]; wait?: number }): Promise<Run> {
+    freshState(); // roles from an earlier game session are gone (and their ids reused)
     if (current) throw new ToolError(`a run is going: ${current.name} (${current.id}); bench_reset stops it`);
     if (!d.stageAlive()) throw new ToolError("the game isn't connected");
     let rec: Recipe;

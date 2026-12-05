@@ -508,3 +508,12 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   the bench reuses its one marker only to avoid churn. The "never delete markers" line (11:05) over-generalized one cause.
 - Host 12:30: crashes are recorded, not designed around. No changes to Tower's design from crash theories; when we don't
   understand something, we build a better way to see it next time. Spawn markers are deleted after each spawn.
+- 13:25: VaultStage 0.6.1 in. Lifecycle log works: every bench spawn, marker and delete with its address. Seen: a new
+  spawn reuses the deleted ref's id *and* address at once (FF001323 at 4D226000 three times), so crash_check reports the
+  history, not just the last owner. `crash_check` on the 11:33 log: nothing of ours (no addresses were recorded then).
+- Witness memory works live, all through the bench: `heard_shot` from every processed actor within 5000 (settlers
+  1270-2490 away, a settler in town 4130-4730, bighorners 1220-4980, the ganger at 235), `saw_death` with the killer
+  from the witnesses, a bighorner and the trooper. (My first two reports said "none": the job asked npc_memory for
+  limit 300, over the tool's 200, so it got nothing back. Witness now keeps counters, shown in npc_memory.)
+- Bench: roles from an earlier game session are forgotten at the next run (their ids get reused: old "armed" FF001321
+  = new "w1" FF001321, and stillOurs then refused to remove either).

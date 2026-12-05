@@ -41,8 +41,16 @@ export class Witness {
     this.g = g; this.add = add; this.on = on; this.seeing = seeing;
   }
 
+  /** What the witness has done since Tower started: so a quiet log can be told apart from a broken one. */
+  stats = { events: 0, skippedOff: 0, throttled: 0, noPlace: 0, listeners: 0, written: 0, lastErr: null as string | null, lastAt: null as string | null };
+
   async onStage(e: Record<string, unknown>): Promise<void> {
-    if (!this.on()) return;
+    this.stats.events++;
+    if (!this.on()) { this.stats.skippedOff++; return; }
+    try { await this.handle(e); } catch (err) { this.stats.lastErr = `${new Date().toISOString()} ${(err as Error).message}`; }
+  }
+
+  private async handle(e: Record<string, unknown>): Promise<void> {
     const kind = e.ev === "world.noise" ? "shot" : e.ev === "world.death" ? "death" : e.ev === "world.open" || e.ev === "world.close" ? "door" : null;
     if (!kind) return;
     const src = String(e.source ?? "").toUpperCase();
@@ -51,20 +59,21 @@ export class Witness {
     if (kind === "shot") {
       if (src === PLAYER) return; // the player's shots leave no record anyway (2026-12-04)
       const now = Date.now();
-      if (now - (this.lastShot.get(src) ?? 0) < this.s.burstS * 1000) return; // one per burst
+      if (now - (this.lastShot.get(src) ?? 0) < this.s.burstS * 1000) { this.stats.throttled++; return; } // one per burst
       this.lastShot.set(src, now);
     }
     // where it happened: the shooter's position for a shot (the record itself is where the round landed)
     let at: Pos | null = null;
     if (kind === "shot") at = await this.pos(src);
     else if (Array.isArray(e.pos) && e.pos.length === 3 && e.pos.every((v) => typeof v === "number")) at = { x: e.pos[0], y: e.pos[1], z: e.pos[2] } as Pos;
-    if (!at) return;
+    if (!at) { this.stats.noPlace++; return; }
     const [srcName, weapon, killer] = await Promise.all([
       this.name(src),
       kind === "shot" ? evalStr(this.g, `GetName (${refExpr(src)}.GetEquippedObject 5)`).catch(() => null) : Promise.resolve(null),
       kind === "death" && ID.test(String(e.other ?? "").toUpperCase()) ? this.name(String(e.other).toUpperCase()) : Promise.resolve(null),
     ]);
     const ids = (await actorList(this.g, "GetActorsByProcessingLevel 0", 40).catch(() => [] as string[])).filter((id) => id !== PLAYER && id !== src);
+    this.stats.listeners += ids.length;
     const out: LogEntry[] = [];
     await Promise.all(ids.map(async (id) => {
       const r = refExpr(id);
@@ -81,6 +90,7 @@ export class Witness {
         dist: Math.round(h.dist), bearing: bearing(p, at!), pos: { x: Math.round(at!.x), y: Math.round(at!.y), z: Math.round(at!.z) }, what });
     }));
     if (out.length) this.add(out);
+    this.stats.written += out.length; this.stats.lastAt = new Date().toISOString();
   }
 
   /** The engine's own detection record of the target, read from the listener's process (VaultStage npc.detection):

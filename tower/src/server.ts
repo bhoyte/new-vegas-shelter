@@ -562,7 +562,7 @@ const tools = buildTools({
   world,
   bench,
   mindConfig: MIND_CONFIG,
-  memory: { of: (ref, limit, since) => plog.of(ref, limit, since), watch: (o) => plogSet(o) },
+  memory: { of: (ref, limit, since) => plog.of(ref, limit, since), watch: (o) => plogSet(o), witness: () => witness.stats },
   crashCheck: (which) => crashCheck(GAME_DIR, lifecycle, which),
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
