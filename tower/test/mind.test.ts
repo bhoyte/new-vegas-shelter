@@ -23,7 +23,7 @@ test("heardBy: its own lines and subtitles close to it, not lines far away or ot
 
 const pk: Packet = {
   ref: PETE, name: "Easy Pete", place: { cell: "Mojave Wasteland", inside: false }, hour: 10.5, weather: "NVWastelandClear",
-  perception: {} as any, heard: [], text: "Where: Mojave Wasteland (outside). Time 10:30.\nIt detects: Goodsprings Settler (in sight).",
+  me: null, sees: [], senses: [], memories: [], heard: [], text: "Where: Mojave Wasteland (outside). Time 10:30.\nYou see:\n  Goodsprings Settler [00104F03]",
 };
 
 test("think: sends only the packet, parses the JSON answer; no key gives a clear error", async () => {
@@ -42,7 +42,7 @@ test("think: sends only the packet, parses the JSON answer; no key gives a clear
   assert.equal(sent.url, "https://openrouter.ai/api/v1/chat/completions");
   assert.equal(sent.body.model, "test/model");
   assert.equal(sent.auth, "Bearer sk-test");
-  assert.match(sent.body.messages[1].content, /You are Easy Pete\.\nWhere: Mojave Wasteland/);
+  assert.match(sent.body.messages[1].content, /You are Easy Pete \[00104C80\]\.\nWhere: Mojave Wasteland/);
   const silent = (async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"thought": "Hm.", "says": null}' } }] }), { status: 200 })) as unknown as typeof fetch;
   assert.equal((await think(pk, { configFile: cfg, fetchImpl: silent, model: "other/m" })).says, null);
   const bad = (async () => new Response(JSON.stringify({ error: { message: "No credits" } }), { status: 402 })) as unknown as typeof fetch;

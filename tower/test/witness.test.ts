@@ -15,7 +15,7 @@ test("witness: earshot radius, halved indoors", () => {
 test("witness: lines read as memories", () => {
   const base: LogEntry = { at: "2026-12-05T16:00:00Z", observer: "FF000001", observerName: "Goodsprings Settler", target: "FF000002",
     targetName: "NCR Trooper", kind: "heard_shot", dist: 1200, bearing: "north", pos: { x: 0, y: 0, z: 0 }, what: { weapon: "Service Rifle" } };
-  assert.match(line(base, true), /Goodsprings Settler: heard NCR Trooper \(FF000002\) fire a Service Rifle 1200 away to the north$/);
-  assert.match(line({ ...base, kind: "saw_death", targetName: "Powder Ganger", what: { killer: "NCR Trooper" } }), /saw Powder Ganger \(FF000002\) die 1200 away to the north, killed by NCR Trooper$/);
+  assert.match(line(base, true), /Goodsprings Settler: heard NCR Trooper \[FF000002\] fire a Service Rifle 1200 away to the north$/);
+  assert.match(line({ ...base, kind: "saw_death", targetName: "Powder Ganger", what: { killer: "NCR Trooper" } }), /saw Powder Ganger \[FF000002\] die 1200 away to the north, killed by NCR Trooper$/);
   assert.match(line({ ...base, kind: "heard_door", targetName: "Gate", dist: 300, what: { door: "opened" } }), /heard Gate opened 300 away to the north$/);
 });

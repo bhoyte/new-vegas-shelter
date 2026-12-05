@@ -19,6 +19,13 @@ export class Lifecycle {
   readonly file: string;
   constructor(dataDir: string) { this.file = path.join(dataDir, "ref-lifecycle.jsonl"); fs.mkdirSync(dataDir, { recursive: true }); }
   add(e: Omit<RefEvent, "at">) { try { fs.appendFileSync(this.file, JSON.stringify({ at: new Date().toISOString(), ...e }) + "\n"); } catch { /* never stop the bench */ } }
+  /** When the actor now holding this id came into the world (its last spawn or adopt), or null if not ours. Ids are reused
+   *  at once after a delete, so memories keyed by id must start here (2026-12-05: a new settler got an old one's memories). */
+  bornAt(ref: string): string | null {
+    const id = ref.toUpperCase();
+    const e = this.all().filter((x) => x.ref === id && (x.op === "spawn" || x.op === "adopt")).pop();
+    return e?.at ?? null;
+  }
   all(): RefEvent[] {
     if (!fs.existsSync(this.file)) return [];
     return fs.readFileSync(this.file, "utf8").split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l) as RefEvent]; } catch { return []; } });

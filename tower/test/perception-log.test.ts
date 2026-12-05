@@ -31,7 +31,7 @@ test("perception log: baseline, confirmed changes only, last-seen spot kept", ()
   assert.equal(lost[0]!.pos.x, 300, "the last place it was seen, not where it is now");
   diff(mem, read("t7", -30)); const gone = diff(mem, read("t8", -30))[0]!;
   assert.equal(gone.kind, "lost_track"); assert.equal(gone.pos.x, 2000, "where it was last sensed, not where it is now");
-  assert.match(line(gone), /lost track of Ganger \(B\); last sensed 2000 away to the east/);
+  assert.match(line(gone), /lost track of Ganger \[B\]; last sensed 2000 away to the east/);
   diff(mem, read("t9", -10)); assert.equal(diff(mem, read("t10", -10))[0]!.kind, "noticed");
 });
 
@@ -39,7 +39,7 @@ test("perception log: a first read that already sees is news; bearing and lines"
   const e = diff(new Map(), read("2026-12-04T13:00:00Z", 70, -700, -700));
   assert.equal(e[0]!.kind, "saw"); assert.equal(e[0]!.bearing, "south-west");
   e[0]!.what = { weapon: "Varmint Rifle", weaponOut: true, sneaking: true, outfit: "Leather Armor" };
-  assert.match(line(e[0]!), /saw Ganger \(B\) 990 away to the south-west: crouched, Varmint Rifle drawn, wearing Leather Armor/);
+  assert.match(line(e[0]!), /saw Ganger \[B\] 990 away to the south-west: crouched, Varmint Rifle drawn, wearing Leather Armor/);
   assert.equal(bearing({ x: 0, y: 0 }, { x: 100, y: 0 }), "east");
 });
 

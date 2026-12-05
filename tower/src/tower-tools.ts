@@ -290,8 +290,8 @@ export function buildTools(d: Deps): Toolbox {
     game({
       name: "npc_packet", title: "What one NPC knows", scope: "host", readOnly: true,
       input: { type: "object", properties: { ref: { type: "string", description: "The NPC's ref id (hex)" }, minutes: { type: "integer", minimum: 1, maximum: 600, default: 30, description: "How far back its heard lines go" } }, required: ["ref"], additionalProperties: false },
-      description: "Everything one NPC could know right now, and nothing else: its senses and beliefs (detection, the engine's records of where others are), the lines it said or heard (world_events), its own state, the place, the hour, the weather. As plain lines (what npc_mind gives a model) plus the data.",
-      run: async (a) => { const p = await packet(g, String(a.ref), { world: d.world, minutes: a.minutes }); return { text: p.text, data: p as any }; },
+      description: "Everything one NPC could know right now, and nothing else, in plain words: itself (gear, health, fight), the place (cell, hour, weather, light, named things around it), who it sees and senses (the engine's detection values), its memories (npc_memory), the lines it said or heard. Everyone is labelled Name [id]. As plain lines (what npc_mind gives a model) plus the data.",
+      run: async (a) => { const p = await packet(g, String(a.ref), { world: d.world, minutes: a.minutes, memory: d.memory ? (r) => d.memory!.of(r, 200) : undefined }); return { text: p.text, data: p as any }; },
     }),
     game({
       name: "npc_mind", title: "Ask a model what the NPC thinks", scope: "host", readOnly: true,
@@ -299,7 +299,7 @@ export function buildTools(d: Deps): Toolbox {
       description: "Builds the NPC's packet (npc_packet) and sends it to a model through OpenRouter, which answers in character with an inner thought and a line it would say, using only the packet. A check on perception: does it sound aware? Needs the host's key in tower/data/openrouter.json.",
       run: async (a) => {
         if (!d.mindConfig) throw new ToolError("this Tower has no model config");
-        const p = await packet(g, String(a.ref), { world: d.world });
+        const p = await packet(g, String(a.ref), { world: d.world, memory: d.memory ? (r) => d.memory!.of(r, 200) : undefined });
         const r = await think(p, { configFile: d.mindConfig, model: a.model });
         return { text: [`${p.name ?? p.ref} (${r.model}, ${r.ms} ms)`, `thinks: ${r.thought}`, `says: ${r.says ?? "(nothing)"}`].join("\n"), data: { thought: r, packet: p.text } as any };
       },

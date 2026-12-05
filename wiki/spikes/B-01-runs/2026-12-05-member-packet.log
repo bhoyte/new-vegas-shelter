@@ -1,0 +1,92 @@
+﻿
+Γä╣ tests 81
+Γä╣ pass 81
+Γä╣ fail 0
+tower: stage: connected state=VAULT fps=59.9 boot=45359621 VaultStage 0.6.1
+Rerun after: memories start at the actor's spawn; [id] labels in memories. The member settler: a Goodsprings settler 1200 east of a trooper-vs-ganger fight at site 1, facing it. All through the bench.
+member settler: FF001324
+--- packet (5.0 s to build)
+You: Goodsprings Settler [FF001324], a man in Field Hand Outfit.
+Where: Mojave Wasteland (outside); 23:01; weather NVWastelandGS; around you: Mailbox.
+You see:
+  Young Bighorner [0010769D], a creature; an ally; 743 away to the north-west
+  Powder Ganger [FF001329], a man in Powder Gang Guard Armor, carrying a Dynamite (holstered); crouched, fighting NCR Trooper [FF001325]; 2340 away to the west
+What you remember (oldest first):
+  15:13:15 saw Young Bighorner [0010769D] 916 away to the north-west: moving
+  15:13:21 heard Powder Ganger [FF001329] fire a Single Shotgun 1711 away to the west
+  15:13:21 heard NCR Trooper [FF001325] fire a Service Rifle 1582 away to the west
+  15:13:24 heard NCR Trooper [FF001325] fire a Service Rifle 2271 away to the west
+  15:13:24 saw Powder Ganger [FF001329] 1679 away to the west: moving, Single Shotgun drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper
+  15:13:34 lost sight of Powder Ganger [FF001329]; last seen 1679 away to the west
+  15:13:37 heard Powder Ganger [FF001329] fire a Dynamite 1429 away to the west
+  15:13:41 heard NCR Trooper [FF001325] fire a Service Rifle 2812 away to the west
+  15:13:42 saw Powder Ganger [FF001329] 2006 away to the west: running, Dynamite drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper
+
+{
+ "ref": "FF001324",
+ "name": "Goodsprings Settler",
+ "place": {
+  "cell": "Mojave Wasteland",
+  "inside": false
+ },
+ "hour": 23.0265,
+ "weather": "NVWastelandGS",
+ "me": {
+  "ref": "FF001324",
+  "name": "Goodsprings Settler",
+  "person": true,
+  "female": false,
+  "level": 1,
+  "health": 100,
+  "dead": false,
+  "weapon": null,
+  "weaponOut": false,
+  "outfit": "Field Hand Outfit",
+  "hat": null,
+  "fighting": false,
+  "target": null,
+  "targetName": null,
+  "sneaking": false,
+  "pos": {
+   "x": -71186.9,
+   "y": -4724.72,
+   "z": 8279.49
+  }
+ },
+ "sees": [
+  "Young Bighorner [0010769D], a creature; an ally; 743 away to the north-west",
+  "Powder Ganger [FF001329], a man in Powder Gang Guard Armor, carrying a Dynamite (holstered); crouched, fighting NCR Trooper [FF001325]; 2340 away to the west"
+ ],
+ "senses": [],
+ "memories": [
+  "15:13:15 saw Young Bighorner [0010769D] 916 away to the north-west: moving",
+  "15:13:21 heard Powder Ganger [FF001329] fire a Single Shotgun 1711 away to the west",
+  "15:13:21 heard NCR Trooper [FF001325] fire a Service Rifle 1582 away to the west",
+  "15:13:24 heard NCR Trooper [FF001325] fire a Service Rifle 2271 away to the west",
+  "15:13:24 saw Powder Ganger [FF001329] 1679 away to the west: moving, Single Shotgun drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper",
+  "15:13:34 lost sight of Powder Ganger [FF001329]; last seen 1679 away to the west",
+  "15:13:37 heard Powder Ganger [FF001329] fire a Dynamite 1429 away to the west",
+  "15:13:41 heard NCR Trooper [FF001325] fire a Service Rifle 2812 away to the west",
+  "15:13:42 saw Powder Ganger [FF001329] 2006 away to the west: running, Dynamite drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper"
+ ],
+ "heard": [],
+ "text": "You: Goodsprings Settler [FF001324], a man in Field Hand Outfit.\nWhere: Mojave Wasteland (outside); 23:01; weather NVWastelandGS; around you: Mailbox.\nYou see:\n  Young Bighorner [0010769D], a creature; an ally; 743 away to the north-west\n  Powder Ganger [FF001329], a man in Powder Gang Guard Armor, carrying a Dynamite (holstered); crouched, fighting NCR Trooper [FF001325]; 2340 away to the west\nWhat you remember (oldest first):\n  15:13:15 saw Young Bighorner [0010769D] 916 away to the north-west: moving\n  15:13:21 heard Powder Ganger [FF001329] fire a Single Shotgun 1711 away to the west\n  15:13:21 heard NCR Trooper [FF001325] fire a Service Rifle 1582 away to the west\n  15:13:24 heard NCR Trooper [FF001325] fire a Service Rifle 2271 away to the west\n  15:13:24 saw Powder Ganger [FF001329] 1679 away to the west: moving, Single Shotgun drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper\n  15:13:34 lost sight of Powder Ganger [FF001329]; last seen 1679 away to the west\n  15:13:37 heard Powder Ganger [FF001329] fire a Dynamite 1429 away to the west\n  15:13:41 heard NCR Trooper [FF001325] fire a Service Rifle 2812 away to the west\n  15:13:42 saw Powder Ganger [FF001329] 2006 away to the west: running, Dynamite drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper"
+}
+--- the mind (one call)
+Goodsprings Settler (openai/gpt-6-luna, 1315 ms)
+thinks: That Powder Ganger is still fighting the trooper, but they’re a long way off. I’ll keep my distance.
+says: (nothing)
+
+{
+ "thought": {
+  "model": "openai/gpt-6-luna",
+  "thought": "That Powder Ganger is still fighting the trooper, but they’re a long way off. I’ll keep my distance.",
+  "says": null,
+  "raw": "{\"thought\":\"That Powder Ganger is still fighting the trooper, but they’re a long way off. I’ll keep my distance.\",\"says\":null}",
+  "ms": 1315
+ },
+ "packet": "You: Goodsprings Settler [FF001324], a man in Field Hand Outfit.\nWhere: Mojave Wasteland (outside); 23:04; weather NVWastelandGS; around you: Mailbox.\nYou see:\n  Young Bighorner [0010769D], a creature; an ally; 794 away to the north-west\n  Powder Ganger [FF001329], a man in Powder Gang Guard Armor, holding a Single Shotgun; fighting NCR Trooper [FF001325]; 2340 away to the west\nWhat you remember (oldest first):\n  15:13:15 saw Young Bighorner [0010769D] 916 away to the north-west: moving\n  15:13:21 heard Powder Ganger [FF001329] fire a Single Shotgun 1711 away to the west\n  15:13:21 heard NCR Trooper [FF001325] fire a Service Rifle 1582 away to the west\n  15:13:24 heard NCR Trooper [FF001325] fire a Service Rifle 2271 away to the west\n  15:13:24 saw Powder Ganger [FF001329] 1679 away to the west: moving, Single Shotgun drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper\n  15:13:34 lost sight of Powder Ganger [FF001329]; last seen 1679 away to the west\n  15:13:37 heard Powder Ganger [FF001329] fire a Dynamite 1429 away to the west\n  15:13:41 heard NCR Trooper [FF001325] fire a Service Rifle 2812 away to the west\n  15:13:42 saw Powder Ganger [FF001329] 2006 away to the west: running, Dynamite drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper\n  15:13:47 heard Powder Ganger [FF001329] fire a Single Shotgun 2340 away to the west"
+}
+cleared
+
+

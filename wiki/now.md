@@ -529,3 +529,14 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   bench to hedge; that's what this corrects.)
 - Bench `adopt {role, ref}`: takes an actor already in the world into a role (base, name, address logged), so leftovers
   are removed through the bench like anything it spawned.
+
+## 2026-12-05 15:15: the mind, step 1: engine descriptions (host: member NPCs get the full kit + vision; the horde basic)
+- `describe.ts`: what the engine knows about a person, creature or place, in plain words: sex, gear (outfit, hat,
+  weapon held or holstered), health band, crouched, fighting whom, faction relation, distance and direction; the place:
+  cell, hour, weather, light, named things around (JIP GetRefs). `signature()` says when a fresh (vision) look is due.
+- The packet (npc_packet / npc_mind) is rebuilt on it: You / Where / You see / You sense / What you remember (the
+  perception log) / What you heard. Everyone is "Name [id]" (fixes the same-name mix-up). Live (member settler at site
+  1, a fight 1200-2300 west): packet in 4-5 s, GPT-6 Luna answered in 1.3-2.2 s and stayed inside what it saw.
+- Found and fixed: ids are reused at once, so a new settler inherited an old one's memories. Memories now start at the
+  actor's spawn/adopt (lifecycle `bornAt`). Log: `spikes/B-01-runs/2026-12-05-member-packet.log`.
+- Next: vision layer (model choice and cost first), places named better than "Mojave Wasteland".

@@ -88,7 +88,7 @@ export async function enrich(g: Game, e: LogEntry, b?: AwareActor): Promise<void
 
 /** One entry as a plain line, from the observer's side. */
 export function line(e: LogEntry, withObserver = false): string {
-  const t = new Date(e.at).toLocaleTimeString("en-GB"), who = `${e.targetName ?? "someone"} (${e.target})`;
+  const t = new Date(e.at).toLocaleTimeString("en-GB"), who = `${e.targetName ?? "someone"} [${e.target}]`;
   const head = withObserver ? `${e.observerName ?? e.observer}: ` : "";
   if (e.kind === "saw") {
     const w = e.what ?? {};

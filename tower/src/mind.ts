@@ -10,8 +10,10 @@
 // fills that file in; it is gitignored with the rest of tower/data and never logged or returned.
 
 import * as fs from "node:fs";
-import { type Game, evalNum, evalStr, refExpr, ToolError } from "./tools.ts";
-import { perceive, describe, type Perception } from "./perception.ts";
+import { type Game, evalNum, refExpr, inBatches, ToolError } from "./tools.ts";
+import { actorList } from "./perception.ts";
+import { actorFacts, actorLine, label, placeFacts, placeLine, relation, where, type ActorFacts } from "./describe.ts";
+import { line as memLine, type LogEntry } from "./perception-log.ts";
 import type { WorldLog, WorldEntry } from "./world-events.ts";
 import { line as worldLine } from "./world-events.ts";
 
@@ -21,7 +23,13 @@ export interface Packet {
   place: { cell: string | null; inside: boolean | null };
   hour: number | null;
   weather: string | null;
-  perception: Perception;
+  /** The NPC itself, from the engine (describe.ts). */
+  me: ActorFacts | null;
+  /** Who it sees now (engine detection value > 0) and who it senses without seeing (-20 < value <= 0). */
+  sees: string[];
+  senses: string[];
+  /** Its perception log (what it noticed, saw, lost, heard, saw die), oldest first. */
+  memories: string[];
   heard: string[];      // lines it said or that were said near it, oldest first (world_events)
   text: string;         // the whole packet as plain lines: what a model is given
 }
@@ -42,24 +50,39 @@ export function heardBy(entries: WorldEntry[], ref: string, at: { x: number; y: 
   });
 }
 
-export async function packet(g: Game, ref: string, o: { world?: WorldLog; minutes?: number } = {}): Promise<Packet> {
+/** What one NPC knows right now, in plain words: itself, the place, who it sees and senses (the engine's own
+ *  detection values), its memories (the perception log) and what it heard. Everyone is labelled "Name [id]". */
+export async function packet(g: Game, ref: string, o: { world?: WorldLog; minutes?: number; memory?: (ref: string) => LogEntry[]; memoryLimit?: number } = {}): Promise<Packet> {
   const id = ref.toUpperCase();
-  const p = await perceive(g, id);
-  const [cell, inside, hour, weather] = await Promise.all([
-    evalStr(g, `GetName (${refExpr(id)}.GetParentCell)`).catch(() => null),
-    evalNum(g, `${refExpr(id)}.IsInInterior`).catch(() => null),
-    evalNum(g, "GameHour").catch(() => null),
-    evalStr(g, "GetEditorID (GetCurrentWeather)").catch(() => null),
-  ]);
+  const [me, place] = await Promise.all([actorFacts(g, id).catch(() => null), placeFacts(g, id).catch(() => null)]);
+  const others = (await actorList(g, "GetActorsByProcessingLevel 0", 40).catch(() => [] as string[])).filter((x) => x !== id);
+  const r = refExpr(id);
+  const reads = await inBatches(others, 10, async (o2) => {
+    const e = o2 === "00000014" ? "player" : refExpr(o2);
+    const v = await evalNum(g, `${r}.GetDetectionValue ${e}`).catch(() => null);
+    return { id: o2, v };
+  });
+  const sees: string[] = [], senses: string[] = [];
+  for (const x of reads) {
+    if (x.v === null || x.v <= -20) continue;
+    const f = await actorFacts(g, x.id).catch(() => null);
+    if (!f) continue;
+    if (x.v > 0) sees.push(actorLine(f, me?.pos ?? null, await relation(g, id, x.id)));
+    else senses.push(`someone you can't see, ${where(me?.pos ?? null, f.pos) || "nearby"}`);
+  }
+  const memories = (o.memory?.(id) ?? []).slice(-(o.memoryLimit ?? 15)).map((e) => memLine(e, false));
   const since = Date.now() - (o.minutes ?? 30) * 60_000;
-  const heard = o.world ? heardBy(o.world.entries, id, p.pos, since).map(worldLine) : [];
-  const clock = hour === null ? "?" : `${String(Math.floor(hour)).padStart(2, "0")}:${String(Math.floor((hour % 1) * 60)).padStart(2, "0")}`;
+  const heard = o.world ? heardBy(o.world.entries, id, me?.pos ?? null, since).map(worldLine) : [];
   const text = [
-    `Where: ${cell || "?"}${inside === 1 ? " (inside)" : inside === 0 ? " (outside)" : ""}. Time ${clock}. Weather ${weather || "?"}.`,
-    describe(p),
-    heard.length ? `What it said or heard lately:\n${heard.map((l) => "  " + l).join("\n")}` : "It hasn't said or heard anything lately (that Tower caught).",
-  ].join("\n");
-  return { ref: id, name: p.name, place: { cell: cell || null, inside: inside === null ? null : inside === 1 }, hour, weather: weather || null, perception: p, heard, text };
+    `You: ${me ? actorLine(me) : label(null, id)}.`,
+    `Where: ${place ? placeLine(place) : "?"}.`,
+    sees.length ? `You see:\n${sees.map((l) => "  " + l).join("\n")}` : "You see no one.",
+    senses.length ? `You sense, without seeing:\n${senses.map((l) => "  " + l).join("\n")}` : null,
+    memories.length ? `What you remember (oldest first):\n${memories.map((l) => "  " + l).join("\n")}` : "You remember nothing in particular from the last while.",
+    heard.length ? `What you said or heard lately:\n${heard.map((l) => "  " + l).join("\n")}` : null,
+  ].filter(Boolean).join("\n");
+  return { ref: id, name: me?.name ?? null, place: { cell: place?.cell ?? null, inside: place?.inside ?? null }, hour: place?.hour ?? null,
+    weather: place?.weather ?? null, me, sees, senses, memories, heard, text };
 }
 
 export interface Thought { model: string; thought: string; says: string | null; raw: string; ms: number }
@@ -68,7 +91,8 @@ const SYSTEM = [
   "You are a character in Fallout: New Vegas. You will be given what you perceive and remember right now, as plain lines",
   "written by the game engine's sensors. That is ALL you know: never invent people, places or events that aren't in it.",
   "If you don't detect someone, you don't know they're there. If your record places someone somewhere, that's where you",
-  "believe they are, even if it is out of date. Answer in JSON only: {\"thought\": \"one or two sentences of inner",
+  "believe they are, even if it is out of date. People are labelled \"Name [id]\": the id only tells apart people with the",
+  "same name; never say it out loud. Answer in JSON only: {\"thought\": \"one or two sentences of inner",
   "thought, in your own voice\", \"says\": \"a short line you would say out loud now, or null if you'd stay quiet\"}.",
 ].join(" ");
 
@@ -86,7 +110,7 @@ export async function think(pk: Packet, o: { configFile: string; model?: string;
       model,
       messages: [
         { role: "system", content: SYSTEM },
-        { role: "user", content: `You are ${pk.name ?? "an NPC"}.\n${pk.text}` },
+        { role: "user", content: `You are ${label(pk.name, pk.ref)}.\n${pk.text}` },
       ],
       temperature: 0.7,
       // Reasoning effort (host 2026-12-04: GPT-6 Luna, low). Reasoning tokens count against max_tokens, hence 1500.
