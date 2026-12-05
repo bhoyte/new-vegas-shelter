@@ -214,3 +214,14 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - Context: Tower's free camera was up; the trooper and a Powder Ganger (enemies) were both held 150 apart. The same
   removal ran many times today without a crash. NullOutTargetRef clears other actors' references to the one being
   disabled; why it failed here isn't known.
+
+## 2026-12-05 17:11: crash on the main thread projecting a decal onto a ganger spawned 4 s earlier (recorded)
+- Stack: `BGSDecalManager::AddProjectedDecalRecurse` (0x004a2070, twice) -> `NiAVObject::Update` (0x00a59c60, crash at
+  0x00a59c81). The log names the 3D root (a BSFadeNode) of **FF001323, a Powder Ganger the bench spawned 4.1 s before
+  the crash** (as "stimulus", at the start of a fight). No register or stack value pointed at the reference itself:
+  the path went through its 3D node. Log `spikes/B-01-runs/2026-12-05-crash-decal-newganger.log`.
+- Last commands acknowledged: the perception watcher's reads (GetLOS, GetDetectionValue, GetCombatTarget), all
+  read-only, in the same frame.
+- Decals are blood and bullet marks; the fight had just started. Why projecting one onto this actor failed isn't known.
+- Diagnostics added after: crash_check gives each named runtime ref's lifecycle story and how long before the crash it
+  was spawned (it had only listed the id).

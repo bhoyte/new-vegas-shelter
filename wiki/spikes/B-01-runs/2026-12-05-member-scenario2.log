@@ -1,0 +1,30 @@
+﻿
+Γä╣ tests 85
+Γä╣ pass 85
+Γä╣ fail 0
+tower: stage: connected state=VAULT fps=59.9 boot=a19447fc VaultStage 0.6.1
+Member scenario 2: camera higher (750 back, 650 up, 32 down, fov 40); a second ganger off to the left, which the member may see but the camera likely won't (its look should wait, its engine line should still be there): a member settler watches a trooper and a ganger fight in front of it; people it sees are described from the frame; then its packet and one model call.
+back at -72517, -5511
+exterior overhead: 750 back, 650 up, pitch 32, fov 40, HUD hidden
+camera settled: -72,517,-6,261,9,046 pitch 32.0; the view's middle on the ground: -72,517,-5,067
+members: FF001321
+--- the place
+place:Mojave Wasteland@-18,-2:day: A broad, cracked dirt track runs past a ramshackle wooden structure, with scrub, spiky desert plants, and scattered debris across the dry ground. There’s little cover beyond the structure and sparse brush; warm, dusty sunlight falls over the open scene, giving it a bleak, exposed feel. (2555+64 tokens, 1749 ms; box null; camera null)
+--- vision status
+members: FF001321
+calls 1, off camera 0, not visible 0; tokens 2555 in / 64 out = $0.0003
+  22:11:46 place:Mojave Wasteland@-18,-2:day: A broad, cracked dirt track runs past a ramshackle wooden structure, with scrub, spiky desert plants, and scattered debris across the dry ground. There’s little cover beyond the structure and sparse brush; warm, dusty sunlight falls over the open scene, giving it a bleak, exposed feel.
+--- roles
+  member    FF001321 Goodsprings Settler dead=
+  subject   FF001322 NCR Trooper dead=
+  stimulus  FF001323 Powder Ganger dead=
+  flank     FF001325 Powder Ganger dead=
+--- the member's packet
+the game isn't connected (start it with VaultStage, load a save)
+--- the mind
+the game isn't connected (start it with VaultStage, load a save)
+members: none
+the game isn't connected (start it with VaultStage, load a save)
+done
+
+

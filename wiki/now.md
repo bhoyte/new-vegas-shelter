@@ -570,3 +570,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   the northwest, but I haven't sensed them since." says "Looks like trouble passed through here."
   Vision spend so far $0.0003. Fixed after: a night look of the place was shown in the morning (place looks are now kept
   per part of the day); a look skipped for timing now says so instead of "not in view".
+- 17:11 crash (decal on a just-spawned ganger, engine-facts.md). Before it, the higher camera (750 back, 650 up, 32
+  down, fov 40) gave a good day look of the place. Added: members' looks are retried each watcher read for anyone they
+  still see without one (a sighting while off camera no longer loses its look; the engine line was always there).

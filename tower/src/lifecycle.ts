@@ -87,6 +87,8 @@ export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
   if (!f) return { file: null, text: "no crash logs" };
   const log = fs.readFileSync(path.join(dir, f), "utf8");
   const thread = /Thread: (.+)/.exec(log)?.[1]?.trim() ?? "?";
+  // when the crash logger wrote the file: the crash (its name is local time, which a clock in another zone misreads)
+  const crashAt = fs.statSync(path.join(dir, f)).mtimeMs;
   const top = /\|\s+FalloutNV \((0x[0-9A-F]+)\)/.exec(log)?.[1] ?? "?";
   const events = lc.all();
   const hits = matchCrash(crashValues(log), events);
@@ -95,6 +97,14 @@ export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
     hits.length ? `points into ${hits.length} of our references:` : `no register or stack value points into a reference we made or removed (${events.length} recorded)`,
     ...hits.map((h) => `  ${h.where} = ${h.value}: ${h.ref} +0x${h.offset.toString(16)}; ${h.history.map((e) => `${e.op} ${e.at.slice(11, 19)}`).join(", ")}`),
     ours.length ? `runtime refs (FF...) named in the log: ${[...new Set(ours)].join(", ")}` : "no runtime refs (FF...) named in the log",
+    // a named ref is often reached through its 3D node or process, not the reference itself: give its story by id
+    ...[...new Set(ours)].map((id) => {
+      const hist = events.filter((e) => e.ref === id);
+      if (!hist.length) return `  ${id}: not one of ours`;
+      const born = [...hist].reverse().find((e) => e.op === "spawn" || e.op === "adopt");
+      const age = born && crashAt ? ` (${((crashAt - Date.parse(born.at)) / 1000).toFixed(1)} s before the crash)` : "";
+      return `  ${id}: ${hist.slice(-3).map((e) => `${e.op} ${e.at.slice(11, 23)}${e.role ? ` as ${e.role}` : ""} ${e.base ?? ""}`).join("; ")}${age ? `; last ${born!.op}${age}` : ""}`;
+    }),
     ...(!which ? ["the last commands the game acknowledged (newest last):", ...lastCommands(path.join(gameDir, "Data", "NVSE", "Plugins", "VaultStage"))] : [])];
   return { file: f, thread, top, hits, ours: [...new Set(ours)], text: lines.join("\n") };
 }

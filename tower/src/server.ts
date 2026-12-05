@@ -401,6 +401,15 @@ async function plogTick() {
     plog.add(es);
     // members: a first sighting (or a changed one) gets a look from the stream camera, one call at a time
     for (const e of es) if (e.kind === "saw" && vision.members.has(e.observer)) await vision.onSaw(e.observer, e.target).catch(() => null);
+    // ...and anyone a member still sees but has no look for yet (they were off camera or the camera was busy when first
+    // seen): try one per read, so a high-Perception member's sightings get their looks once the camera catches them
+    if (vision.members.size) {
+      for (const [k, m] of plog.mem) {
+        const [o, t] = k.split(">");
+        if (!vision.members.has(o!) || m.state !== "seen" || vision.lookOf(t!)) continue;
+        if (await vision.onSaw(o!, t!).catch(() => null)) break;
+      }
+    }
     plogWatch.ticks++; plogWatch.last = w.at; plogWatch.err = null;
   } catch (e) { plogWatch.err = (e as Error).message; } finally { plogWatch.busy = false; }
 }
