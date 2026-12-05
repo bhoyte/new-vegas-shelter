@@ -1,0 +1,43 @@
+﻿
+Γä╣ tests 85
+Γä╣ pass 85
+Γä╣ fail 0
+tower: stage: connected state=VAULT fps=59.8 boot=72693e28 VaultStage 0.6.1
+Vision with Tower's free camera (no orbit). Player at site 1 facing north; overhead camera 600 back, 400 up, 25 down.
+back at -72517, -5511
+exterior overhead: 600 back, 400 up, pitch 25, fov 30, HUD hidden
+camera settled: -72,517,-6,111,8,801 heading 0.0 pitch 25.0 field 39.3
+the view's middle meets the ground about 1,073 ahead: -72,517,-5,038
+--- subject FF001321 NCR Trooper at -72,533,-5,020
+actor:FF001321: A lean, average-height figure stands upright with arms relaxed, wearing dusty brown layered armor, a face-covering wrap, a brimmed helmet, trousers, and boots. The outfit looks worn and grimy, and a long rifle is slung over one shoulder. (501+57 tokens, 1199 ms; box {"x":0.3362843897196125,"y":0.0648402616131506,"w":0.2880157397721403,"h":0.5120279818171383}; camera {"pos":{"x":-72517,"y":-6110.945766516908,"z":8800.531287353946},"heading":0,"pitch":25.00020603833742,"fov":39.320120804165086})
+  camera now: camera at -72517, -6111, 8801, heading 0.0, pitch 25.0, field 39.3
+
+{
+ "pos": {
+  "x": -72517,
+  "y": -6110.945766516908,
+  "z": 8800.531287353946
+ },
+ "heading": 0,
+ "pitch": 25.00020603833742,
+ "fov": 39.320120804165086
+}
+--- stimulus FF001322 Powder Ganger at -72,368,-4,980
+actor:FF001322: A slim, bare-armed man wears a dirty, worn tan shirt, dark ragged shorts, and mismatched-looking socks with heavy boots. He stands slightly hunched with one arm bent, holding a small blade at his side. (464+51 tokens, 948 ms; box {"x":0.534235790941124,"y":0.06641835933149909,"w":0.2784420548728546,"h":0.49500809755174147}; camera {"pos":{"x":-72517,"y":-6110.945766516908,"z":8800.531287353946},"heading":0,"pitch":25.00020603833742,"fov":39.320120804165086})
+  camera now: camera at -72517, -6111, 8801, heading 0.0, pitch 25.0, field 39.3
+
+{
+ "pos": {
+  "x": -72517,
+  "y": -6110.945766516908,
+  "z": 8800.531287353946
+ },
+ "heading": 0,
+ "pitch": 25.00020603833742,
+ "fov": 39.320120804165086
+}
+--- status
+calls 2, off camera 0, not visible 0; tokens 965 in / 108 out = $0.0002
+tfc: timeout: no ack (is the game running with VaultStage loaded?)
+
+

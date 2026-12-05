@@ -202,3 +202,15 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   GetName / GetBaseObject on the new ganger, `SetAngle Z 180`, `SetRestrained 1` at 21:11:27.081 UTC; then nothing; the
   heartbeat at 21:11:30.2 showed fps 0, stalled 3045 ms. Heap damage shows up later than its cause, so these are the
   last things that ran, not a cause.
+
+## 2026-12-05 16:32: crash on the main thread while disabling a bench trooper (recorded; first crash the lifecycle log names)
+- Stack: `Main_OnIdle` -> `TESMain_OnIdle_PostThreadsProcess` -> `Script_RunDelayedScriptActionsOnReferences`
+  (0x005aa720, the queue that runs console/script Disable and MarkForDelete after the AI threads) ->
+  `TESObjectREFR::Disable` -> `ProcessLists::NullOutTargetRef(Actor*, bool)` (0x0096f600, crash at 0x0096fc01).
+  Log `spikes/B-01-runs/2026-12-05-crash-disable-nullouttarget.log`.
+- `crash_check`: two stack values point into **FF001321, the NCR Trooper the bench spawned at 21:32:19 and was removing**
+  (+0x0 and +0x94); the log names it (flags DISABLED, TARGETED). Last commands acknowledged: the bench's removal of it,
+  `RemoveAllItems` at 21:32:50.359 and `Disable` at 21:32:50.458; then the heartbeat stalled.
+- Context: Tower's free camera was up; the trooper and a Powder Ganger (enemies) were both held 150 apart. The same
+  removal ran many times today without a crash. NullOutTargetRef clears other actors' references to the one being
+  disabled; why it failed here isn't known.

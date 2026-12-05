@@ -558,3 +558,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - 16:11 crash (main thread, heap free list at end of frame), recorded in engine-facts.md; `crash_check` now also lists
   the last commands the game acknowledged (from VaultStage's files), which it didn't before. Vision now works with any
   camera (Tower's free camera doesn't orbit).
+- 16:32 vision works with Tower's free camera: the frame cut at the projected box, both described right: the trooper
+  ("dusty brown layered armor, a face-covering wrap, a brimmed helmet ... a long rifle slung over one shoulder") and the
+  ganger ("dirty, worn tan shirt ... holding a small blade"). 965 tokens in, 108 out for both: $0.0002. Then a crash
+  while the bench removed the trooper (engine-facts.md); crash_check named our trooper and the last commands.
