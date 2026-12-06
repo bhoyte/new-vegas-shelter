@@ -107,7 +107,13 @@ export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
   const events = lc.all();
   const hits = matchCrash(crashValues(log), events);
   const ours = [...log.matchAll(/FormID: (FF[0-9A-F]{6})/g)].map((m) => m[1]!);
-  const lines = [`${f}: thread ${thread}, top frame ${top}`,
+  // the logger's memory picture (2026-12-06: three heap crashes at site 1 all read "Failed to get stats for heap 0",
+  // the earlier crashes didn't): keep it in view with every check
+  const mem = [/Virtual\s+Usage:\s*([^\n]+)/.exec(log)?.[1]?.trim() && `virtual ${/Virtual\s+Usage:\s*([^\n]+)/.exec(log)![1]!.trim()}`,
+    /Total Pool Memory:\s*([^\n]+)/.exec(log)?.[1] && `pools ${/Total Pool Memory:\s*([^\n]+)/.exec(log)![1]!.trim()}`,
+    /Failed to get stats for heap 0/.test(log) ? "heap 0: no stats (the logger couldn't read it)" : null,
+    /Loaded Cells: (\d+)/.exec(log)?.[1] && `loaded cells ${/Loaded Cells: (\d+)/.exec(log)![1]}`].filter(Boolean).join("; ");
+  const lines = [`${f}: thread ${thread}, top frame ${top}`, ...(mem ? [`memory: ${mem}`] : []),
     hits.length ? `points into ${hits.length} of our references:` : `no register or stack value points into a reference we made or removed (${events.length} recorded)`,
     ...hits.map((h) => `  ${h.where} = ${h.value}: ${h.ref} +0x${h.offset.toString(16)}; ${h.history.map((e) => `${e.op} ${e.at.slice(11, 19)}`).join(", ")}`),
     ours.length ? `runtime refs (FF...) named in the log: ${[...new Set(ours)].join(", ")}` : "no runtime refs (FF...) named in the log",

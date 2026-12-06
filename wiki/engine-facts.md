@@ -314,3 +314,21 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   this heap crash. Spawns elsewhere today (the porch, earlier site-1 runs reached by walking or a short move) ran
   hundreds of times. What differs here is a long teleport just before. To learn from it, the next run waits after the
   teleport until the game reads settled again (the same check as F8's), then places the garrison.
+
+## 2026-12-06 11:57: the heap again, this time with a trooper's rifle and shell-casing models on the stack (recorded)
+- Main thread, 0x00aa9a41 <- 0x00aa9c1c <- 0x00aa9953 <- 0x00aa7b5b <- 0x00aa4136 <- 0x00aa22e2 (the same allocator
+  frames as 10:42 and 11:35) <- 0x00aa1480 <- 0x00a5ecfa ... A `MemoryHeap`; two "Scene Root" nodes holding shell-casing
+  models (357default, 9mm, 10mm, 44magdefault, 45_70default, mm5_56default); a `HighProcess` of an NCR Trooper; a
+  `TESObjectWEAP` Service Rifle; and the extra data of **FF001326, the garrison trooper d5, spawned 17 s before**.
+  Log `spikes/B-01-runs/2026-12-06-crash-heap-trooper-firing.log`.
+- What was happening: siege test, 5th start, on F8. This time the teleport was followed by a settle wait (settled in
+  10 s, nothing in the way), the camera went to option 3, the hold marker and garrison were placed and linked, wave 1
+  (4 gangers) spawned and ran in; the fight started ~3 s later. The crash came ~10 s into the first firefight.
+- The logger's memory picture, the five crashes since yesterday evening: virtual 1.84-1.92 of 4 GiB, pools 60-67 %
+  of 132 MiB, physical ~800 MiB in every one. **"Failed to get stats for heap 0" appears in the three site-1 heap
+  crashes (10:42, 11:35, 11:57) and not in the two before (20:39, 08:57)**; those three also had 35 cells loaded, the
+  two before 25. Observed, not explained.
+- So the settle wait after the teleport didn't stop it here: it got further (into the fight) and fell over in the heap.
+- For reference: the game runs on its own heaps; xNVSE's nvse_config.ini sets DefaultHeapInitialAllocMB = 500 and
+  FileHeapSizeMB = 64; no heap replacer (NVHR) is installed.
+- Diagnostics added after: crash_check prints the logger's memory picture (virtual, pools, heap 0, loaded cells).
