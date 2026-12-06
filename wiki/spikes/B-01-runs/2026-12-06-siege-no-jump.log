@@ -1,0 +1,54 @@
+﻿
+Γä╣ tests 96
+Γä╣ pass 96
+Γä╣ fail 0
+waiting for F8 in the game (the host's go)
+F8 pressed: starting. (the game's own state then: settled: yes; ready key: pressed at 18:06:52
+
+{
+ "settled": true,
+ "ready": true,
+ "readyAt": 1796580412989,
+ "streak": 7,
+ "why": [],
+ "sample": {
+  "at": 1796580414764,
+  "state": "VAULT",
+  "fps": 59.9,
+  "stalledMs": 0,
+  "menuMode": 0,
+  "moving": 0,
+  "controlsOff": 0
+ }
+})
+tower: stage: connected state=VAULT fps=59.9 boot=0142fefb VaultStage 0.6.1
+Siege test 3 (no teleport: the game was loaded from a save at site 1; camera option 3, the hold marker) at site 1 (open flat ground south of Goodsprings): 5 NCR troopers hold the middle; 4 waves of Powder Gangers (4, 6, 9, 12) spawn off camera ~2500 out from three points and run in (travel package to the hold marker; the garrison stays close to it); 45 s lulls; bodies stay; perception watcher, looks and speech off. Measured per wave: time to contact, how long it lasts, who's left, fps. Camera: option 3 (2400 up, 55 down, fov 45).
+speech off: coalesce 2000 ms, cooldown 0 ms, shown 5000 ms, stale after 12000 ms; waiting {}
+the player is at site 1 (0 from its middle): no teleport
+player at site 1, z 8311.11
+garrison: d1=FF001318 d2=FF001319 d3=FF00131A d4=FF00131B d5=FF00131C hold=FF00131D; linked to the hold marker FF00131D
+exterior overhead: 1680 back, 2400 up, pitch 55, fov 45, HUD hidden
+  snap siege-w1-contact -> screenshot game-20261206T180712-siege-w1-contact.jpg
+--- wave 1 (4 gangers): spawned in 3.0 s; contact after 3 s; lasted 6 s; defenders left 5/5; gangers left 0/4; fps min 57.9 mean 59.0; actors placed so far 9
+  snap siege-w1-end -> screenshot game-20261206T180715-siege-w1-end.jpg
+  d1     1,219 from the hold
+  d2       781 from the hold
+  d3     1,049 from the hold
+  d4     1,119 from the hold
+  d5       428 from the hold
+  lull 45 s: fps min 60 mean 60.0
+  snap siege-w2-contact -> screenshot game-20261206T180813-siege-w2-contact.jpg
+  snap siege-w2-fight0 -> screenshot game-20261206T180822-siege-w2-fight0.jpg
+--- wave 2 (6 gangers): spawned in 4.2 s; contact after 3 s; lasted 20 s; defenders left 5/5; gangers left 0/6; fps min 59.9 mean 60.0; actors placed so far 15
+  snap siege-w2-end -> screenshot game-20261206T180830-siege-w2-end.jpg
+  d1     1,232 from the hold
+  d2     2,228 from the hold
+  d3     1,197 from the hold
+  d4     1,425 from the hold
+  d5     2,903 from the hold
+  lull 45 s: fps min 60 mean 60.0
+  snap siege-w3-contact -> screenshot game-20261206T180931-siege-w3-contact.jpg
+  snap siege-w3-fight0 -> screenshot game-20261206T180941-siege-w3-fight0.jpg
+  snap siege-w3-fight1 -> the game isn't connected (start it with VaultStage, load a save)
+--- wave 3 (9 gangers): spawned in 6.5 s; contact after 3 s; lasted 25 s; defenders left 5/5; gangers left 9/9; fps min 59.9 mean 60.0; actors placed so far 24
+  snap siege-w3-end -> the game isn't connected (start it with VaultStage, load a save)

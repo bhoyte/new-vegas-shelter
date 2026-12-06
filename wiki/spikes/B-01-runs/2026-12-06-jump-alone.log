@@ -1,0 +1,27 @@
+﻿Jump test 1 (the jump on its own): the player jumps with SetPos between where it stands now (Doc Mitchell's porch) and site 1, 5 times each way; after each jump it waits until the game reads settled again (5 clean reads in a row) and logs how long that took, what was in the way, and the lowest fps. Nothing is spawned; no camera change.
+waiting for F8 in the game (the host's go)
+F8 pressed: starting (settled: yes; ready key: pressed at 17:51:35
+
+{
+ "settled": true,
+ "ready": true,
+ "readyAt": 1796579495806,
+ "streak": 10,
+ "why": [],
+ "sample": {
+  "at": 1796579497780,
+  "state": "VAULT",
+  "fps": 60,
+  "stalledMs": 0,
+  "menuMode": 0,
+  "moving": 0,
+  "controlsOff": 0
+ }
+})
+start (A): -73,142, 1,319, 8,694; site 1 (B): -72,500, -5,000
+round 1
+round 2
+round 3
+round 4
+round 5
+done (the player is back where it started)

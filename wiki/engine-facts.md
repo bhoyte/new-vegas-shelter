@@ -332,3 +332,27 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - For reference: the game runs on its own heaps; xNVSE's nvse_config.ini sets DefaultHeapInitialAllocMB = 500 and
   FileHeapSizeMB = 64; no heap replacer (NVHR) is installed.
 - Diagnostics added after: crash_check prints the logger's memory picture (virtual, pools, heap 0, loaded cells).
+
+## 2026-12-06 12:35: the heap again, on an AI thread with the audio manager, 1 s after the teleport, nothing spawned (recorded)
+- `[FNV] AI Linear Task Thread 2`, 0x00aaa60a <- 0x00aa9e73 (the same top frames as 10:42 and 11:35) <- 0x00aa9213 <-
+  0x00aa7b33 <- 0x00aa3f90 <- 0x00aea5f7 <- 0x00ae5b82 <- 0x00ae5a10 <- 0x00ad7435 <- 0x00837a0f <- 0x00623ee3. A
+  `MemoryHeap`, `BSAudioManager`, `BSWin32Audio`. Virtual 1.86 of 4 GiB, pools 59 %; heap 0 readable this time (the
+  "no stats" line isn't there). Log `spikes/B-01-runs/2026-12-06-crash-heap-on-teleport.log`.
+- What was happening: the 6th start of the siege test, on F8, **before anything was spawned**: the job's first step
+  (`cam_leap`, to leave the last run's overhead) moved the player from where the save loaded (Doc Mitchell's porch) to
+  site 1 with `SetPos` X/Y/Z, then reset angle, fov, alpha and the fall setting; the F8 notice tile was being injected
+  and shown in the same frames. Crash ~1 s after the move.
+- Four of today's crashes came in the seconds-to-a-minute after the same long `SetPos` jump to site 1 (10:42, 11:35,
+  11:57, 12:35; and the 10:19 hang). This one needed nothing but the jump (and the notice tile). Not explained.
+
+## 2026-12-06 13:09: siege with no teleport reached wave 3; crash on an AI thread in a Young Bighorner's sandbox package (recorded)
+- `[FNV] AI Linear Task Thread 1`, the logger flags a corrupt stack (0x102f002a) above 0x0054daa9 <- 0x00588672 <-
+  0x0046f2dd <- 0x009f560f <- 0x009f48a4 <- 0x0092a6e3 <- 0x008f0bd9 <- 0x00886799 <- 0x0096bea1 <- 0x008c7e74. The
+  stack holds the worldspace and a cell (Mojave Wasteland), `SandBoxActorPackageData`, a `TESPackage`, and a
+  **Young Bighorner** (a wild creature at site 1, not ours): its `HighProcess` and `ActorMover`. crash_check's matches
+  are spawn-marker addresses reused all day. Virtual 1.91 of 4 GiB, pools 67 %, 25 loaded cells, heap 0 readable.
+  Log `spikes/B-01-runs/2026-12-06-crash-siege-wave3.log`.
+- What was happening: siege test 3, loaded from a save made at site 1 (no teleport), F8. Wave 1 (4) and wave 2 (6)
+  fought and died (all 5 troopers alive); wave 3 (9 gangers) was 25 s into its fight, 24 actors placed so far
+  (5 troopers, the hold marker, 10 bodies, 9 gangers). fps 58-60 throughout.
+- Why the bighorner's sandbox package failed isn't known.

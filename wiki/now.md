@@ -620,3 +620,15 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   pop-up open (MenuMode), not crossing a load door, controls not locked, and full-speed frames (55+) on 5 reads in a
   row; plus the ready key (F8, watched by VaultStage like F10/F11; pressing it puts a corner message in the game).
   A test job polls it and starts only when both hold. Jobs no longer start on a new game session by themselves.
+- 2026-12-06 12:53 **jump test 1, the jump alone: no crash** (`B-01-runs/2026-12-06-jump-alone.log`; host at the
+  keyboard, F8). 10 `SetPos` jumps porch <-> site 1, nothing spawned, no camera change, the F8 notice shown at the
+  start. The per-jump lines were lost (a PowerShell function's output went into its return value), but the commands
+  show a jump every 10.4-11 s, i.e. each jump read settled on the first 5 reads (nothing in the way). So the jump on
+  its own, ten times, didn't bring the game down; the crashes after it (10:42, 11:35, 11:57, 12:35) had more going on.
+- 2026-12-06 13:10 **siege test 3, no teleport (loaded from a save at site 1): two full waves and most of a third**
+  (`B-01-runs/2026-12-06-siege-no-jump.log`). Wave 1: 4 gangers, contact 3 s, over in 6 s; wave 2: 6, contact 3 s,
+  20 s; all 5 troopers alive after both; fps 58-60 the whole time. Crash 25 s into wave 3 (9 gangers, 24 actors placed)
+  on an AI thread in a wild Young Bighorner's sandbox package (engine-facts.md). **The garrison doesn't hold:** linked
+  to the hold marker (their own package follows the linked ref) they still ended waves 430-1,220 (wave 1) and
+  780-2,900 (wave 2) from it: they chase. **Waves are too easy and too fast for a show**: 4-6 gangers vs 5 troopers die
+  in 6-20 s. Contact always ~3 s after the run starts (they notice each other from ~2,500).
