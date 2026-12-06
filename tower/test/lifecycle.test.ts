@@ -33,3 +33,19 @@ test("lifecycle: a pointer inside an object we deleted is named, with its histor
   assert.deepEqual(h[0]!.history.map((e) => e.op), ["spawn", "delete"]);
   assert.equal(matchCrash(crashValues(LOG), [{ at: "x", op: "spawn", ref: "FF000001", addr: "60000000" }]).length, 0);
 });
+
+test("crash_check: a hang (the game kept talking long after the newest crash log) is reported as one", async () => {
+  const fs2 = await import("node:fs"), os2 = await import("node:os"), path2 = await import("node:path");
+  const { crashCheck, Lifecycle } = await import("../src/lifecycle.ts");
+  const game = fs2.mkdtempSync(path2.join(os2.tmpdir(), "nv-")), logs = path2.join(game, "Crash Logs"), stage = path2.join(game, "Data", "NVSE", "Plugins", "VaultStage");
+  fs2.mkdirSync(logs, { recursive: true }); fs2.mkdirSync(stage, { recursive: true });
+  const old = path2.join(logs, "CrashLogger.2026-12-06-08-57-35.log");
+  fs2.writeFileSync(old, "Thread: [FNV] Main\n");
+  fs2.utimesSync(old, new Date(Date.now() - 3600_000), new Date(Date.now() - 3600_000));
+  fs2.writeFileSync(path2.join(stage, "vault_events.jsonl"), "");
+  fs2.writeFileSync(path2.join(stage, "VaultStage.log"), "10:19:12.039 script.eval compile EXCEPTION: ar_Size (GetPointInNavMesh 1 2 3 0 600.0)\n");
+  const r = crashCheck(game, new Lifecycle(game));
+  assert.equal(r.file, null);
+  assert.match(r.text, /hung or closed without one/);
+  assert.match(r.text, /compile EXCEPTION/);
+});

@@ -278,3 +278,15 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   settler had just been placed, its spawn marker deleted, and the bench was placing the next marker
   (`player.PlaceAtMe XMarkerHeading`) for the first trooper.
 - Why this animation failed to load on the new settler isn't known.
+
+## 2026-12-06 10:19 (game time): the game hung after a script compile exception (recorded; no crash log)
+- VaultStage.log: `script.eval compile EXCEPTION: ar_Size (GetPointInNavMesh -72500.0 -4750.0 8311.1 0 600.0)`, then
+  nothing: the main loop went silent (heartbeats stopped; Tower: STALLED, loop silent 194 s and counting). The plugin
+  caught the access violation (0xC0000005) inside `CompileExpression`; the frame never finished. No crash log.
+- What was happening: the start of siege test 1 at site 1. The player had just been moved there (SetPos X/Y/Z, then
+  4 s), made invisible (the bench's `player` step), and the bench was snapping the first trooper's spawn point to the
+  navmesh (`GetPointInNavMesh`, the same expression form used for every spawn so far). A job before it (607) was
+  stopped by hand right after the same teleport.
+- Why compiling that expression faulted this time isn't known.
+- Diagnostics added after: crash_check now notices when the game kept talking well after the newest crash log and
+  reports a hang (VaultStage.log's last lines, the last commands) instead of analysing an old crash.

@@ -85,6 +85,20 @@ export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.startsWith("CrashLogger")).sort() : [];
   const f = which ? files.find((x) => x.includes(which)) : files[files.length - 1];
   if (!f) return { file: null, text: "no crash logs" };
+  // A hang leaves no crash log (2026-12-06 10:19: the main loop stopped after a compile exception, and crash_check
+  // analysed a crash from an hour before). If the game kept talking well after the newest log, say so and show what
+  // the plugin wrote last instead.
+  const stageDir = path.join(gameDir, "Data", "NVSE", "Plugins", "VaultStage");
+  if (!which) {
+    const evAt = (() => { try { return fs.statSync(path.join(stageDir, "vault_events.jsonl")).mtimeMs; } catch { return 0; } })();
+    const logAt = fs.statSync(path.join(dir, f)).mtimeMs;
+    if (evAt - logAt > 60_000) {
+      const plog = (() => { try { return fs.readFileSync(path.join(stageDir, "VaultStage.log"), "utf8").trim().split("\n").slice(-8); } catch { return [] as string[]; } })();
+      return { file: null, text: [`no crash log since the game last talked to us (the newest, ${f}, is ${Math.round((evAt - logAt) / 60000)} min older): it hung or closed without one`,
+        "VaultStage.log, last lines (game-local time):", ...plog.map((l) => "  " + l),
+        "the last commands the game acknowledged (newest last):", ...lastCommands(stageDir)].join("\n") };
+    }
+  }
   const log = fs.readFileSync(path.join(dir, f), "utf8");
   const thread = /Thread: (.+)/.exec(log)?.[1]?.trim() ?? "?";
   // when the crash logger wrote the file: the crash (its name is local time, which a clock in another zone misreads)
@@ -105,6 +119,6 @@ export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
       const age = born && crashAt ? ` (${((crashAt - Date.parse(born.at)) / 1000).toFixed(1)} s before the crash)` : "";
       return `  ${id}: ${hist.slice(-3).map((e) => `${e.op} ${e.at.slice(11, 23)}${e.role ? ` as ${e.role}` : ""} ${e.base ?? ""}`).join("; ")}${age ? `; last ${born!.op}${age}` : ""}`;
     }),
-    ...(!which ? ["the last commands the game acknowledged (newest last):", ...lastCommands(path.join(gameDir, "Data", "NVSE", "Plugins", "VaultStage"))] : [])];
+    ...(!which ? ["the last commands the game acknowledged (newest last):", ...lastCommands(stageDir)] : [])];
   return { file: f, thread, top, hits, ours: [...new Set(ours)], text: lines.join("\n") };
 }
