@@ -650,3 +650,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   move). Site 2 = -52,224, 136,192 (south-east of Brooks Tumbleweed Ranch), the best open place on the map by its
   filter. Experiment 2 (`tools/jobs/hold-exp2.ps1`) is set for there: all five troopers on guard packages, each linked
   to its own post marker; d1-d3 the 512/400 package, d4-d5 the 1024/128 one.
+- 2026-12-06 16:13 **experiment 2 ran twice at once and hung the game** (engine-facts.md 16:13; our mistake: a stop
+  file with the wrong name). One F8 now starts one job (`game_settled {claim}`). The first 60 s of the second copy
+  are usable data only up to 3 s (the posts were then replaced). Next: rerun experiment 2 once, from the host's save
+  after the "leave Goodsprings" prompt, `player_goto` to site 2 first.

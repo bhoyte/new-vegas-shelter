@@ -281,12 +281,13 @@ export function buildTools(d: Deps): Toolbox {
     },
     {
       name: "game_settled", title: "Has the game settled (and is the host ready)?", scope: "host", readOnly: true,
-      input: { type: "object", properties: { readySince: { type: "number", description: "Epoch ms: count the host's ready key only if pressed after this (a job passes its own start)" } }, additionalProperties: false },
+      input: { type: "object", properties: { readySince: { type: "number", description: "Epoch ms: count the host's ready key only if pressed after this (a job passes its own start)" }, claim: { type: "boolean", description: "Take the press: ready is true for the first job that claims a given press, false for any other" } }, additionalProperties: false },
       description: "One read of the game's state: a save loaded and running, no menu or pop-up open (MenuMode), not crossing a load door, controls not locked, and the frame rate steady at full speed for the last 5 reads in a row (reads close together). Also whether the host pressed the ready key (F8) in the game. A waiting job polls this every couple of seconds: F8 starts its test at once (the host has judged the game settled); a test Tower starts on its own waits for settled instead. Reads nothing from the game while it's loading.",
       run: async (a) => {
         if (!d.settle) throw new ToolError("settle isn't wired in");
         const v = await d.settle.read(), since = Number(a.readySince ?? 0), ra = d.settle.readyAt;
-        const ready = ra !== null && ra >= since;
+        let ready = ra !== null && ra >= since;
+        if (ready && a.claim) { if (d.settle.claimedAt === ra) ready = false; else d.settle.claimedAt = ra; }
         return { text: `settled: ${v.settled ? "yes" : "no"}${v.why.length ? ` (${v.why.join("; ")})` : ""}; ready key: ${ready ? `pressed at ${new Date(ra!).toISOString().slice(11, 19)}` : "not pressed yet"}`,
           data: { settled: v.settled, ready, readyAt: ra, streak: v.streak, why: v.why, sample: v.sample } as any };
       },

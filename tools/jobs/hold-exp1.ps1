@@ -10,7 +10,7 @@ function Roles { (Tool 'bench_roster' @{}).data.roles }
 "Holding ground, experiment 1 (wiki/holding-ground.md), at the site ${SX}, ${SY}: read the engine's own settings, then watch which package each trooper runs. 5 NCR troopers at posts around the hold marker, linked to it (their own package follows the linked ref); d1 and d2 also get the vanilla guard post package DefaultGuardLinkedRef512StayAtEdLoc400 by AddScriptPackage. 60 s with no enemy (does the guard package stay?), then 6 Powder Gangers run in from the north; every 2 s: each trooper's package, in combat or not, distance from its post and from the hold. Overhead view 3."
 "waiting for F8 in the game (the host's go)"
 $since = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-for ($i = 0; $i -lt 1800; $i++) { $r = Tool 'game_settled' @{ readySince = $since }; if ($r.data.ready) { break }; Start-Sleep 2 }
+for ($i = 0; $i -lt 1800; $i++) { $r = Tool 'game_settled' @{ readySince = $since; claim = $true }; if ($r.data.ready) { break }; Start-Sleep 2 }
 if (-not $r.data.ready) { "no F8 within an hour: not starting"; exit 0 }
 "F8 pressed: starting"
 $px = Num 'player.GetPos X'; $py = Num 'player.GetPos Y'

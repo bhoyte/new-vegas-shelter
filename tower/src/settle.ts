@@ -47,6 +47,9 @@ export function verdict(samples: SettleSample[], need = SETTLE_READS): { settled
 export class Settle {
   samples: SettleSample[] = [];
   readyAt: number | null = null;
+  /** The F8 press a job has already taken (game_settled claim): one press starts one test (2026-12-06: two waiting
+   *  copies of a job both started on one F8 and replaced each other's actors mid-fight; the game hung). */
+  claimedAt: number | null = null;
   /** When a job last asked (a test is waiting if it asked in the last few seconds). */
   askedAt = 0;
   waiting() { return Date.now() - this.askedAt < 10_000; }

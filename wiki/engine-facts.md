@@ -393,3 +393,18 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - **This one has a mechanism we can see**: an AI package whose target (the linked ref) was deleted out from under it,
   on the thread that runs packages, with that actor on the stack. Fix to the bench's own path, not a redesign: clear
   removes actors before markers, and a ref is unlinked from anything linked to it before it is deleted.
+
+## 2026-12-06 16:13: hang, ours: two copies of a test ran at once and replaced each other's actors mid-fight (recorded)
+- No crash log; the main loop stalled and never came back. VaultStage caught an access violation (0xC0000005) in the
+  last command it ran, `FF001339.RemoveAllItems`: a Powder Ganger in the middle of a fight being deleted.
+- **Cause, ours:** job 644 (experiment 2) was meant to be stopped but wasn't (the stop file was named
+  `644-hold-exp2.ps1.stop`; the runner wants `644-hold-exp2.stop`), so it and its replacement 649 both waited for F8
+  and both started on the one press. The bench's `spawn` replaces a role that already exists (delete the old, place
+  the new), so the second copy's garrison deleted the first's 5 s after it was placed (the troopers the host saw
+  patrolling were the second set), and the second copy's wave deleted the first's six gangers one by one while they
+  were fighting. The hang came on the sixth. Logs: `spikes/B-01-runs/2026-12-06-hold-exp2-double*.log`,
+  ref-lifecycle.jsonl 21:12:02-21:13:32.
+- What it teaches about the engine: deleting (RemoveAllItems / Disable / MarkForDelete) an actor that is in combat,
+  with others targeting it, five times passed and the sixth hung the game. Our clean-up only deletes after a fight.
+- Fixes: `game_settled` takes `claim`: one F8 press starts one job (the first to claim it); the hold jobs claim. Stop
+  files are `<job name without .ps1>.stop`.
