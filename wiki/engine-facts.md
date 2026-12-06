@@ -428,3 +428,21 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   from the same FF counter, and a freed marker's id came back as d4's combat package. It now lists FF ids under
   "Current Package:" as run-time packages, apart from references.
 - Gap: we only see the heap when it has already failed. Nothing tells us when it went bad.
+
+## 2026-12-06 18:25: the heap watch dated the damage: heap 0 went bad while the garrison was being placed (recorded)
+- First run with VaultStage 0.6.2's heap watch (heap 0's full stats every 5 s, the CrashLogger call). Healthy checks
+  all session: ~105-130 of 500 MiB used, ~95k blocks, 4.7-5.7 ms a check. The plugin's dump of the walk's code
+  (0x00aaa0e0: `55 8b ec 83 ec 24 89 4d e0 8b 45 e0 05 d8 20 00 00 50 ff 15 5c f0 fd 00` = push ebp; ...; lea of
+  this+0x20d8; call [EnterCriticalSection]) shows the walk takes the heap's lock at +0x20d8: our offset was right and
+  the check can't race the AI threads.
+- **Last good check 23:25:25.606 UTC; first failed check 23:25:30.603** (0xC0000005 inside the walk, lock released),
+  again at 35.618; the game crashed at 23:25:36 on the main thread (top 0x008d08aa), CrashLogger: "Failed to get stats
+  for heap 0". Log `spikes/B-01-runs/2026-12-06-crash-heap-watch-first.log`.
+- **What ran in those 5 s** (experiment 4's garrison, ref-lifecycle.jsonl and the command log): the hold marker and
+  five post markers placed (each with the bench's spawn marker: PlaceAtMe XMarkerHeading, SetPos x3, SetAngle,
+  Disable, MarkForDelete), JIP `GetPointInNavMesh` evaluated 5 times per spawn (8 spawns' worth), the roster reads,
+  then **the first trooper `PlaceAtMe VarNCRTrooper` at ~23:25:30.45, about 150 ms before the failed check**. Nothing
+  else of ours was running (no wave, no fight).
+- So the damage is done in the placing, not in fights or teleports. Which call (the trooper's placement and gear, a
+  marker's delete, the navmesh array evals) is the next question: VaultStage 0.6.2's `mem.trace` checks the heap after
+  every command and every frame and logs the first failure with what passed before it.

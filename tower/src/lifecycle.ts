@@ -77,7 +77,7 @@ export function lastCommands(stageDir: string, n = 15): string[] {
   const mib = (b: number) => (b / 1048576).toFixed(1);
   const heapLine = !heapChecks ? "  heap watch: no checks in the events (VaultStage before 0.6.2?)"
     : `  heap watch: last good check ${heapOk ? `${new Date(heapOk.ts).toISOString().slice(11, 23)} (${mib(heapOk.used)} of ${mib(heapOk.size)} MiB used, ${heapOk.blocks} blocks, ${heapOk.us} us)` : "none"}` +
-      (heapBad && (!heapOk || heapBad.ts > heapOk.ts) ? `; FAILED since ${new Date(heapBad.ts).toISOString().slice(11, 23)} (${heapBad.code})` : "; no failure after it");
+      (heapBad && (!heapOk || heapBad.ts > heapOk.ts) ? `; FAILED since ${new Date(heapBad.ts).toISOString().slice(11, 23)} (${heapBad.code}${heapBad.after ? `, checked after: ${String(heapBad.after).slice(0, 160)}` : ""})` : "; no failure after it");
   const cmds = new Map<string, string>();
   for (const l of tail(path.join(stageDir, "vault_cmd.jsonl"), 1_500_000)) {
     try { const c = JSON.parse(l); cmds.set(`${c.sid}:${c.seq}`, c.cmd === "script.eval" ? `eval ${c.args?.expr}` : c.cmd === "script.run" ? `run ${c.args?.line}` : c.cmd); } catch { /* torn */ }

@@ -43,6 +43,8 @@ export interface Deps {
   lines?: Lines;
   /** Has the game settled, has the host pressed the ready key (settle.ts). */
   settle?: Settle;
+  /** VaultStage 0.6.2 mem.trace: heap 0 checked after every command (and each frame), to find what breaks it. */
+  memTrace?(on: boolean, frames: boolean): Promise<{ ok: boolean; err?: string; data?: unknown }>;
   /** Tower's own map of the Mojave (places.ts) and moving the player on it. */
   places?: { world(): World | null; goto(t: { x: number; y: number; heading?: number }): Promise<{ text: string; data: Record<string, unknown> }> };
   gameUp(): boolean;
@@ -292,6 +294,17 @@ export function buildTools(d: Deps): Toolbox {
           data: { settled: v.settled, ready, readyAt: ra, streak: v.streak, why: v.why, sample: v.sample } as any };
       },
     },
+    game({
+      name: "mem_trace", title: "Trace the game's main heap", scope: "host", readOnly: false,
+      input: { type: "object", properties: { on: { type: "boolean" }, frames: { type: "boolean", description: "Also check at the start of every frame (default true)" } }, required: ["on"], additionalProperties: false },
+      description: "VaultStage 0.6.2: while on, heap 0 (the game's default heap) is checked after every command Tower sends and, with frames, at the start of every frame (~5 ms a check: slow, for diagnostic runs). The first failure is logged in VaultStage.log with the checks that passed just before it, and every check is a mem.heap event (with `after`). Off by default; a game restart turns it off.",
+      run: async (a) => {
+        if (!d.memTrace) throw new ToolError("mem.trace isn't wired in");
+        const r = await d.memTrace(!!a.on, a.frames !== false);
+        if (!r.ok) throw new ToolError(`mem.trace: ${r.err}`);
+        return { text: `mem.trace ${a.on ? "on" : "off"}${a.on ? `, frames ${a.frames !== false ? "on" : "off"}` : ""}`, data: r.data as any };
+      },
+    }),
     {
       name: "map_place", title: "What is at a place on the map", scope: "host", readOnly: true,
       input: { type: "object", properties: { place: { type: "string", description: "A map marker's name (Goodsprings, Brooks Tumbleweed Ranch...)" }, x: { type: "number" }, y: { type: "number" } }, additionalProperties: false },

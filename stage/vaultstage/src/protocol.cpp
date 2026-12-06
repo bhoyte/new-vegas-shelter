@@ -143,6 +143,15 @@ std::vector<std::string> Stage::onCommand(const std::string& line) {
     out.push_back(ack(sid, seq, cmd, true, "", "{\"keys\":" + list + "]}"));
     return out;
   }
+  if (cmd == "mem.trace") {
+    const json::Value* on = args ? args->get("on") : nullptr;
+    const json::Value* fr = args ? args->get("frames") : nullptr;
+    if (!on || on->type != json::Value::Bool) { out.push_back(ack(sid, seq, cmd, false, "args.on (true/false) required")); return out; }
+    memTrace = on->b;
+    memTraceFrames = !fr || fr->type != json::Value::Bool || fr->b;
+    out.push_back(ack(sid, seq, cmd, true, "", std::string("{\"on\":") + (memTrace ? "true" : "false") + ",\"frames\":" + (memTraceFrames ? "true" : "false") + "}"));
+    return out;
+  }
   if (cmd == "script.run" || cmd == "script.eval") {
     bool isRun = cmd == "script.run";
     std::string text = args ? args->getStr(isRun ? "line" : "expr") : "";

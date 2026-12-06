@@ -664,3 +664,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   Addresses cited in plugin.cpp (fnv_decomp units.json / MemoryManager.h / IMemoryHeap.h; yUI-NVSE CrashLogger). Not
   yet seen running: the first game start will show the walk's cost and the code bytes. Old plugin backed up in
   .agent/out/vaultstage-backup-20261206-174808 (`install-vaultstage.ps1 -Undo`).
+- 2026-12-06 18:30 **the heap watch caught it**: heap 0 went bad between 23:25:25.6 and 23:25:30.6 UTC, while
+  experiment 4's garrison was placed, ~150 ms after the first trooper's PlaceAtMe; crash 6 s later (engine-facts.md
+  18:25). Added `mem.trace` (VaultStage 0.6.2 rebuilt, installed; tool `mem_trace`): heap 0 checked after every
+  command and each frame, first failure logged with the checks before it. hold-exp4.ps1 turns it on for its run.

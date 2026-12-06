@@ -151,6 +151,16 @@ int main() {
     CHECK(l.getStr("err") == "loading" && ran.size() == 2);  // refused, not run
   }
 
+  // mem.trace: on/off, frames defaults to true
+  {
+    vs::Stage ms("m", vs::Clock{[&] { return now; }, [&] { return since; }});
+    auto a = ms.onCommand(R"({"sid":"m","seq":1,"cmd":"mem.trace","args":{"on":true,"frames":false}})");
+    CHECK(a.size() == 1 && a[0].find("\"ok\":true") != std::string::npos && ms.memTrace && !ms.memTraceFrames);
+    auto b = ms.onCommand(R"({"sid":"m","seq":2,"cmd":"mem.trace","args":{"on":false}})");
+    CHECK(b.size() == 1 && !ms.memTrace && ms.memTraceFrames);
+    auto c = ms.onCommand(R"({"sid":"m","seq":3,"cmd":"mem.trace","args":{}})");
+    CHECK(c.size() == 1 && c[0].find("\"ok\":false") != std::string::npos);
+  }
   // input.watch: key names validated, stored; replaced by the next call
   {
     CHECK(vs::VirtualKey("F10") == 0x79 && vs::VirtualKey("F1") == 0x70 && vs::VirtualKey("K") == 'K' && vs::VirtualKey("Numpad5") == 0x65);

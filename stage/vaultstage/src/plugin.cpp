@@ -15,6 +15,7 @@
 #include <string>
 
 #include "bridge.h"
+#include "json.h"
 #include "nvse_abi.h"
 #include "protocol.h"
 
@@ -330,15 +331,13 @@ int ReleaseHeapLockIfOurs(void* heap) {
   return released;
 }
 
-// Main thread, inside OnMainGameLoop (g_emitM held).
-void CheckHeap(double now) {
-  static double at = 0;
-  static int badRun = 0;
+// One check of heap 0, timed. Main thread, g_emitM held. Pushes a mem.heap event (with `after` when tracing) and keeps
+// the run of failures; logs the first failure of a run and the recovery.
+int g_heapBadRun = 0;
+bool HeapCheckNow(const std::string& after) {
   static bool codeDumped = false;
-  if (now - at < kHeapEverySec) return;
-  at = now;
   void* heap = HeapAt(0);
-  if (!heap) { if (!badRun++) g_bridge.log("heap watch: no heap 0 (a heap replacer?)"); return; }
+  if (!heap) { if (!g_heapBadRun++) g_bridge.log("heap watch: no heap 0 (a heap replacer?)"); return true; }
   if (!codeDumped) {  // the function as the game runs it (the exe on disk is encrypted): kept to check it against the decomp
     codeDumped = true;
     unsigned char b[64] = {};
@@ -360,23 +359,51 @@ void CheckHeap(double now) {
   g_inHeapCheck = false;
   QueryPerformanceCounter(&z);
   long long us = (z.QuadPart - a.QuadPart) * 1000000 / g_qpf.QuadPart;
+  std::string tail = after.empty() ? "" : ",\"after\":" + json::quote(after);
   if (rc == 0) {
-    if (badRun) g_bridge.log("heap watch: heap 0 readable again after " + std::to_string(badRun) + " failed check(s)");
-    badRun = 0;
+    if (g_heapBadRun) g_bridge.log("heap watch: heap 0 readable again after " + std::to_string(g_heapBadRun) + " failed check(s)");
+    g_heapBadRun = 0;
     g_bridge.pushEvent(g_stage->event("mem.heap", "\"heap\":0,\"ok\":true,\"used\":" + std::to_string(s.usedInBlocks) +
                                                       ",\"size\":" + std::to_string(s.size) + ",\"committed\":" + std::to_string(s.committed) +
                                                       ",\"blocks\":" + std::to_string(s.numBlocks) + ",\"free_blocks\":" + std::to_string(s.numFreeBlocks) +
-                                                      ",\"largest_free\":" + std::to_string(s.largestFree) + ",\"us\":" + std::to_string(us)));
-  } else {
-    int released = ReleaseHeapLockIfOurs(heap);
-    badRun++;
-    char code[16];
-    snprintf(code, sizeof code, "0x%08X", (unsigned)rc);
-    g_bridge.log(std::string("heap watch: heap 0 stats FAILED (") + code + ") after " + std::to_string(us) + " us, failure " +
-                 std::to_string(badRun) + " in a row" + (released ? ", released its lock " + std::to_string(released) + "x" : ""));
-    g_bridge.pushEvent(g_stage->event("mem.heap", std::string("\"heap\":0,\"ok\":false,\"code\":\"") + code + "\",\"run\":" +
-                                                      std::to_string(badRun) + ",\"released\":" + std::to_string(released) + ",\"us\":" + std::to_string(us)));
+                                                      ",\"largest_free\":" + std::to_string(s.largestFree) + ",\"us\":" + std::to_string(us) + tail));
+    return true;
   }
+  int released = ReleaseHeapLockIfOurs(heap);
+  g_heapBadRun++;
+  char code[16];
+  snprintf(code, sizeof code, "0x%08X", (unsigned)rc);
+  if (g_heapBadRun == 1)
+    g_bridge.log(std::string("heap watch: heap 0 stats FAILED (") + code + ") after " + std::to_string(us) + " us" +
+                 (after.empty() ? "" : ", checked after: " + after) + (released ? ", released its lock " + std::to_string(released) + "x" : ""));
+  g_bridge.pushEvent(g_stage->event("mem.heap", std::string("\"heap\":0,\"ok\":false,\"code\":\"") + code + "\",\"run\":" +
+                                                    std::to_string(g_heapBadRun) + ",\"released\":" + std::to_string(released) + ",\"us\":" + std::to_string(us) + tail));
+  return false;
+}
+
+// mem.trace: the last checks that passed, so the first failure can say what came between.
+std::vector<std::string> g_traceRing;
+bool g_traceFailed = false;
+void TraceCheck(const std::string& after) {
+  if (g_traceFailed) return;  // found it: stop paying for checks until mem.trace is turned on again
+  bool ok = HeapCheckNow(after);
+  if (ok) {
+    g_traceRing.push_back(after);
+    if (g_traceRing.size() > 12) g_traceRing.erase(g_traceRing.begin());
+    return;
+  }
+  g_traceFailed = true;
+  std::string list;
+  for (auto& l : g_traceRing) list += "\n    ok after: " + l;
+  g_bridge.log("mem.trace: heap 0 first failed checked after: " + after + "\n  the checks before it (oldest first):" + list);
+}
+
+// Main thread, inside OnMainGameLoop (g_emitM held): the every-5-s watch.
+void CheckHeap(double now) {
+  static double at = 0;
+  if (now - at < kHeapEverySec) return;
+  at = now;
+  HeapCheckNow("");
 }
 
 // Main thread, inside OnMainGameLoop (g_emitM held): write the queued world events.
@@ -421,9 +448,16 @@ void OnMainGameLoop() {
     g_helloSent = true;
     g_bridge.pushEvent(g_stage->hello());
   }
+  static bool tracing = false;
+  if (g_stage->memTrace && !tracing) { g_traceRing.clear(); g_traceFailed = false; g_bridge.log("mem.trace on"); }
+  if (!g_stage->memTrace && tracing) g_bridge.log("mem.trace off");
+  tracing = g_stage->memTrace;
+  if (tracing && g_stage->memTraceFrames) TraceCheck("frame start (the game's own work since the last check)");
   std::string line;
-  for (int k = 0; k < kMaxCommandsPerFrame && g_bridge.popCommand(line); k++)
+  for (int k = 0; k < kMaxCommandsPerFrame && g_bridge.popCommand(line); k++) {
     for (auto& e : g_stage->onCommand(line)) g_bridge.pushEvent(std::move(e));
+    if (g_stage->memTrace) TraceCheck(line.size() > 300 ? line.substr(0, 300) : line);
+  }
   ScanNoises();
   DrainWorld();
   // Watched keys (input.watch): report a press (up -> down) while the game is the front window. Win32 only, no game memory.

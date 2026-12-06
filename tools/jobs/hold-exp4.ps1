@@ -7,7 +7,7 @@ function RefX($hex) { "(BuildRef 255 $([Convert]::ToInt32($hex.Substring(2),16))
 # The site (2026-12-06: moved from site 1 to Tower's best open place, south-east of Brooks Tumbleweed Ranch)
 $SX = -52224; $SY = 136192
 function Roles { (Tool 'bench_roster' @{}).data.roles }
-"Holding ground, experiment 4 (wiki/holding-ground.md), at the site ${SX}, ${SY}: attackers that push. The garrison as in exp 2 (own posts; d1-d3 guard 400, d4-d5 guard 128). 20 s quiet, then 6 Powder Gangers from 2,500 north, linked to the hold and given DefaultPatrolDuringCombatWeaponDrawnRun (patrol to the linked ref, Continue During Combat, always run) instead of exp 2's travel package (no Continue During Combat; that wave lasted 5 s). Every 2 s: troopers as before, plus each ganger's package and distance from the hold. Overhead view 3."
+"Holding ground, experiment 4 (wiki/holding-ground.md), at the site ${SX}, ${SY}: attackers that push. The garrison as in exp 2 (own posts; d1-d3 guard 400, d4-d5 guard 128). 20 s quiet, then 6 Powder Gangers from 2,500 north, linked to the hold and given DefaultPatrolDuringCombatWeaponDrawnRun (patrol to the linked ref, Continue During Combat, always run) instead of exp 2's travel package (no Continue During Combat; that wave lasted 5 s). Every 2 s: troopers as before, plus each ganger's package and distance from the hold. Overhead view 3. mem.trace on for the whole run (heap 0 checked after every command and each frame)."
 "waiting for F8 in the game (the host's go)"
 $since = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 for ($i = 0; $i -lt 1800; $i++) { $r = Tool 'game_settled' @{ readySince = $since; claim = $true }; if ($r.data.ready) { break }; Start-Sleep 2 }
@@ -16,6 +16,7 @@ if (-not $r.data.ready) { "no F8 within an hour: not starting"; exit 0 }
 $px = Num 'player.GetPos X'; $py = Num 'player.GetPos Y'
 $off = [math]::Sqrt(($px - $SX) * ($px - $SX) + ($py - $SY) * ($py - $SY))
 if ($off -gt 400) { "the player is {0:N0} from the site ($SX, $SY): not starting (player_goto x=$SX y=$SY)" -f $off; exit 0 }
+(Tool 'mem_trace' @{ on = $true; frames = $true }).text
 "--- A. the engine's settings (read only)"
 foreach ($g in 'iAINumberActorsComplexScene','iNumberActorsInCombatPlayer','fCombatGuardRadiusMult','fCombatGuardRadiusMin','fGuardPackageAttackRadiusMult','fCombatGuardFollowBufferDistance','fCombatRadiusMinMult','fCombatFollowRadiusMult','fCombatFollowRadiusMin','fCombatLocationTargetRadiusMin','fCombatTargetLostRemoveDistance','fCombatSearchExteriorMaxRadius') { "  {0} = {1}" -f $g, (Ev "GetNumericGameSetting $g") }
 "  CSNCRTrooper combat radius (trait 12) = " + (Ev 'GetCombatStyleTraitNumeric CSNCRTrooper 12')
@@ -79,4 +80,5 @@ while (((Get-Date) - $t0).TotalSeconds -lt 150) {
 "--- E. clean-up"
 BenchRun 'hold4-clear' @( @{ do='clear' } ) 600 | Out-Null
 (Tool 'cam_leap' @{}).text.Split("`n")[0]
+(Tool 'mem_trace' @{ on = $false }).text
 "done"
