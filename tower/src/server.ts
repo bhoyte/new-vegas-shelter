@@ -551,7 +551,7 @@ link.on("event", (e: StageEvent) => {
   if (e.ev === "input.key" && String(e.key) === readyKey()) {
     settle.readyAt = Date.now();
     alert("info", `ready key ${e.key} pressed in the game`);
-    runLine(`MessageEx "Tower: ready. A waiting test starts once the game has settled."`).catch(() => {});
+    lines.notice("Tower: ready. A waiting test starts once the game has settled.").catch((er) => alert("warn", `ready notice: ${(er as Error).message}`));
   }
   if (e.ev === "input.key" && String(e.key) === camMarkKey()) {
     camMark(`hotkey ${e.key}`).catch((err) => alert("warn", `camera mark: ${(err as Error).message}`));

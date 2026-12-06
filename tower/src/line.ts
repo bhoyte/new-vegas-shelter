@@ -80,6 +80,21 @@ export class Lines {
     return `at ${p.x.toFixed(0)},${p.y.toFixed(0)} of ${this.ui!.w.toFixed(0)}x${this.ui!.h.toFixed(0)}`;
   }
 
+  /** A notice from Tower at the top middle of the screen for `ms` (the ready key's confirmation: the game's own corner
+   *  message didn't show for the host, 2026-12-06). The same kind of HUD tile as the spoken lines. */
+  async notice(text: string, ms = 4000): Promise<void> {
+    const id = "NOTICE";
+    await this.ensure(id);
+    const path = `HUDMainMenu/${this.tile(id)}`;
+    await this.run(`SetUIString "${path}/string" "${this.esc(text)}"`);
+    await this.run(`SetUIFloat "${path}/x" ${(this.ui!.w / 2).toFixed(1)}`);
+    await this.run(`SetUIFloat "${path}/y" ${(this.ui!.h * 0.12).toFixed(1)}`);
+    await this.run(`SetUIFloat "${path}/visible" 1`);
+    const old = this.up.get(id); if (old) clearTimeout(old.timer);
+    const timer = setTimeout(() => { this.up.delete(id); this.run(`SetUIFloat "${path}/visible" 0`).catch(() => {}); }, ms);
+    this.up.set(id, { until: Date.now() + ms, timer });
+  }
+
   /** Lines off while vision takes a frame (the model mustn't read them), back on after if they're still due. */
   async whileHidden<T>(fn: () => Promise<T>): Promise<T> {
     const showing = [...this.up.keys()];
