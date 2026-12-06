@@ -300,3 +300,17 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   placed the first trooper; the last commands were that trooper's `PlaceAtMe` and its spawn marker's `Disable`.
 - The host's point (2026-12-06): tests that start the instant the game is up don't give it, or the host, a chance to
   settle (pop-ups not cleared). Not shown to be the cause; it can't help. Jobs no longer start on a new session.
+
+## 2026-12-06 11:35: the same heap crash, the second trooper, right after the teleport to site 1 (recorded)
+- Main thread, the same frames as 10:42 (top 0x00aaa60a, 0x00aa9e73, 0x00aaa6bd, ... 0x00aa22e2), then 0x00c45c4b,
+  0x00c45a9e; a `MemoryHeap`, a `BSCullingProcess`, the `Sun`, `NiDX9Renderer`, the "WorldRoot Camera", the scene
+  graph, the PlayerCharacter. No ref of ours named or matched. Log `spikes/B-01-runs/2026-12-06-crash-heap-second-trooper.log`.
+- What was happening: siege test 1 started on the host's F8 with the game settled (5+ steady reads, no menu). The job
+  moved the player from Doc Mitchell's porch to site 1 (~6,500 units, `SetPos` X/Y/Z), waited 4 s, made the player
+  invisible, and placed the garrison. The first trooper was up; the last commands were the second trooper's
+  `PlaceAtMe` and its marker's `Disable`. The host saw a trooper's weapon appear in mid-air with no body, then the crash.
+- **Observed, not explained:** the three tries of this test all failed in its first seconds, at the same point (the
+  teleport, then the first or second trooper): 10:19 hang compiling the first trooper's navmesh check, 10:42 and 11:35
+  this heap crash. Spawns elsewhere today (the porch, earlier site-1 runs reached by walking or a short move) ran
+  hundreds of times. What differs here is a long teleport just before. To learn from it, the next run waits after the
+  teleport until the game reads settled again (the same check as F8's), then places the garrison.
