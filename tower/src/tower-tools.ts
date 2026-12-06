@@ -13,6 +13,8 @@ import { readInputs, readSettings, explain, detect, radius, type Settings } from
 import { awareness, awarenessText } from "./awareness.ts";
 import { line as memLine, type LogEntry } from "./perception-log.ts";
 import { type Vision, spend } from "./vision.ts";
+import type { Speech } from "./speech.ts";
+import type { Lines } from "./line.ts";
 
 export interface Deps {
   game: Game;
@@ -34,6 +36,9 @@ export interface Deps {
   /** Member NPCs' vision (vision.ts) and the cached looks the packet uses. */
   vision?: Vision;
   looks?: { actor(ref: string): string | null; place(key: string): string | null };
+  /** When members speak (speech.ts) and their lines above their heads (line.ts). */
+  speech?: Speech;
+  lines?: Lines;
   gameUp(): boolean;
   stage(): Record<string, unknown>;
   brief(): string;
@@ -250,6 +255,43 @@ export function buildTools(d: Deps): Toolbox {
         return { text: `members: ${[...d.vision.members].join(", ") || "none"}`, data: { members: [...d.vision.members] } as any };
       },
     },
+    {
+      name: "npc_speech", title: "When members speak: settings and what happened", scope: "host", readOnly: false,
+      input: { type: "object", properties: {
+        on: { type: "boolean" }, coalesceMs: { type: "number" }, cooldownMs: { type: "number" }, showMs: { type: "number" }, staleMs: { type: "number" },
+        limit: { type: "number", default: 40 } }, additionalProperties: false },
+      description: "Members speak when something happens (a death they saw, being addressed, the first shot of a burst they heard, a face they see for the first time); cues within coalesceMs are answered together, a member waits cooldownMs between lines, old cues go stale. Shows the settings (and changes any given), cues waiting, and the latest cues and lines: what fired, with which cues, what was said, where it showed.",
+      run: async (a) => {
+        if (!d.speech) throw new ToolError("speech isn't wired in");
+        for (const k of ["coalesceMs", "cooldownMs", "showMs", "staleMs"] as const) if (Number.isFinite(Number(a[k]))) d.speech.s[k] = Math.max(0, Number(a[k]));
+        if (typeof a.on === "boolean") d.speech.s.on = a.on;
+        const st = d.speech.status(), n = Math.min(300, Math.max(1, Number(a.limit ?? 40)));
+        const rec = d.speech.recent.slice(-n).map((r) => r.event === "cue" || r.event === "stale" ? `${r.at.slice(11, 19)} ${r.ref} ${r.event} ${r.cue!.kind}: ${r.cue!.text}`
+          : r.event === "fired" ? `${r.at.slice(11, 19)} ${r.ref} FIRED on ${r.cues!.map((c) => c.kind).join("+")} -> ${r.says ? `says "${r.says}" (${r.shown})` : "stays quiet"}; thinks: ${r.thought} (${r.ms} ms)`
+          : `${r.at.slice(11, 19)} ${r.ref} error: ${r.err}`);
+        const s = st.settings;
+        return { text: [`speech ${s.on ? "on" : "off"}: coalesce ${s.coalesceMs} ms, cooldown ${s.cooldownMs} ms, shown ${s.showMs} ms, stale after ${s.staleMs} ms; waiting ${JSON.stringify(st.waiting)}`, ...rec].join("\n"), data: { ...st, recent: d.speech.recent.slice(-n) } as any };
+      },
+    },
+    {
+      name: "npc_address", title: "Speak to a member NPC", scope: "host", readOnly: false,
+      input: { type: "object", properties: { ref: { type: "string" }, from: { type: "string", default: "a stranger" }, text: { type: "string" } }, required: ["ref", "text"], additionalProperties: false },
+      description: "Someone (a chatter later; the host or a test now) says something to a member NPC: an 'addressed' cue, answered with the member's next line (npc_speech shows it).",
+      run: async (a) => {
+        if (!d.speech) throw new ToolError("speech isn't wired in");
+        d.speech.address(String(a.ref), String(a.from ?? "a stranger"), String(a.text));
+        return { text: `cue queued for ${String(a.ref).toUpperCase()}` };
+      },
+    },
+    game({
+      name: "npc_line", title: "Show a line above an NPC's head", scope: "host", readOnly: false,
+      input: { type: "object", properties: { ref: { type: "string" }, text: { type: "string" }, secs: { type: "number", default: 5 } }, required: ["ref", "text"], additionalProperties: false },
+      description: "Puts a line of text above an NPC's head in the game, placed once from the camera where it stands now, for a few seconds (the HUD text tile members speak with). For testing the display.",
+      run: async (a) => {
+        if (!d.lines) throw new ToolError("lines aren't wired in");
+        return { text: await d.lines.show(String(a.ref), String(a.text), Math.max(500, Number(a.secs ?? 5) * 1000)) };
+      },
+    }),
     {
       name: "vision_status", title: "What the vision layer has seen and spent", scope: "host", readOnly: true, input: NO_ARGS,
       description: "Members, every cached look (who or which place, when, tokens), calls made, skips (off camera / not visible), the spend at GPT-6 Luna prices, and the last error.",

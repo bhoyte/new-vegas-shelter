@@ -1,0 +1,188 @@
+﻿
+Γä╣ tests 89
+Γä╣ pass 89
+Γä╣ fail 0
+tower: stage: connected state=VAULT fps=59.9 boot=8eb5edef VaultStage 0.6.1
+Member speaks: from where the player stands (Doc Mitchell's porch, facing the house), overhead camera with only the vanilla HUD hidden; a member settler; a trooper and a ganger held in front 12 s (new faces), then they fight 25 s (shots, a death); then someone speaks to the member. Every cue and line is logged; screenshots catch the lines.
+player at -73,163,1,312,8,699 heading 253
+exterior overhead: 750 back, 650 up, pitch 32, fov 40, HUD hidden
+HUD override now: 0
+camera settled: -72,446,1,532,9,379 heading 253.0 pitch 32.0; view middle -73,486,1,213
+speech on: coalesce 2000 ms, cooldown 20000 ms, shown 5000 ms, stale after 12000 ms; waiting {}
+members: FF00131E
+--- display check
+at 530,528 of 1707x960
+  snap line-test -> screenshot game-20261206T001928-line-test.jpg
+--- the place
+place:Mojave Wasteland@-18,0:day: Weathered wooden buildings with patched shingle roofs cluster around a raised porch and dark doorway; the ground is dusty and rocky, with sparse dry grass and a low fence by the path. The porch posts and overhanging roof offer a little cover, while strong golden sunlight washes the scene and gives the quiet, worn settlement a still, exposed feel. (2550+74 tokens, 1791 ms; box null; camera null)
+  snap held0 -> screenshot game-20261206T001950-held0.jpg
+  snap held1 -> screenshot game-20261206T001954-held1.jpg
+  snap held2 -> screenshot game-20261206T001957-held2.jpg
+  snap held3 -> screenshot game-20261206T002001-held3.jpg
+  snap fight0 -> screenshot game-20261206T002005-fight0.jpg
+  snap fight1 -> screenshot game-20261206T002009-fight1.jpg
+  snap fight2 -> screenshot game-20261206T002013-fight2.jpg
+  snap fight3 -> screenshot game-20261206T002017-fight3.jpg
+  snap fight4 -> screenshot game-20261206T002020-fight4.jpg
+  snap fight5 -> screenshot game-20261206T002024-fight5.jpg
+  snap fight6 -> screenshot game-20261206T002028-fight6.jpg
+  snap fight7 -> screenshot game-20261206T002032-fight7.jpg
+  snap fight8 -> screenshot game-20261206T002036-fight8.jpg
+--- roles
+  member    FF00131E Goodsprings Settler dead=False
+  subject   FF00131F NCR Trooper dead=False
+  stimulus  FF001320 Powder Ganger dead=True
+cue queued for FF00131E
+  snap addressed0 -> screenshot game-20261206T002051-addressed0.jpg
+  snap addressed1 -> screenshot game-20261206T002053-addressed1.jpg
+  snap addressed2 -> screenshot game-20261206T002056-addressed2.jpg
+  snap addressed3 -> screenshot game-20261206T002059-addressed3.jpg
+--- speech
+speech on: coalesce 2000 ms, cooldown 20000 ms, shown 5000 ms, stale after 12000 ms; waiting {}
+00:19:52 FF00131E cue new_face: 19:19:52 saw Powder Ganger [FF001320] 214 away to the north-west: carrying a Single Shotgun, wearing Powder Gang Simple Outfit, fighting NCR Trooper
+00:19:55 FF00131E FIRED on new_face -> says "Powder Ganger and an NCR trooper are fighting nearby!" (off screen (logged, not shown)); thinks: That Powder Ganger was fighting an NCR trooper not far off. I’d better keep my head down. (1193 ms)
+00:20:12 FF00131E cue shot: 19:20:12 heard Powder Ganger [FF001320] fire a Single Shotgun 682 away to the north-west
+00:20:13 FF00131E cue shot: 19:20:13 heard NCR Trooper [FF00131F] fire a Service Rifle 693 away to the north-west
+00:20:21 FF00131E cue shot: 19:20:21 heard NCR Trooper [FF00131F] fire a Service Rifle 696 away to the north-west
+00:20:23 FF00131E cue death: 19:20:23 saw Powder Ganger [FF001320] die 621 away to the north-west, killed by NCR Trooper
+00:20:15 FF00131E FIRED on shot+shot -> says "Gunfire's still coming from the northwest!" (off screen (logged, not shown)); thinks: That gunfire's still coming from the northwest. The Powder Ganger's dead, but I don't know what happened to the trooper. (1171 ms)
+00:20:33 FF00131E stale shot: 19:20:21 heard NCR Trooper [FF00131F] fire a Service Rifle 696 away to the north-west
+00:20:35 FF00131E FIRED on death -> says "The Powder Ganger's down!" (off screen (logged, not shown)); thinks: The NCR trooper killed the Powder Ganger. Best stay alert and keep out of the way. (655 ms)
+00:20:49 FF00131E cue addressed: a stranger walking by said to you: "Hey, you alright over there? What happened?"
+
+{
+ "settings": {
+  "on": true,
+  "coalesceMs": 2000,
+  "cooldownMs": 20000,
+  "showMs": 5000,
+  "staleMs": 12000
+ },
+ "waiting": {},
+ "busy": [
+  "FF00131E"
+ ],
+ "recent": [
+  {
+   "at": "2026-12-06T00:19:52.884Z",
+   "ref": "FF00131E",
+   "event": "cue",
+   "cue": {
+    "kind": "new_face",
+    "text": "19:19:52 saw Powder Ganger [FF001320] 214 away to the north-west: carrying a Single Shotgun, wearing Powder Gang Simple Outfit, fighting NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T00:19:55.309Z",
+   "ref": "FF00131E",
+   "event": "fired",
+   "cues": [
+    {
+     "kind": "new_face",
+     "text": "19:19:52 saw Powder Ganger [FF001320] 214 away to the north-west: carrying a Single Shotgun, wearing Powder Gang Simple Outfit, fighting NCR Trooper"
+    }
+   ],
+   "says": "Powder Ganger and an NCR trooper are fighting nearby!",
+   "thought": "That Powder Ganger was fighting an NCR trooper not far off. I’d better keep my head down.",
+   "shown": "off screen (logged, not shown)",
+   "ms": 1193
+  },
+  {
+   "at": "2026-12-06T00:20:12.135Z",
+   "ref": "FF00131E",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "19:20:12 heard Powder Ganger [FF001320] fire a Single Shotgun 682 away to the north-west"
+   }
+  },
+  {
+   "at": "2026-12-06T00:20:13.334Z",
+   "ref": "FF00131E",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "19:20:13 heard NCR Trooper [FF00131F] fire a Service Rifle 693 away to the north-west"
+   }
+  },
+  {
+   "at": "2026-12-06T00:20:21.834Z",
+   "ref": "FF00131E",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "19:20:21 heard NCR Trooper [FF00131F] fire a Service Rifle 696 away to the north-west"
+   }
+  },
+  {
+   "at": "2026-12-06T00:20:23.567Z",
+   "ref": "FF00131E",
+   "event": "cue",
+   "cue": {
+    "kind": "death",
+    "text": "19:20:23 saw Powder Ganger [FF001320] die 621 away to the north-west, killed by NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T00:20:15.679Z",
+   "ref": "FF00131E",
+   "event": "fired",
+   "cues": [
+    {
+     "kind": "shot",
+     "text": "19:20:12 heard Powder Ganger [FF001320] fire a Single Shotgun 682 away to the north-west"
+    },
+    {
+     "kind": "shot",
+     "text": "19:20:13 heard NCR Trooper [FF00131F] fire a Service Rifle 693 away to the north-west"
+    }
+   ],
+   "says": "Gunfire's still coming from the northwest!",
+   "thought": "That gunfire's still coming from the northwest. The Powder Ganger's dead, but I don't know what happened to the trooper.",
+   "shown": "off screen (logged, not shown)",
+   "ms": 1171
+  },
+  {
+   "at": "2026-12-06T00:20:33.912Z",
+   "ref": "FF00131E",
+   "event": "stale",
+   "cue": {
+    "kind": "shot",
+    "text": "19:20:21 heard NCR Trooper [FF00131F] fire a Service Rifle 696 away to the north-west"
+   }
+  },
+  {
+   "at": "2026-12-06T00:20:35.944Z",
+   "ref": "FF00131E",
+   "event": "fired",
+   "cues": [
+    {
+     "kind": "death",
+     "text": "19:20:23 saw Powder Ganger [FF001320] die 621 away to the north-west, killed by NCR Trooper"
+    }
+   ],
+   "says": "The Powder Ganger's down!",
+   "thought": "The NCR trooper killed the Powder Ganger. Best stay alert and keep out of the way.",
+   "shown": "off screen (logged, not shown)",
+   "ms": 655
+  },
+  {
+   "at": "2026-12-06T00:20:49.107Z",
+   "ref": "FF00131E",
+   "event": "cue",
+   "cue": {
+    "kind": "addressed",
+    "text": "a stranger walking by said to you: \"Hey, you alright over there? What happened?\""
+   }
+  }
+ ]
+}
+--- vision
+members: FF00131E
+calls 2, off camera 2 (last: FF001320: outside the frame (camera at -72446,1532,9379 heading 253 pitch 32; actor at -73070,1726,8682)), not visible 0; tokens 2906 in / 126 out = $0.0004
+members: none
+back at -73163, 1312
+HUD override after: 131071
+done
+
+

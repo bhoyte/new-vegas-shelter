@@ -584,3 +584,8 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   **subtitles above the NPC's head**: spike `spikes/S-03-head-subtitles.md` shows it can be done (HUD tile via JIP,
   vanilla HUD hidden with JohnnyGuitar's override instead of `tm`, placed by `project()`); following a walker needs a
   per-frame follow in the game. 17:45 crash during that spike (engine-facts.md).
+- 19:30 **members speak, lines above their heads** (open item 1; `spikes/S-03-head-subtitles.md`, "Built"): cues
+  (new face, first shot of a burst, death seen, addressed), 2 s coalesce, 20 s per member, priority, stale cues dropped;
+  one model call per line; the line placed once above the head for 5 s; overhead hides only the vanilla HUD now.
+  Two runs on Doc Mitchell's porch: every trigger fired and was logged; lines placed right; the free settler ran out of
+  the frame so its fight lines were off screen. Next: open item 2 (the horde side).

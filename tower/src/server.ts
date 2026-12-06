@@ -31,6 +31,8 @@ import { awareness } from "./awareness.ts";
 import { Witness } from "./witness.ts";
 import { Lifecycle, crashCheck } from "./lifecycle.ts";
 import { Vision } from "./vision.ts";
+import { Lines } from "./line.ts";
+import { Speech } from "./speech.ts";
 import { PerceptionLog, diff as plogDiff, enrich as plogEnrich, line as plogLine } from "./perception-log.ts";
 import { readSettings, type Settings } from "./detect.ts";
 
@@ -118,7 +120,7 @@ function opsSummary() {
 // ---- camera (S-02e): overhead telephoto view and "leap back to the player" --------------------------------
 // Vanilla console only (script.run): tfc and fov. tfc is a toggle and nothing reports whether the free camera is on,
 // so Tower remembers what it set (data/cam.json) and only toggles what it turned on itself.
-interface CamState { mode: "normal" | "overhead"; returnTo: { x: number; y: number; z: number; heading: number } | null; fov: number; hudHidden?: boolean; fallMin?: number; boot?: string; shotFov?: number }
+interface CamState { mode: "normal" | "overhead"; returnTo: { x: number; y: number; z: number; heading: number } | null; fov: number; hudHidden?: boolean; hudPrev?: number; fallMin?: number; boot?: string; shotFov?: number }
 const CAM_FILE = path.join(DATA_DIR, "cam.json");
 const cam: CamState = { mode: "normal", returnTo: null, fov: 75 };
 try { Object.assign(cam, JSON.parse(fs.readFileSync(CAM_FILE, "utf8"))); } catch { /* first run */ }
@@ -156,6 +158,19 @@ async function ceilingAbove(x: number, y: number, z: number): Promise<number | n
   const top = z + RAY_UP;
   const d = await evalNum(`GetP2PRayCastRange ${x.toFixed(1)} ${y.toFixed(1)} ${(z + 10).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)} ${top.toFixed(1)}`);
   return d >= 1 ? top - d - z : null; // the distance from the hit to the far point; nothing hit gives ~0.001 (2026-11-27)
+}
+// The vanilla HUD (health, AP, compass, crosshair) is hidden with JohnnyGuitar's visibility override, not `tm`: `tm`
+// hides every menu, the members' spoken lines included (spike S-03). 131071 = all 17 elements on, the game's normal value.
+async function hideHud() {
+  if (cam.hudHidden) return;
+  cam.hudPrev = await evalNum("GetHUDVisibilityOverride").catch(() => 131071);
+  await runLine("SetHUDVisibilityOverride 0");
+  cam.hudHidden = true; saveCam();
+}
+async function showHud() {
+  if (!cam.hudHidden) return;
+  await runLine(`SetHUDVisibilityOverride ${cam.hudPrev || 131071}`);
+  cam.hudHidden = false; saveCam();
 }
 async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?: number } = {}) {
   if (cam.mode === "overhead") return "already overhead";
@@ -199,7 +214,7 @@ async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?
   await runLine(`player.SetPos Y ${y.toFixed(1)}`);
   await runLine(`player.SetPos Z ${(z + 20).toFixed(1)}`);
   await runLine("player.SetAngle X 0");
-  if (!cam.hudHidden) { await runLine("tm"); cam.hudHidden = true; saveCam(); }
+  await hideHud();
   return `${inside ? "interior" : "exterior"} overhead: ${back} back, ${up} up${ceilNote}, pitch ${pitch}, fov ${fov}, HUD hidden`;
 }
 /** Back to the player: free camera off, player back where it stood, level, default fov. */
@@ -216,7 +231,7 @@ async function camLeap() {
   }
   await runLine("player.SetAngle X 0");
   await runLine(`fov ${cam.fov}`);
-  if (cam.hudHidden) { await runLine("tm"); cam.hudHidden = false; saveCam(); }
+  await showHud();
   await runLine("player.SetActorAlpha 1");
   if (cam.fallMin !== undefined) await runLine(`setgs fJumpFallHeightMin ${cam.fallMin}`);
   for (const av of ["PerceptionCondition", "EnduranceCondition", "LeftAttackCondition", "RightAttackCondition", "LeftMobilityCondition", "RightMobilityCondition"]) await runLine(`player.RestoreAV ${av} 100`);
@@ -255,7 +270,7 @@ async function camPose(p: { x: number; y: number; z: number; heading: number; pi
   await runLine(`player.SetPos Y ${t.y.toFixed(1)}`);
   await runLine(`player.SetPos Z ${(t.z + 20).toFixed(1)}`);
   await runLine("player.SetAngle X 0");
-  if (!cam.hudHidden) { await runLine("tm"); cam.hudHidden = true; saveCam(); }
+  await hideHud();
   return `camera at ${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)}, heading ${p.heading}, pitch ${p.pitch}, fov ${p.fov}`;
 }
 
@@ -430,7 +445,7 @@ function plogSet(o: { on?: boolean; scope?: string; radius?: number; every?: num
 /** Every reference the bench makes or removes, with its address in game memory (lifecycle.ts). */
 const lifecycle = new Lifecycle(DATA_DIR);
 /** Member NPCs' vision (vision.ts): looks described from the stream camera, cached, refreshed on change. */
-const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, shot: (o) => takeShot(o), cameraIsPlayer: () => true, // any camera: the pose is measured (raycasts) for the normal and the free (overhead) camera alike
+const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, shot: (o) => lines.whileHidden(() => takeShot(o)), cameraIsPlayer: () => true, // any camera: the pose is measured (raycasts) for the normal and the free (overhead) camera alike
   // fov: Tower's 75 is the game's 4:3 value; on a 16:9 frame the horizontal field is wider: 2 atan(tan(37.5) * (16/9)/(4/3)) = 91.1
   camPose: async () => { const m = await measureCamera(); const f43 = (cam.mode === "overhead" ? cam.shotFov ?? cam.fov : cam.fov) ?? 75; const fov = (2 * Math.atan(Math.tan((f43 / 2) * Math.PI / 180) * (16 / 9) / (4 / 3)) * 180) / Math.PI;
     return { pos: { x: m.pos[0], y: m.pos[1], z: m.pos[2] }, heading: m.heading, pitch: m.pitch, fov }; },
@@ -442,8 +457,21 @@ const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, sh
     ps.on("error", (err) => resolve({ ok: false, err: String(err) }));
     ps.on("close", () => { try { resolve(JSON.parse(text.trim().split("\n").pop() || "")); } catch { resolve({ ok: false, err: `img-crop: ${text.trim().slice(0, 200)}` }); } });
   }) });
-lifecycle.onAdd = (e) => { if (e.op === "spawn" || e.op === "adopt") vision.forget(e.ref); };
+lifecycle.onAdd = (e) => { if (e.op === "spawn" || e.op === "adopt") { vision.forget(e.ref); speech.forget(e.ref); } };
 const looks = { actor: (r: string) => vision.lookOf(r)?.text ?? null, place: (k: string) => vision.placeLook(k)?.text ?? null };
+/** Members' spoken lines above their heads (line.ts), and when they speak (speech.ts). */
+const lines: Lines = new Lines(game, () => vision.pose(), () => (link.lastHb?.boot as string | undefined) ?? null);
+const speech = new Speech({
+  members: () => vision.members,
+  speak: async (ref, now, said) => {
+    const pk = await packet(game, ref, { world, memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined), looks, said: () => said });
+    const t = await think(pk, { configFile: MIND_CONFIG, now });
+    return { says: t.says, thought: t.thought, ms: t.ms };
+  },
+  show: (ref, text, ms) => lines.show(ref, text, ms),
+}, DATA_DIR);
+plog.onAdd = (es) => speech.feed(es);
+setInterval(() => { if (link.stageAlive) speech.tick().catch(() => {}); }, 500);
 const bench = createBench({
   game, world,
   stageAlive: () => link.stageAlive,
@@ -593,6 +621,8 @@ const tools = buildTools({
   crashCheck: (which) => crashCheck(GAME_DIR, lifecycle, which),
   vision,
   looks,
+  speech,
+  lines,
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
   brief: () => brief(),

@@ -1,0 +1,107 @@
+﻿
+Γä╣ tests 89
+Γä╣ pass 89
+Γä╣ fail 0
+tower: stage: connected state=VAULT fps=60.1 boot=8eb5edef VaultStage 0.6.1
+Member speaks: from where the player stands (Doc Mitchell's porch, facing the house), overhead camera with only the vanilla HUD hidden; a member settler; a trooper and a ganger held in front 12 s (new faces), then they fight 25 s (shots, a death); the member is held in place (restrained) so its lines stay in frame; then someone speaks to the member. Every cue and line is logged; screenshots catch the lines.
+player at -73,163,1,312,8,698 heading 253
+exterior overhead: 750 back, 650 up, pitch 32, fov 40, HUD hidden
+HUD override now: 0
+camera settled: -72,446,1,532,9,374 heading 253.0 pitch 32.0; view middle -73,480,1,215
+speech on: coalesce 2000 ms, cooldown 20000 ms, shown 5000 ms, stale after 12000 ms; waiting {}
+members: FF00131E
+member at -73,061,963,8,716
+--- display check
+at 210,481 of 1707x960
+  snap line-test -> screenshot game-20261206T002324-line-test.jpg
+member at -73,061,963,8,717 after the screenshot
+--- the place
+place:Mojave Wasteland@-18,0:day: Weathered wooden buildings with steep shingled roofs and a covered porch crowd the view; a dark door sits above short steps, flanked by glowing lamps. The ground is dry, uneven dirt and sparse scrub, with porch rails and walls offering scant cover as warm late-day light gives the quiet scene a worn, subdued feel. (2544+70 tokens, 1923 ms; box null; camera null)
+  snap held0 -> screenshot game-20261206T002344-held0.jpg
+  snap held1 -> screenshot game-20261206T002348-held1.jpg
+  snap held2 -> screenshot game-20261206T002352-held2.jpg
+  snap held3 -> screenshot game-20261206T002356-held3.jpg
+  snap fight0 -> screenshot game-20261206T002359-fight0.jpg
+  snap fight1 -> screenshot game-20261206T002401-fight1.jpg
+  snap fight2 -> screenshot game-20261206T002404-fight2.jpg
+  snap fight3 -> screenshot game-20261206T002407-fight3.jpg
+  snap fight4 -> screenshot game-20261206T002410-fight4.jpg
+  snap fight5 -> screenshot game-20261206T002413-fight5.jpg
+  snap fight6 -> screenshot game-20261206T002415-fight6.jpg
+  snap fight7 -> screenshot game-20261206T002418-fight7.jpg
+  snap fight8 -> screenshot game-20261206T002421-fight8.jpg
+  snap fight9 -> screenshot game-20261206T002424-fight9.jpg
+  snap fight10 -> screenshot game-20261206T002427-fight10.jpg
+  snap fight11 -> screenshot game-20261206T002429-fight11.jpg
+  snap fight12 -> screenshot game-20261206T002432-fight12.jpg
+--- roles
+  member    FF00131E Goodsprings Settler dead=False
+  subject   FF00131F NCR Trooper dead=False
+  stimulus  FF001320 Powder Ganger dead=False
+cue queued for FF00131E
+  snap addressed0 -> screenshot game-20261206T002457-addressed0.jpg
+  snap addressed1 -> screenshot game-20261206T002459-addressed1.jpg
+  snap addressed2 -> screenshot game-20261206T002501-addressed2.jpg
+--- speech
+speech on: coalesce 2000 ms, cooldown 20000 ms, shown 5000 ms, stale after 12000 ms; waiting {"FF00131E":1}
+00:24:45 FF00131E cue addressed: a stranger walking by said to you: "Hey, you alright over there? What happened?"
+00:24:48 FF00131E FIRED on addressed -> says "I’m alright. Just keeping to myself." (at 210,480 of 1707x960); thinks: I’m not sure what they think happened. Better keep it simple. (701 ms)
+00:25:00 FF00131E cue shot: 19:25:00 heard NCR Trooper [FF00131F] fire a Service Rifle 667 away to the north
+
+{
+ "settings": {
+  "on": true,
+  "coalesceMs": 2000,
+  "cooldownMs": 20000,
+  "showMs": 5000,
+  "staleMs": 12000
+ },
+ "waiting": {
+  "FF00131E": 1
+ },
+ "busy": [],
+ "recent": [
+  {
+   "at": "2026-12-06T00:24:45.867Z",
+   "ref": "FF00131E",
+   "event": "cue",
+   "cue": {
+    "kind": "addressed",
+    "text": "a stranger walking by said to you: \"Hey, you alright over there? What happened?\""
+   }
+  },
+  {
+   "at": "2026-12-06T00:24:48.108Z",
+   "ref": "FF00131E",
+   "event": "fired",
+   "cues": [
+    {
+     "kind": "addressed",
+     "text": "a stranger walking by said to you: \"Hey, you alright over there? What happened?\""
+    }
+   ],
+   "says": "I’m alright. Just keeping to myself.",
+   "thought": "I’m not sure what they think happened. Better keep it simple.",
+   "shown": "at 210,480 of 1707x960",
+   "ms": 701
+  },
+  {
+   "at": "2026-12-06T00:25:00.842Z",
+   "ref": "FF00131E",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "19:25:00 heard NCR Trooper [FF00131F] fire a Service Rifle 667 away to the north"
+   }
+  }
+ ]
+}
+--- vision
+members: FF00131E
+calls 1, off camera 0, not visible 0; tokens 2544 in / 70 out = $0.0003
+members: none
+back at -73163, 1312
+HUD override after: 131071
+done
+
+

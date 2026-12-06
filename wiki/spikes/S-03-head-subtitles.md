@@ -29,3 +29,23 @@ The host's ask: when a member speaks, show the line above the NPC's head in the 
 ## Crash
 - 17:45, third run, on an AI linear task thread blending a walk animation, our just-released trooper on the stack.
   Recorded in `engine-facts.md`; cause not known.
+
+## Built (2026-12-05 evening): members speak, the line shows above the head (placed once, no following)
+- `speech.ts`: cues from the member's perception log (a face seen for the first time, the first shot of a burst heard,
+  a death seen) and `npc_address` (someone speaks to it). Cues within 2 s are answered together, 20 s per member
+  between lines, the most important cue leads (death > addressed > shot > new face), a cue goes stale after 12 s (a
+  death 24 s). One model call per line: the packet plus "Just now: ...", and the member's own recent lines.
+  Every cue and decision goes to `data/speech.jsonl`; `npc_speech` shows them and changes the settings.
+- `line.ts`: one HUD tile per speaker, placed above the head from the measured camera, up 5 s. Off screen: logged,
+  not shown. Lines are hidden while vision takes a frame. `npc_line` shows a line by hand.
+- The overhead camera hides the vanilla HUD with the override (0, then back to the value it read) instead of `tm`.
+- Run 1 (`B-01-runs/2026-12-05-member-speaks-free.log`, Doc Mitchell's porch): new faces, a shot pair and a death
+  each fired a line ("Powder Ganger and an NCR trooper are fighting nearby!", "Gunfire's still coming from the
+  northwest!", "The Powder Ganger's down!"); a third shot went stale in the cooldown; the death waited the cooldown out
+  (12 s). All three were off screen: the settler ran from the fight out of the frame.
+- Run 2 (`...-held.log`): member held in place. Display check right above its head, clamped at the frame's left edge
+  (`05-line-at-left-edge.jpg`); answered the stranger "I'm alright. Just keeping to myself." above its head
+  (`04-member-answers.jpg`). Held (SetRestrained), the member logged **no sightings** of the fight 300-700 away (it
+  heard a shot): observed once, not yet checked whether restraint stops an NPC's detection.
+- Fixed after: a missing tile reads -999 (not 0), so the first build never injected one and placed lines off the
+  bottom; typographic apostrophes showed as "Iâm" (folded to ASCII now).

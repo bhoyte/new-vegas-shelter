@@ -122,7 +122,10 @@ export class PerceptionLog {
     fs.appendFileSync(this.file, es.map((e) => JSON.stringify(e)).join("\n") + "\n");
     this.recent.push(...es);
     if (this.recent.length > this.keep) this.recent.splice(0, this.recent.length - this.keep);
+    try { this.onAdd?.(es); } catch { /* a listener must not stop the log */ }
   }
+  /** Called with every batch written (speech.ts listens for members' cues). */
+  onAdd?: (es: LogEntry[]) => void;
   /** Entries for one observer (or all), newest last. */
   of(ref?: string, limit = 30, since?: string): LogEntry[] {
     return this.recent.filter((e) => (!ref || e.observer === ref.toUpperCase()) && (!since || e.at > since)).slice(-limit);

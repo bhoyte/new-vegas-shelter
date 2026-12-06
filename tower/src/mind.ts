@@ -55,7 +55,9 @@ export function heardBy(entries: WorldEntry[], ref: string, at: { x: number; y: 
  *  detection values), its memories (the perception log) and what it heard. Everyone is labelled "Name [id]". */
 export async function packet(g: Game, ref: string, o: { world?: WorldLog; minutes?: number; memory?: (ref: string) => LogEntry[]; memoryLimit?: number;
   /** Member NPCs: cached vision descriptions (vision.ts), shown only for people it sees now and for its place. */
-  looks?: { actor(ref: string): string | null; place(key: string): string | null } } = {}): Promise<Packet> {
+  looks?: { actor(ref: string): string | null; place(key: string): string | null };
+  /** Lines this NPC said lately through Tower (speech.ts), so it doesn't repeat itself. */
+  said?: (ref: string) => string[] } = {}): Promise<Packet> {
   const id = ref.toUpperCase();
   const [me, place] = await Promise.all([actorFacts(g, id).catch(() => null), placeFacts(g, id).catch(() => null)]);
   const others = (await actorList(g, "GetActorsByProcessingLevel 0", 40).catch(() => [] as string[])).filter((x) => x !== id);
@@ -75,7 +77,7 @@ export async function packet(g: Game, ref: string, o: { world?: WorldLog; minute
   }
   const memories = (o.memory?.(id) ?? []).slice(-(o.memoryLimit ?? 15)).map((e) => memLine(e, false));
   const since = Date.now() - (o.minutes ?? 30) * 60_000;
-  const heard = o.world ? heardBy(o.world.entries, id, me?.pos ?? null, since).map(worldLine) : [];
+  const heard = [...(o.world ? heardBy(o.world.entries, id, me?.pos ?? null, since).map(worldLine) : []), ...(o.said?.(id) ?? [])];
   const text = [
     `You: ${me ? actorLine(me) : label(null, id)}.`,
     `Where: ${place ? placeLine(place) : "?"}.`,
@@ -101,7 +103,8 @@ const SYSTEM = [
 ].join(" ");
 
 /** The model's take on a packet. `key` and `model` come from tower/data/openrouter.json unless given. */
-export async function think(pk: Packet, o: { configFile: string; model?: string; fetchImpl?: typeof fetch }): Promise<Thought> {
+/** `now`: what just happened, when something started this line (speech.ts); the NPC reacts to it. */
+export async function think(pk: Packet, o: { configFile: string; model?: string; fetchImpl?: typeof fetch; now?: string[] }): Promise<Thought> {
   let cfg: { key?: string; model?: string; reasoning?: string } = {};
   try { cfg = JSON.parse(fs.readFileSync(o.configFile, "utf8")); } catch { /* checked below */ }
   if (!cfg.key) throw new ToolError(`no OpenRouter key: put {"key": "...", "model": "..."} in ${o.configFile} (host only; it stays out of git)`);
@@ -114,7 +117,7 @@ export async function think(pk: Packet, o: { configFile: string; model?: string;
       model,
       messages: [
         { role: "system", content: SYSTEM },
-        { role: "user", content: `You are ${label(pk.name, pk.ref)}.\n${pk.text}` },
+        { role: "user", content: `You are ${label(pk.name, pk.ref)}.\n${pk.text}${o.now?.length ? `\nJust now (react to this; a short line, or null if you would keep quiet):\n${o.now.map((l) => "  " + l).join("\n")}` : ""}` },
       ],
       temperature: 0.7,
       // Reasoning effort (host 2026-12-04: GPT-6 Luna, low). Reasoning tokens count against max_tokens, hence 1500.
