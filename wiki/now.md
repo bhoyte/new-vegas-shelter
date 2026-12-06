@@ -596,3 +596,9 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   3 actors 0.8 s a read (69 commands); 9 actors 4.6 s a read (72 pairs, 271 commands), slowest 11.9 s, 8 reads skipped
   at a 2 s interval. The troopers won; the member died; it spoke once (stayed quiet) and its later cues went stale in
   the cooldown. Spend: one look, $0.0001.
+- 21:00 **watcher trimmed for the horde, run 4 no crash** (`B-01-runs/2026-12-05-horde-run4-trimmed.log`): members get
+  the full read; everyone else the basic one (position, facing, sneaking, combat, dead; the engine's detection value,
+  no line of sight; names cached); the horde doesn't read itself; reads go out in parallel; Tower polls the stage
+  every 25 ms (was 100). 9 actors: **0.35 s a read** (42 pairs, 149 commands; was 4.6 s, 72 pairs, 271), one 6.2 s
+  outlier, 3 reads skipped in 60 s. Game 60 fps (min 51). The member said "Gunfire! Stay back!" above its head, then
+  was killed by the gangers; one look, $0.0002. `spikes/subtitles/06-horde-on-the-porch.jpg`.

@@ -23,3 +23,17 @@ test("awareness: back to back at 1001 both notice (Perception only), formula agr
   assert.equal(w.actors[0]!.noticeReach, 1127);
   assert.match(awarenessText(w), /NCR Trooper \(FF000001\).*Notices: Powder Ganger/);
 });
+
+test("awareness: the basic kit reads no line of sight and fewer actor values; a group doesn't read itself", async () => {
+  const sent: string[] = [];
+  const spy: any = { eval: (e: string) => { sent.push(e); return g.eval(e); }, run: g.run };
+  const three = { ...A, "(BuildRef 255 3)": { ...A["(BuildRef 255 2)"]!, "GetPos X": 50 } };
+  const g3: any = { eval: (e: string) => { sent.push(e); const m = e.match(/^(\(BuildRef 255 3\))\.(.+)$/); if (m && m[2]! in three["(BuildRef 255 3)"]!) return Promise.resolve({ ok: true, data: { type: "number", num: (three["(BuildRef 255 3)"] as any)[m[2]!] } }); return g.eval(e.replace("BuildRef 255 3)", "BuildRef 255 2)")); }, run: g.run };
+  const w = await awareness(g3, { refs: ["FF000001", "FF000002", "FF000003"], tier: (r) => r === "FF000001" ? "full" : "basic", group: (r) => r === "FF000001" ? null : "horde" });
+  assert.deepEqual(w.pairs.map((p) => `${p.from}>${p.to}`).sort(), ["FF000001>FF000002", "FF000001>FF000003", "FF000002>FF000001", "FF000003>FF000001"]);
+  assert.equal(sent.filter((e) => /^\(BuildRef 255 [23]\)\.GetLOS/.test(e)).length, 0);   // basic observers: no line of sight
+  assert.equal(sent.filter((e) => /^\(BuildRef 255 1\)\.GetLOS/.test(e)).length, 2);       // the member reads it
+  assert.equal(sent.some((e) => /^\(BuildRef 255 2\)\.GetAV Perception/.test(e)), false);   // basic: no Perception read
+  assert.equal(w.actors.find((a) => a.ref === "FF000002")!.basic, true);
+  void spy;
+});

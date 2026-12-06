@@ -17,6 +17,8 @@ export interface AwareActor {
   noticeReach: number | null;
   /** In its view cone, a standing target in daylight: how far it sees one. */
   sightReach: number | null;
+  /** Read with the basic kit (readBasic): position, facing, sneaking, combat, dead; the formula's other inputs are defaults. */
+  basic?: boolean;
 }
 export interface AwarePair { from: string; to: string; dist: number; los: boolean; inCone: boolean; formula: number; engine: number | null; state: State; agree: boolean }
 export interface Awareness { at: string; actors: AwareActor[]; pairs: AwarePair[]; cone: number; mismatches: number }
@@ -39,8 +41,38 @@ async function readActor(g: Game, ref: string, s: Settings): Promise<AwareActor 
   };
 }
 
-/** Awareness among `refs` (hex form ids), or among the fully processed actors within `radius` of the player. */
-export async function awareness(g: Game, o: { refs?: string[]; radius?: number; limit?: number; settings?: Settings }): Promise<Awareness> {
+/** Names don't change: one read per actor per Tower run (the basic kit reads a lot of actors every couple of seconds). */
+const names = new Map<string, string | null>();
+async function nameOf(g: Game, ref: string): Promise<string | null> {
+  if (names.has(ref)) return names.get(ref)!;
+  const n = await evalStr(g, `GetName ${HEX(ref)}`).catch(() => null);
+  if (n !== null) names.set(ref, n);
+  return n;
+}
+/** Forget cached names (a spawn reuses an id for someone else). */
+export function forgetName(ref: string) { names.delete(ref.toUpperCase()); }
+
+/** The basic kit (host 2026-12-05: everyone but members): where it is, its facing, sneaking, combat, dead. Perception,
+ *  Sneak, level and light are left at defaults: its pairs use the engine's own detection value, not the formula. */
+async function readBasic(g: Game, ref: string, s: Settings): Promise<AwareActor | null> {
+  const e = HEX(ref), n = (x: string) => evalNum(g, `${e}.${x}`).catch(() => null), readAt = Date.now();
+  const [[x, y, z, h, sneaking, combat, dead], name] = await Promise.all([
+    Promise.all(["GetPos X", "GetPos Y", "GetPos Z", "GetAngle Z", "IsSneaking", "IsInCombat", "GetDead"].map(n)), nameOf(g, ref)]);
+  if (x === null || y === null || z === null || h === null) return null;
+  const ct = combat === 1 ? await evalForm(g, `${e}.GetCombatTarget`).catch(() => null) : null;
+  return {
+    ref, name, readAt, x, y, z, heading: h, perception: 5, level: 1, sneak: 0, sneaking: sneaking === 1, inCombat: combat === 1,
+    combatTarget: ct && !/^0+$/.test(ct.id) ? ct.id.toUpperCase() : null, dead: dead === 1, light: 100, exterior: true, invisible: false, moving: false, running: false,
+    noticeReach: null, sightReach: null, basic: true,
+  };
+}
+
+/** Awareness among `refs` (hex form ids), or among the fully processed actors within `radius` of the player.
+ *  `tier`: who gets the full read (members) and who the basic one (engine detection only, no line-of-sight reads);
+ *  default full for all. `group`: actors in the same non-null group don't read each other (the horde doesn't watch
+ *  itself). Reads go out wide (actors and pairs in parallel): a read's time is mostly round trips to the game. */
+export async function awareness(g: Game, o: { refs?: string[]; radius?: number; limit?: number; settings?: Settings;
+  tier?: (ref: string) => "full" | "basic"; group?: (ref: string) => string | null }): Promise<Awareness> {
   const s = o.settings ?? DEFAULT_SETTINGS, limit = Math.min(16, o.limit ?? 8); // 16: the horde test (5-8 attackers + defenders + a member)
   let refs = (o.refs ?? []).map((r) => r.toUpperCase());
   if (!refs.length) {
@@ -48,17 +80,20 @@ export async function awareness(g: Game, o: { refs?: string[]; radius?: number; 
     const d = await inBatches(all, 12, async (r) => ({ r, d: await evalNum(g, `${refExpr(r)}.GetDistance player`).catch(() => 1e9) }));
     refs = d.filter((x) => x.d <= (o.radius ?? 4000)).sort((a, b) => a.d - b.d).slice(0, limit).map((x) => x.r);
   }
-  const actors = (await inBatches(refs.slice(0, limit), 3, (r) => readActor(g, r, s))).filter((a): a is AwareActor => !!a && !a.dead);
+  const tier = o.tier ?? (() => "full" as const), group = o.group ?? (() => null);
+  const actors = (await inBatches(refs.slice(0, limit), 16, (r) => tier(r) === "basic" ? readBasic(g, r, s) : readActor(g, r, s))).filter((a): a is AwareActor => !!a && !a.dead);
   const pairs: AwarePair[] = [];
-  const ordered = actors.flatMap((a) => actors.filter((b) => b !== a).map((b) => [a, b] as const));
-  const reads = await inBatches(ordered, 12, async ([a, b]) => ({
-    los: await evalNum(g, `${HEX(a.ref)}.GetLOS ${HEX(b.ref)}`).catch(() => null),
-    engine: await evalNum(g, `${HEX(a.ref)}.GetDetectionValue ${HEX(b.ref)}`).catch(() => null),
-  }));
+  const ordered = actors.flatMap((a) => actors.filter((b) => b !== a && !(group(a.ref) !== null && group(a.ref) === group(b.ref))).map((b) => [a, b] as const));
+  const reads = await inBatches(ordered, 32, async ([a, b]) => {
+    const [los, engine] = await Promise.all([
+      a.basic ? Promise.resolve(null) : evalNum(g, `${HEX(a.ref)}.GetLOS ${HEX(b.ref)}`).catch(() => null),
+      evalNum(g, `${HEX(a.ref)}.GetDetectionValue ${HEX(b.ref)}`).catch(() => null)]);
+    return { los, engine };
+  });
   // Movement: IsMoving missed a wandering bighorner (2026-12-03), so also measure it from positions before and after the pair reads.
-  await inBatches(actors, 6, async (a) => {
+  await inBatches(actors, 16, async (a) => {
     const e = HEX(a.ref);
-    const [x2, y2] = [await evalNum(g, `${e}.GetPos X`).catch(() => null), await evalNum(g, `${e}.GetPos Y`).catch(() => null)];
+    const [x2, y2] = await Promise.all([evalNum(g, `${e}.GetPos X`).catch(() => null), evalNum(g, `${e}.GetPos Y`).catch(() => null)]);
     if (x2 === null || y2 === null) return;
     const dt = Math.max(0.05, (Date.now() - a.readAt) / 1000);
     a.speed = Math.round(Math.hypot(x2 - a.x, y2 - a.y) / dt);

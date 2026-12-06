@@ -27,7 +27,7 @@ import { createBench } from "./bench.ts";
 import { packet, think } from "./mind.ts";
 import type { Game } from "./tools.ts";
 import { handleMcp } from "./mcp.ts";
-import { awareness } from "./awareness.ts";
+import { awareness, forgetName } from "./awareness.ts";
 import { Witness } from "./witness.ts";
 import { Lifecycle, crashCheck } from "./lifecycle.ts";
 import { Vision } from "./vision.ts";
@@ -416,7 +416,10 @@ async function plogTick() {
     if (!awareSettings || Date.now() - awareSettings.at > 300_000) awareSettings = { at: Date.now(), s: await readSettings(game) };
     const scope = plogWatch.scope === "auto" ? (bench.roles().length >= 2 ? "roles" : "scene") : plogWatch.scope;
     const counted: Game = { eval: (e) => { plogCmds++; return game.eval(e); }, run: (l) => { plogCmds++; return game.run(l); }, detection: (e) => { plogCmds++; return game.detection!(e); } };
-    const w = await awareness(counted, { refs: scope === "roles" ? bench.roles().map((r) => r.ref) : undefined, radius: plogWatch.radius, limit: plogWatch.limit, settings: awareSettings.s });
+    // Members get the full read, everyone else the basic one (engine detection only); the horde doesn't read itself.
+    const roleOf = new Map(bench.roles().map((r) => [r.ref.toUpperCase(), r.role] as const));
+    const w = await awareness(counted, { refs: scope === "roles" ? bench.roles().map((r) => r.ref) : undefined, radius: plogWatch.radius, limit: plogWatch.limit, settings: awareSettings.s,
+      tier: (r) => vision.members.has(r.toUpperCase()) ? "full" : "basic", group: (r) => /^horde/i.test(roleOf.get(r.toUpperCase()) ?? "") ? "horde" : null });
     plogWatch.cost.actors = w.actors.length; plogWatch.cost.pairs = w.pairs.length;
     const es = plogDiff(plog.mem, w);
     const byRef = new Map(w.actors.map((a) => [a.ref, a] as const));
@@ -468,7 +471,7 @@ const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, sh
     ps.on("error", (err) => resolve({ ok: false, err: String(err) }));
     ps.on("close", () => { try { resolve(JSON.parse(text.trim().split("\n").pop() || "")); } catch { resolve({ ok: false, err: `img-crop: ${text.trim().slice(0, 200)}` }); } });
   }) });
-lifecycle.onAdd = (e) => { if (e.op === "spawn" || e.op === "adopt") { vision.forget(e.ref); speech.forget(e.ref); } };
+lifecycle.onAdd = (e) => { if (e.op === "spawn" || e.op === "adopt") { vision.forget(e.ref); speech.forget(e.ref); forgetName(e.ref); } };
 const looks = { actor: (r: string) => vision.lookOf(r)?.text ?? null, place: (k: string) => vision.placeLook(k)?.text ?? null };
 /** Members' spoken lines above their heads (line.ts), and when they speak (speech.ts). */
 const lines: Lines = new Lines(game, () => vision.pose(), () => (link.lastHb?.boot as string | undefined) ?? null);
@@ -1045,7 +1048,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
 }
 
 // ---- start --------------------------------------------------------------------------------------
-link.start();
+link.start({ pollMs: 25 }); // 25 ms, not 100: a perception read is mostly round trips (horde test 2026-12-05: 4.6 s a read at 9 actors)
 ops.start();
 let lastWindowOpen = 0;
 

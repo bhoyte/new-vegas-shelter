@@ -1,0 +1,644 @@
+﻿
+Γä╣ tests 91
+Γä╣ pass 91
+Γä╣ fail 0
+tower: stage: connected state=VAULT fps=60.1 boot=ee289096 VaultStage 0.6.1
+Horde test run 4, the watcher trimmed (members full, everyone else the engine's detection only, the horde doesn't read itself, reads sent wide, Tower polls the stage every 25 ms): from Doc Mitchell's porch, overhead. Defenders: a member settler (full kit) and two NCR troopers by the porch; then 6 Powder Gangers spawn 1500 out and attack. The horde has basic perception only (the watcher records them; no looks, no model calls, no lines: the game's own barks). Measured: the watcher's read time and game commands per read, reads skipped, the game's fps, what the member noticed and said, the spend.
+player at -73,163,1,312,8,694 heading 253
+exterior overhead: 750 back, 650 up, pitch 32, fov 40, HUD hidden
+HUD override now: 0
+camera settled: -72,446,1,532,9,433 heading 253.0 pitch 32.0; view middle -73,577,1,186
+members: FF00131D
+--- before the horde (3 actors): fps 60 59.9 60.1 60 60
+  watcher on (roles, every 2 s, radius 4000, up to 16 actors); 6 reads: last 175 ms (3 actors, 6 pairs, 45 game commands), slowest 304 ms, mean 235 ms, 0 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "ee289096",
+ "ticks": 6,
+ "last": "2026-12-06T01:58:13.122Z",
+ "err": null,
+ "cost": {
+  "lastMs": 175,
+  "maxMs": 304,
+  "sumMs": 1407,
+  "actors": 3,
+  "pairs": 6,
+  "cmds": 45,
+  "skipped": 0
+ }
+}
+horde of 6 spawned in 4.2 s
+  t+10s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 5 reads: last 349 ms (9 actors, 42 pairs, 149 game commands), slowest 349 ms, mean 312 ms, 2 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "ee289096",
+ "ticks": 5,
+ "last": "2026-12-06T01:58:23.330Z",
+ "err": null,
+ "cost": {
+  "lastMs": 349,
+  "maxMs": 349,
+  "sumMs": 1561,
+  "actors": 9,
+  "pairs": 42,
+  "cmds": 149,
+  "skipped": 2
+ }
+}
+  t+20s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 11 reads: last 473 ms (5 actors, 8 pairs, 96 game commands), slowest 6232 ms, mean 866 ms, 3 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "ee289096",
+ "ticks": 11,
+ "last": "2026-12-06T01:58:41.644Z",
+ "err": null,
+ "cost": {
+  "lastMs": 473,
+  "maxMs": 6232,
+  "sumMs": 9531,
+  "actors": 5,
+  "pairs": 8,
+  "cmds": 96,
+  "skipped": 3
+ }
+}
+  t+30s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 16 reads: last 320 ms (4 actors, 6 pairs, 91 game commands), slowest 6232 ms, mean 676 ms, 3 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "ee289096",
+ "ticks": 16,
+ "last": "2026-12-06T01:58:51.569Z",
+ "err": null,
+ "cost": {
+  "lastMs": 320,
+  "maxMs": 6232,
+  "sumMs": 10820,
+  "actors": 4,
+  "pairs": 6,
+  "cmds": 91,
+  "skipped": 3
+ }
+}
+  t+40s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 22 reads: last 255 ms (4 actors, 6 pairs, 91 game commands), slowest 6232 ms, mean 572 ms, 3 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "ee289096",
+ "ticks": 22,
+ "last": "2026-12-06T01:59:03.567Z",
+ "err": null,
+ "cost": {
+  "lastMs": 255,
+  "maxMs": 6232,
+  "sumMs": 12593,
+  "actors": 4,
+  "pairs": 6,
+  "cmds": 91,
+  "skipped": 3
+ }
+}
+  t+50s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 28 reads: last 347 ms (3 actors, 4 pairs, 86 game commands), slowest 6232 ms, mean 516 ms, 3 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "ee289096",
+ "ticks": 28,
+ "last": "2026-12-06T01:59:15.793Z",
+ "err": null,
+ "cost": {
+  "lastMs": 347,
+  "maxMs": 6232,
+  "sumMs": 14460,
+  "actors": 3,
+  "pairs": 4,
+  "cmds": 86,
+  "skipped": 3
+ }
+}
+--- during the fight (9 actors): fps 60 60 51 60 60 60.2 60 59.9 56.9 60.2 59.9 60.2 59.9 60.2 60 60.1 60.1 60 60.1 60 60 59.9 59.8 60.1 60.2
+  min 51, mean 59.5
+--- roles
+  member  FF00131D Goodsprings Settler dead=True
+  def1    FF00131E NCR Trooper dead=True
+  def2    FF00131F NCR Trooper dead=False
+  horde1  FF001320 Powder Ganger dead=True
+  horde2  FF001321 Powder Ganger dead=True
+  horde3  FF001323 Powder Ganger dead=True
+  horde4  FF001325 Powder Ganger dead=True
+  horde5  FF001326 Powder Ganger dead=False
+  horde6  FF001329 Powder Ganger dead=False
+--- the member's memory (last 25)
+watcher on (roles, every 2 s, radius 4000); 9 entries
+witness: 42 events, 0 while off, 24 same burst, 0 no position, 324 listeners checked, 160 written
+20:58:03 sensed NCR Trooper [FF00131E] 248 away to the north-west, without seeing them
+20:58:03 sensed NCR Trooper [FF00131F] 534 away to the north-west, without seeing them
+20:58:15 sensed Powder Ganger [FF001320] 1231 away to the east, without seeing them
+20:58:17 sensed Powder Ganger [FF001321] 1120 away to the east, without seeing them
+20:58:23 heard NCR Trooper [FF00131E] fire a Service Rifle 201 away to the south-west
+20:58:25 saw Powder Ganger [FF001320] 189 away to the south-east: running, Police Baton drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper
+20:58:25 sensed Powder Ganger [FF001323] 609 away to the east, without seeing them
+20:58:26 heard NCR Trooper [FF00131E] fire a Service Rifle 88 away to the south-east
+20:58:27 heard Powder Ganger [FF001329] fire a Dynamite 1443 away to the north-east
+
+{
+ "watch": {
+  "on": true,
+  "scope": "roles",
+  "radius": 4000,
+  "every": 2,
+  "limit": 16,
+  "boot": "ee289096",
+  "ticks": 28,
+  "last": "2026-12-06T01:59:15.793Z",
+  "err": null,
+  "cost": {
+   "lastMs": 347,
+   "maxMs": 6232,
+   "sumMs": 14460,
+   "actors": 3,
+   "pairs": 4,
+   "cmds": 86,
+   "skipped": 3
+  }
+ },
+ "witness": {
+  "events": 42,
+  "skippedOff": 0,
+  "throttled": 24,
+  "noPlace": 0,
+  "listeners": 324,
+  "written": 160,
+  "lastErr": null,
+  "lastAt": "2026-12-06T01:59:13.961Z"
+ },
+ "entries": [
+  {
+   "at": "2026-12-06T01:58:03.124Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "noticed",
+   "dist": 248,
+   "bearing": "north-west",
+   "pos": {
+    "x": -73386,
+    "y": 1244,
+    "z": 8694
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:03.124Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF00131F",
+   "targetName": "NCR Trooper",
+   "kind": "noticed",
+   "dist": 534,
+   "bearing": "north-west",
+   "pos": {
+    "x": -73473,
+    "y": 1531,
+    "z": 8694
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:15.190Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001320",
+   "targetName": "Powder Ganger",
+   "kind": "noticed",
+   "dist": 1231,
+   "bearing": "east",
+   "pos": {
+    "x": -71981,
+    "y": 1331,
+    "z": 8328
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:17.266Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001321",
+   "targetName": "Powder Ganger",
+   "kind": "noticed",
+   "dist": 1120,
+   "bearing": "east",
+   "pos": {
+    "x": -72085,
+    "y": 1406,
+    "z": 8356
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:23.673Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "heard_shot",
+   "dist": 201,
+   "bearing": "south-west",
+   "pos": {
+    "x": -73258,
+    "y": 1245,
+    "z": 8660
+   },
+   "what": {
+    "weapon": "Service Rifle",
+    "loudness": 50
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:25.380Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001320",
+   "targetName": "Powder Ganger",
+   "kind": "saw",
+   "dist": 189,
+   "bearing": "south-east",
+   "pos": {
+    "x": -72989,
+    "y": 1318,
+    "z": 8697
+   },
+   "what": {
+    "weapon": "Police Baton",
+    "weaponOut": true,
+    "outfit": "Powder Gang Guard Armor",
+    "sneaking": false,
+    "inCombat": true,
+    "fighting": "NCR Trooper",
+    "moving": true,
+    "running": true
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:25.380Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001323",
+   "targetName": "Powder Ganger",
+   "kind": "noticed",
+   "dist": 609,
+   "bearing": "east",
+   "pos": {
+    "x": -72573,
+    "y": 1548,
+    "z": 8570
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:26.874Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "heard_shot",
+   "dist": 88,
+   "bearing": "south-east",
+   "pos": {
+    "x": -73157,
+    "y": 1269,
+    "z": 8691
+   },
+   "what": {
+    "weapon": "Service Rifle",
+    "loudness": 50
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:27.523Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001329",
+   "targetName": "Powder Ganger",
+   "kind": "heard_shot",
+   "dist": 1443,
+   "bearing": "north-east",
+   "pos": {
+    "x": -72118,
+    "y": 2145,
+    "z": 8372
+   },
+   "what": {
+    "weapon": "Dynamite",
+    "loudness": 50
+   }
+  }
+ ]
+}
+--- speech
+speech on: coalesce 2000 ms, cooldown 20000 ms, shown 5000 ms, stale after 12000 ms; waiting {}
+01:58:25 FF00131D FIRED on shot -> says "Gunfire! Stay back!" (at 760,436 of 1707x960); thinks: That rifle fire sounded close enough to worry about. This fighting is getting out of hand. (1916 ms)
+01:58:37 FF00131D stale new_face: 20:58:25 saw Powder Ganger [FF001320] 189 away to the south-east: running, Police Baton drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper
+01:58:39 FF00131D stale shot: 20:58:26 heard NCR Trooper [FF00131E] fire a Service Rifle 88 away to the south-east
+01:58:39 FF00131D stale shot: 20:58:27 heard Powder Ganger [FF001329] fire a Dynamite 1443 away to the north-east
+
+{
+ "settings": {
+  "on": true,
+  "coalesceMs": 2000,
+  "cooldownMs": 20000,
+  "showMs": 5000,
+  "staleMs": 12000
+ },
+ "waiting": {},
+ "busy": [],
+ "recent": [
+  {
+   "at": "2026-12-06T01:58:23.673Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "20:58:23 heard NCR Trooper [FF00131E] fire a Service Rifle 201 away to the south-west"
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:25.380Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "new_face",
+    "text": "20:58:25 saw Powder Ganger [FF001320] 189 away to the south-east: running, Police Baton drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:26.874Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "20:58:26 heard NCR Trooper [FF00131E] fire a Service Rifle 88 away to the south-east"
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:27.523Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "20:58:27 heard Powder Ganger [FF001329] fire a Dynamite 1443 away to the north-east"
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:25.979Z",
+   "ref": "FF00131D",
+   "event": "fired",
+   "cues": [
+    {
+     "kind": "shot",
+     "text": "20:58:23 heard NCR Trooper [FF00131E] fire a Service Rifle 201 away to the south-west"
+    }
+   ],
+   "says": "Gunfire! Stay back!",
+   "thought": "That rifle fire sounded close enough to worry about. This fighting is getting out of hand.",
+   "shown": "at 760,436 of 1707x960",
+   "ms": 1916
+  },
+  {
+   "at": "2026-12-06T01:58:37.629Z",
+   "ref": "FF00131D",
+   "event": "stale",
+   "cue": {
+    "kind": "new_face",
+    "text": "20:58:25 saw Powder Ganger [FF001320] 189 away to the south-east: running, Police Baton drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:39.287Z",
+   "ref": "FF00131D",
+   "event": "stale",
+   "cue": {
+    "kind": "shot",
+    "text": "20:58:26 heard NCR Trooper [FF00131E] fire a Service Rifle 88 away to the south-east"
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:39.901Z",
+   "ref": "FF00131D",
+   "event": "stale",
+   "cue": {
+    "kind": "shot",
+    "text": "20:58:27 heard Powder Ganger [FF001329] fire a Dynamite 1443 away to the north-east"
+   }
+  }
+ ]
+}
+--- vision
+members: FF00131D
+calls 1, off camera 0, not visible 0; tokens 325 in / 254 out = $0.0002
+--- horde perception sample (horde1)
+watcher on (roles, every 2 s, radius 4000); 7 entries
+witness: 42 events, 0 while off, 24 same burst, 0 no position, 324 listeners checked, 160 written
+20:58:15 sensed Goodsprings Settler [FF00131D] 1231 away to the west, without seeing them
+20:58:19 sensed NCR Trooper [FF00131E] 1072 away to the west, without seeing them
+20:58:19 sensed NCR Trooper [FF00131F] 1194 away to the west, without seeing them
+20:58:23 heard NCR Trooper [FF00131E] fire a Service Rifle 392 away to the west
+20:58:25 saw Goodsprings Settler [FF00131D] 189 away to the north-west: wearing Field Hand Outfit
+20:58:26 heard NCR Trooper [FF00131E] fire a Service Rifle 152 away to the south-west
+20:58:27 heard Powder Ganger [FF001329] fire a Dynamite 1222 away to the north-east
+
+{
+ "watch": {
+  "on": true,
+  "scope": "roles",
+  "radius": 4000,
+  "every": 2,
+  "limit": 16,
+  "boot": "ee289096",
+  "ticks": 28,
+  "last": "2026-12-06T01:59:15.793Z",
+  "err": null,
+  "cost": {
+   "lastMs": 347,
+   "maxMs": 6232,
+   "sumMs": 14460,
+   "actors": 3,
+   "pairs": 4,
+   "cmds": 86,
+   "skipped": 3
+  }
+ },
+ "witness": {
+  "events": 42,
+  "skippedOff": 0,
+  "throttled": 24,
+  "noPlace": 0,
+  "listeners": 324,
+  "written": 160,
+  "lastErr": null,
+  "lastAt": "2026-12-06T01:59:13.961Z"
+ },
+ "entries": [
+  {
+   "at": "2026-12-06T01:58:15.190Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131D",
+   "targetName": "Goodsprings Settler",
+   "kind": "noticed",
+   "dist": 1231,
+   "bearing": "west",
+   "pos": {
+    "x": -73153,
+    "y": 1412,
+    "z": 8696
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:19.316Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "noticed",
+   "dist": 1072,
+   "bearing": "west",
+   "pos": {
+    "x": -73383,
+    "y": 1245,
+    "z": 8694
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:19.316Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131F",
+   "targetName": "NCR Trooper",
+   "kind": "noticed",
+   "dist": 1194,
+   "bearing": "west",
+   "pos": {
+    "x": -73473,
+    "y": 1531,
+    "z": 8694
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:23.673Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "heard_shot",
+   "dist": 392,
+   "bearing": "west",
+   "pos": {
+    "x": -73258,
+    "y": 1245,
+    "z": 8660
+   },
+   "what": {
+    "weapon": "Service Rifle",
+    "loudness": 50
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:25.380Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131D",
+   "targetName": "Goodsprings Settler",
+   "kind": "saw",
+   "dist": 189,
+   "bearing": "north-west",
+   "pos": {
+    "x": -73153,
+    "y": 1412,
+    "z": 8696
+   },
+   "what": {
+    "weapon": null,
+    "weaponOut": false,
+    "outfit": "Field Hand Outfit",
+    "sneaking": false,
+    "inCombat": false,
+    "fighting": null,
+    "moving": false,
+    "running": false
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:26.874Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "heard_shot",
+   "dist": 152,
+   "bearing": "south-west",
+   "pos": {
+    "x": -73157,
+    "y": 1269,
+    "z": 8691
+   },
+   "what": {
+    "weapon": "Service Rifle",
+    "loudness": 50
+   }
+  },
+  {
+   "at": "2026-12-06T01:58:27.523Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF001329",
+   "targetName": "Powder Ganger",
+   "kind": "heard_shot",
+   "dist": 1222,
+   "bearing": "north-east",
+   "pos": {
+    "x": -72118,
+    "y": 2145,
+    "z": 8372
+   },
+   "what": {
+    "weapon": "Dynamite",
+    "loudness": 50
+   }
+  }
+ ]
+}
+--- witness
+watcher on (roles, every 2 s, radius 4000); 1 entries
+witness: 42 events, 0 while off, 24 same burst, 0 no position, 324 listeners checked, 160 written
+20:59:15 Powder Ganger: saw NCR Trooper [FF00131F] 418 away to the west: Service Rifle drawn, wearing NCR Bandoleer Armor, fighting Powder Ganger
+members: none
+back at -73163, 1312
+HUD override after: 131071
+done
+
+
