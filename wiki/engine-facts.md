@@ -239,3 +239,18 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - Last commands acknowledged: the perception watcher's reads and the spike's GetPos reads of the two actors, then
   SetUIFloat x/y on the tile, then a GetPos X (the crash came in that frame).
 - Why blending this walk animation failed isn't known.
+
+## 2026-12-05 20:26: crash on the main thread updating the HUD's compass icons while the horde was being spawned (recorded)
+- Main thread, access violation at 0x00a5e378 (called from 0x00a5db3e, 0x00a59c89, 0x00713ea2). `ebx` is the
+  `HUDMainMenu` NiNode (25 children; two show as "(null)"); the stack holds `MenuRoot` and a `compass_npc_icon` node
+  (the compass's group had 10 NPC icons). Log `spikes/B-01-runs/2026-12-05-crash-hud-compass-horde.log`.
+- What was happening: horde test run 1 (`2026-12-05-horde-run1.log`), Doc Mitchell's porch, overhead camera with the
+  vanilla HUD hidden by `SetHUDVisibilityOverride 0` (the compass is hidden, not removed). Three defenders up (a member
+  settler, two troopers; the member's line tile injected into HUDMainMenu earlier in the session); the bench was
+  spawning 6 Powder Gangers one after another. Three were up (FF001325, FF001327, FF00132D, the last ~1 s old); the
+  last command acknowledged was the fourth one's `PlaceAtMe VarPowderGangerAll` on its spawn marker (FF00132C), in
+  the frame of the crash. The perception watcher's
+  reads (GetPos, GetName, GetCombatTarget, GetRefs for the place) were in the same frames.
+- crash_check matched `edx` (0x401d306c) to markers deleted an hour earlier (FF00131C/FF00131D): an address reused
+  since, so not taken as ours. No runtime ref named in the log.
+- Why updating a compass icon failed isn't known.

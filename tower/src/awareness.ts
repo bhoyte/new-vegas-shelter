@@ -41,7 +41,7 @@ async function readActor(g: Game, ref: string, s: Settings): Promise<AwareActor 
 
 /** Awareness among `refs` (hex form ids), or among the fully processed actors within `radius` of the player. */
 export async function awareness(g: Game, o: { refs?: string[]; radius?: number; limit?: number; settings?: Settings }): Promise<Awareness> {
-  const s = o.settings ?? DEFAULT_SETTINGS, limit = Math.min(12, o.limit ?? 8);
+  const s = o.settings ?? DEFAULT_SETTINGS, limit = Math.min(16, o.limit ?? 8); // 16: the horde test (5-8 attackers + defenders + a member)
   let refs = (o.refs ?? []).map((r) => r.toUpperCase());
   if (!refs.length) {
     const all = (await actorList(g, "GetActorsByProcessingLevel 0", 40)).filter((r) => r !== "00000014");

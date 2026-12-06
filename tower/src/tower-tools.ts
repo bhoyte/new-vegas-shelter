@@ -27,7 +27,7 @@ export interface Deps {
   /** The perception log: what each actor noticed, saw and lost track of (perception-log.ts). Optional so tests can leave it out. */
   memory?: {
     of(ref: string | undefined, limit: number, since?: string): LogEntry[];
-    watch(o: { on?: boolean; scope?: string; radius?: number; every?: number }): Record<string, unknown>;
+    watch(o: { on?: boolean; scope?: string; radius?: number; every?: number; limit?: number; resetCost?: boolean }): Record<string, unknown>;
     /** witness.ts counters (events seen, skipped, written, last error) */
     witness?(): Record<string, unknown>;
   };
@@ -346,12 +346,16 @@ export function buildTools(d: Deps): Toolbox {
         on: { type: "boolean" },
         scope: { type: "string", enum: ["auto", "roles", "scene"], description: "auto: the bench roles if there are two or more, else the actors near the player" },
         radius: { type: "number", minimum: 200, maximum: 8000 }, every: { type: "number", minimum: 1, maximum: 30, description: "Seconds between reads" },
+        limit: { type: "number", minimum: 2, maximum: 16, description: "Most actors per read (default 8)" },
+        resetCost: { type: "boolean", description: "Zero the cost counters (read time, commands, skipped reads)" },
       }, additionalProperties: false },
       description: "Turns the perception log's watcher on or off and sets what it reads. Each read runs npc_awareness and writes the changes that held for two reads to the log (npc_memory). Returns the watcher's settings.",
       run: async (a) => {
         if (!d.memory) throw new ToolError("the perception log isn't wired in");
         const w = d.memory.watch(a);
-        return { text: `watcher ${w.on ? `on (${w.scope}, every ${w.every} s, radius ${w.radius})` : "off"}`, data: w as any };
+        const c = (w as any).cost;
+        return { text: `watcher ${w.on ? `on (${w.scope}, every ${w.every} s, radius ${w.radius}, up to ${(w as any).limit} actors)` : "off"}` +
+          (c && w.ticks ? `; ${w.ticks} reads: last ${c.lastMs} ms (${c.actors} actors, ${c.pairs} pairs, ${c.cmds} game commands), slowest ${c.maxMs} ms, mean ${Math.round(c.sumMs / Number(w.ticks))} ms, ${c.skipped} reads skipped (the one before still running)` : ""), data: w as any };
       },
     },
     game({

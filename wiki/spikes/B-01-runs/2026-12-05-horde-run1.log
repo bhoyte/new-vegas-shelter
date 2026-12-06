@@ -1,0 +1,101 @@
+﻿
+Γä╣ tests 90
+Γä╣ pass 90
+Γä╣ fail 0
+tower: stage: connected state=VAULT fps=60 boot=8eb5edef VaultStage 0.6.1
+Horde test (open item 2): from Doc Mitchell's porch, overhead. Defenders: a member settler (full kit) and two NCR troopers by the porch; then 6 Powder Gangers spawn 1500 out and attack. The horde has basic perception only (the watcher records them; no looks, no model calls, no lines: the game's own barks). Measured: the watcher's read time and game commands per read, reads skipped, the game's fps, what the member noticed and said, the spend.
+player at -73,163,1,312,8,698 heading 253
+exterior overhead: 750 back, 650 up, pitch 32, fov 40, HUD hidden
+HUD override now: 0
+camera settled: -72,446,1,532,9,376 heading 253.0 pitch 32.0; view middle -73,484,1,214
+members: FF001320
+--- before the horde (3 actors): fps 60 59.9 60.1 60 60
+  watcher on (roles, every 2 s, radius 4000, up to 16 actors); 7 reads: last 862 ms (3 actors, 6 pairs, 69 game commands), slowest 924 ms, mean 811 ms, 0 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "8eb5edef",
+ "ticks": 7,
+ "last": "2026-12-06T01:26:31.438Z",
+ "err": null,
+ "cost": {
+  "lastMs": 862,
+  "maxMs": 924,
+  "sumMs": 5677,
+  "actors": 3,
+  "pairs": 6,
+  "cmds": 69,
+  "skipped": 0
+ }
+}
+horde of 6 spawned in 16.2 s
+  t+10s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 2 reads: last 1910 ms (4 actors, 12 pairs, 102 game commands), slowest 1910 ms, mean 1345 ms, 11 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "8eb5edef",
+ "ticks": 2,
+ "last": "2026-12-06T01:26:35.950Z",
+ "err": null,
+ "cost": {
+  "lastMs": 1910,
+  "maxMs": 1910,
+  "sumMs": 2690,
+  "actors": 4,
+  "pairs": 12,
+  "cmds": 102,
+  "skipped": 11
+ }
+}
+  t+20s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 2 reads: last 1910 ms (4 actors, 12 pairs, 102 game commands), slowest 1910 ms, mean 1345 ms, 16 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "8eb5edef",
+ "ticks": 2,
+ "last": "2026-12-06T01:26:35.950Z",
+ "err": null,
+ "cost": {
+  "lastMs": 1910,
+  "maxMs": 1910,
+  "sumMs": 2690,
+  "actors": 4,
+  "pairs": 12,
+  "cmds": 102,
+  "skipped": 16
+ }
+}
+  t+30s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 2 reads: last 1910 ms (4 actors, 12 pairs, 102 game commands), slowest 1910 ms, mean 1345 ms, 21 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "8eb5edef",
+ "ticks": 2,
+ "last": "2026-12-06T01:26:35.950Z",
+ "err": null,
+ "cost": {
+  "lastMs": 1910,
+  "maxMs": 1910,
+  "sumMs": 2690,
+  "actors": 4,
+  "pairs": 12,
+  "cmds": 102,
+  "skipped": 21
+ }
+}

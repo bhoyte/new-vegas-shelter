@@ -400,16 +400,24 @@ const plog = new PerceptionLog(DATA_DIR);
 /** What NPCs heard or saw happen (shots, deaths, doors), recorded while the watcher is on. Recording only. */
 const witness = new Witness(game, (es) => plog.add(es), () => plogWatch.on,
   (o, t) => { const m = plog.mem.get(`${o}>${t}`); return !!m && (m.state === "seen" || m.pending === "seen"); });
-const plogWatch = { on: false, scope: "auto" as "auto" | "roles" | "scene", radius: 4000, every: 3, busy: false, boot: null as string | null, ticks: 0, last: null as string | null, err: null as string | null };
+const plogWatch = { on: false, scope: "auto" as "auto" | "roles" | "scene", radius: 4000, every: 3, limit: 8, busy: false, boot: null as string | null, ticks: 0, last: null as string | null, err: null as string | null,
+  /** What a read costs (the horde test, open item 2): how long the last and the slowest read took, actors and pairs read,
+   *  game commands sent, reads skipped because the previous one was still running. */
+  cost: { lastMs: 0, maxMs: 0, sumMs: 0, actors: 0, pairs: 0, cmds: 0, skipped: 0 } };
+let plogCmds = 0;
 async function plogTick() {
+  if (plogWatch.on && plogWatch.busy) plogWatch.cost.skipped++;
   if (!plogWatch.on || plogWatch.busy || !link.stageAlive) return;
   plogWatch.busy = true;
+  const t0 = Date.now(), c0 = plogCmds;
   try {
     const boot = String(link.lastHb?.boot ?? "");
     if (boot && plogWatch.boot !== boot) { plog.resetStates(); plogWatch.boot = boot; } // new game session: new baseline
     if (!awareSettings || Date.now() - awareSettings.at > 300_000) awareSettings = { at: Date.now(), s: await readSettings(game) };
     const scope = plogWatch.scope === "auto" ? (bench.roles().length >= 2 ? "roles" : "scene") : plogWatch.scope;
-    const w = await awareness(game, { refs: scope === "roles" ? bench.roles().map((r) => r.ref) : undefined, radius: plogWatch.radius, settings: awareSettings.s });
+    const counted: Game = { eval: (e) => { plogCmds++; return game.eval(e); }, run: (l) => { plogCmds++; return game.run(l); }, detection: (e) => { plogCmds++; return game.detection!(e); } };
+    const w = await awareness(counted, { refs: scope === "roles" ? bench.roles().map((r) => r.ref) : undefined, radius: plogWatch.radius, limit: plogWatch.limit, settings: awareSettings.s });
+    plogWatch.cost.actors = w.actors.length; plogWatch.cost.pairs = w.pairs.length;
     const es = plogDiff(plog.mem, w);
     const byRef = new Map(w.actors.map((a) => [a.ref, a] as const));
     for (const e of es.filter((x) => x.kind === "saw").slice(0, 8)) await plogEnrich(game, e, byRef.get(e.target)).catch(() => {});
@@ -426,10 +434,13 @@ async function plogTick() {
       }
     }
     plogWatch.ticks++; plogWatch.last = w.at; plogWatch.err = null;
+    const ms = Date.now() - t0; Object.assign(plogWatch.cost, { lastMs: ms, maxMs: Math.max(plogWatch.cost.maxMs, ms), sumMs: plogWatch.cost.sumMs + ms, cmds: plogCmds - c0 });
   } catch (e) { plogWatch.err = (e as Error).message; } finally { plogWatch.busy = false; }
 }
 let plogTimer: NodeJS.Timeout | null = null;
-function plogSet(o: { on?: boolean; scope?: string; radius?: number; every?: number }) {
+function plogSet(o: { on?: boolean; scope?: string; radius?: number; every?: number; limit?: number; resetCost?: boolean }) {
+  if (Number.isFinite(Number(o.limit))) plogWatch.limit = Math.min(16, Math.max(2, Number(o.limit)));
+  if (o.resetCost) Object.assign(plogWatch.cost, { lastMs: 0, maxMs: 0, sumMs: 0, actors: 0, pairs: 0, cmds: 0, skipped: 0 }), plogWatch.ticks = 0;
   const was = `${plogWatch.on}/${plogWatch.every}`;
   if (o.scope === "auto" || o.scope === "roles" || o.scope === "scene") plogWatch.scope = o.scope;
   if (Number.isFinite(Number(o.radius))) plogWatch.radius = Math.min(8000, Math.max(200, Number(o.radius)));
