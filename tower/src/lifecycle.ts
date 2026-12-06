@@ -106,7 +106,11 @@ export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
   const top = /\|\s+FalloutNV \((0x[0-9A-F]+)\)/.exec(log)?.[1] ?? "?";
   const events = lc.all();
   const hits = matchCrash(crashValues(log), events);
-  const ours = [...log.matchAll(/FormID: (FF[0-9A-F]{6})/g)].map((m) => m[1]!);
+  // An FF id under "Current Package:" is a package the engine made at run time (the combat package), not a reference:
+  // the game hands out FF ids to both from one counter, so a freed marker's id can come back as a package
+  // (2026-12-06 16:34: FF00132A was a bench spawn marker and then d4's combat package).
+  const pkgs = new Set([...log.matchAll(/Current Package:\s*\n\s*Full Name:[^\n]*\n\s*FormID: (FF[0-9A-F]{6})/g)].map((m) => m[1]!));
+  const ours = [...log.matchAll(/FormID: (FF[0-9A-F]{6})/g)].map((m) => m[1]!).filter((id) => !pkgs.has(id));
   // the logger's memory picture (2026-12-06: three heap crashes at site 1 all read "Failed to get stats for heap 0",
   // the earlier crashes didn't): keep it in view with every check
   const mem = [/Virtual\s+Usage:\s*([^\n]+)/.exec(log)?.[1]?.trim() && `virtual ${/Virtual\s+Usage:\s*([^\n]+)/.exec(log)![1]!.trim()}`,
@@ -117,6 +121,7 @@ export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
     hits.length ? `points into ${hits.length} of our references:` : `no register or stack value points into a reference we made or removed (${events.length} recorded)`,
     ...hits.map((h) => `  ${h.where} = ${h.value}: ${h.ref} +0x${h.offset.toString(16)}; ${h.history.map((e) => `${e.op} ${e.at.slice(11, 19)}`).join(", ")}`),
     ours.length ? `runtime refs (FF...) named in the log: ${[...new Set(ours)].join(", ")}` : "no runtime refs (FF...) named in the log",
+    ...(pkgs.size ? [`run-time packages (an actor's current package, e.g. combat): ${[...pkgs].join(", ")}`] : []),
     // a named ref is often reached through its 3D node or process, not the reference itself: give its story by id
     ...[...new Set(ours)].map((id) => {
       const hist = events.filter((e) => e.ref === id);

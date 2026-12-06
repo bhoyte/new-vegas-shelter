@@ -408,3 +408,23 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   with others targeting it, five times passed and the sixth hung the game. Our clean-up only deletes after a fight.
 - Fixes: `game_settled` takes `claim`: one F8 press starts one job (the first to claim it); the hold jobs claim. Stop
   files are `<job name without .ps1>.stop`.
+
+## 2026-12-06 16:34: the heap again, on an AI thread, as the wave was placed, at site 2 (recorded)
+- `[FNV] AI Linear Task Thread 1`, 0x00aaa60a <- 0x00aa9e73 <- 0x00aaa6bd (the same allocator frames as 10:42, 11:35,
+  12:35, 14:23) <- 0x00aa9985 <- 0x00aa9c1c <- 0x00aa9953 <- 0x00aa7b5b <- 0x00aa4136 <- 0x00aa22e2 <- 0x00aa1480 <-
+  0x00a40448 <- 0x00cfcc2c <- 0x00a32ff4 <- 0x00a308c9 (animation: an `NiControllerSequence`, a `BSAnimGroupSequence`,
+  `sneakmtturnleft.kf`). On the stack: troopers d4 and d5 (high process, Service Rifle), each with a **run-time
+  current package** (FF00132A, FF00132D: the combat packages the engine makes when they go into combat).
+  Heap 0: "Failed to get stats". Virtual 1.95 of 4 GiB, pools 68 %, **36 loaded cells**.
+  Log `spikes/B-01-runs/2026-12-06-crash-heap-exp4-wave.log`.
+- What was happening: experiment 4 at site 2, the same session as experiment 2's clean run 10 min before (game up
+  866 s, one save load 752 s before, one `player_goto`). Garrison placed and 20 s quiet went fine; the wave of 6
+  gangers was being placed (the 5th spawn: marker placed, moved) and the troopers had just gone into combat.
+- **What this changes:** this is the first heap crash away from site 1, so "site 1" is out as the common thread. The
+  six heap crashes (10:42, 11:35, 11:57, 12:35, 14:23, 16:34) share the main heap's allocator finding its own
+  bookkeeping damaged, at a moment when something new is being loaded (cells after a jump, troopers and their gear,
+  a wave going into combat). The damage was done earlier, by something we can't see from the crash.
+- crash_check read FF00132A as one of our spawn markers: the game gives runtime references and runtime packages ids
+  from the same FF counter, and a freed marker's id came back as d4's combat package. It now lists FF ids under
+  "Current Package:" as run-time packages, apart from references.
+- Gap: we only see the heap when it has already failed. Nothing tells us when it went bad.
