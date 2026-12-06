@@ -9,7 +9,9 @@ import type { Awareness, AwareActor } from "./awareness.ts";
 import type { State } from "./detect.ts";
 
 /** heard_shot, saw_death, heard_door: things an NPC witnessed (witness.ts), recorded only, nobody is moved. */
-export type Kind = "noticed" | "saw" | "lost_sight" | "lost_track" | "heard_shot" | "saw_death" | "heard_door";
+export type Kind = "noticed" | "saw" | "lost_sight" | "lost_track" | "heard_shot" | "saw_death" | "heard_door"
+  /** a member's look of someone was retaken and differs from before (vision.ts): what changed, in the observer's memory */
+  | "saw_change";
 export interface LogEntry {
   at: string;                 // ISO time
   observer: string; observerName: string | null;
@@ -23,7 +25,12 @@ export interface LogEntry {
   /** What the target was doing when seen (filled for "saw"). */
   what?: { weapon?: string | null; weaponOut?: boolean; outfit?: string | null; sneaking?: boolean; inCombat?: boolean; fighting?: string | null; moving?: boolean; running?: boolean;
     /** saw_death: who killed them; heard_door: opened or closed; heard_shot: how loud (the engine's sound level of where it landed) */
-    killer?: string | null; door?: "opened" | "closed"; loudness?: number };
+    killer?: string | null; door?: "opened" | "closed"; loudness?: number;
+    /** heard_shot: the weapon's type (GetWeaponType): 9 launcher, 10 grenade, 11-12 mines, 13 thrown; the place is then
+     *  where it went off (the explosion is what's heard), not where the thrower stood */
+    weaponType?: number;
+    /** saw_change: what's different from the last time (the vision model's words, or the engine's) */
+    change?: string };
 }
 
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
@@ -86,6 +93,12 @@ export async function enrich(g: Game, e: LogEntry, b?: AwareActor): Promise<void
   e.what = { weapon: weapon || null, weaponOut: out === 1, outfit: outfit || null, sneaking: b?.sneaking, inCombat: b?.inCombat, fighting, moving: b?.moving, running: b?.running };
 }
 
+/** "a Service Rifle", "an Assault Carbine", "Dynamite" (sold by the stick: no article). Pure. */
+export function withArticle(name: string): string {
+  if (/^(dynamite|long fuse dynamite|c-4|c4)/i.test(name)) return name;
+  return /^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`;
+}
+
 /** One entry as a plain line, from the observer's side. */
 export function line(e: LogEntry, withObserver = false): string {
   const t = new Date(e.at).toLocaleTimeString("en-GB"), who = `${e.targetName ?? "someone"} [${e.target}]`;
@@ -98,7 +111,15 @@ export function line(e: LogEntry, withObserver = false): string {
     return `${t} ${head}saw ${who} ${e.dist} away to the ${e.bearing}${doing ? `: ${doing}` : ""}`;
   }
   if (e.kind === "lost_sight") return `${t} ${head}lost sight of ${who}; last seen ${e.dist} away to the ${e.bearing}`;
-  if (e.kind === "heard_shot") return `${t} ${head}heard ${who} fire${e.what?.weapon ? ` a ${e.what.weapon}` : ""} ${e.dist} away to the ${e.bearing}`;
+  if (e.kind === "heard_shot") {
+    const wt = e.what?.weaponType, w = e.what?.weapon;
+    if (wt !== undefined && wt >= 9 && wt <= 13) { // explosives: what's heard is the blast, where it went off
+      const how = wt === 9 ? `fired ${w ? withArticle(w) : "a launcher"}` : wt === 11 || wt === 12 ? `set ${w ? withArticle(w) : "a mine"}` : `threw ${w ? withArticle(w) : "something"}`;
+      return `${t} ${head}heard an explosion ${e.dist} away to the ${e.bearing} (${who} ${how})`;
+    }
+    return `${t} ${head}heard ${who} fire${w ? ` ${withArticle(w)}` : ""} ${e.dist} away to the ${e.bearing}`;
+  }
+  if (e.kind === "saw_change") return `${t} ${head}saw that ${who} had changed since last time: ${e.what?.change ?? "they look different"}`;
   if (e.kind === "saw_death") return `${t} ${head}saw ${who} die ${e.dist} away to the ${e.bearing}${e.what?.killer ? `, killed by ${e.what.killer}` : ""}`;
   if (e.kind === "heard_door") return `${t} ${head}heard ${e.targetName ?? "a door"} ${e.what?.door ?? "open"} ${e.dist} away to the ${e.bearing}`;
   if (e.kind === "noticed") return `${t} ${head}sensed ${who} ${e.dist} away to the ${e.bearing}, without seeing them`;

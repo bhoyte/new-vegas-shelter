@@ -12,7 +12,21 @@ import { type Game, evalNum, refExpr, ToolError } from "./tools.ts";
 import { actorFacts, actorLine, placeFacts, placeLine, signature } from "./describe.ts";
 
 type Pos = { x: number; y: number; z: number };
-export interface Look { key: string; ref?: string; kind: "actor" | "place"; sig: string; text: string; at: string; model: string; tokensIn: number; tokensOut: number; ms: number }
+export interface Look { key: string; ref?: string; kind: "actor" | "place"; sig: string; text: string; at: string; model: string; tokensIn: number; tokensOut: number; ms: number;
+  /** Retaken: the look before, and what the vision model said changed ("Changed: ..."), or the engine's words. */
+  prev?: { text: string; sig: string; at: string }; changed?: string | null }
+
+/** What the engine says changed between two signatures (describe.ts signature: dead|weapon|outfit|hat|hurt). Pure. */
+export function whatChanged(was: string, now: string): string {
+  const [d0, w0, o0, h0, x0] = was.split("|"), [d1, w1, o1, h1, x1] = now.split("|");
+  const out: string[] = [];
+  if (d0 !== d1) out.push(d1 === "dead" ? "they died" : "they're alive again");
+  if (w0 !== w1) out.push(w1 === "-" ? `they put away the ${w0}` : w0 === "-" ? `they took out a ${w1}` : `they swapped the ${w0} for a ${w1}`);
+  if (o0 !== o1) out.push(o1 === "-" ? "they took off their outfit" : `they changed into ${o1}`);
+  if (h0 !== h1) out.push(h1 === "-" ? `they took off the ${h0}` : `they put on a ${h1}`);
+  if (x0 !== x1 && d1 !== "dead") out.push(x1 === "healthy" ? "they look recovered" : `they look ${x1}`);
+  return out.join("; ") || "they look different";
+}
 export interface VisionSettings { fovDeg: number; maxDist: number; minGapS: number }
 export const DEFAULT_VISION: VisionSettings = { fovDeg: 60, maxDist: 4000, minGapS: 5 };
 
@@ -88,6 +102,14 @@ export class Vision {
   }
 
   lookOf(ref: string): Look | null { return this.looks.get(`actor:${ref.toUpperCase()}`) ?? null; }
+  /** The look as a packet line for someone the engine describes as `sigNow`: up to date, or marked as an earlier
+   *  picture with what has changed since (off camera when they changed, so it couldn't be retaken yet). */
+  lookLine(ref: string, sigNow?: string): string | null {
+    const l = this.lookOf(ref);
+    if (!l) return null;
+    if (sigNow && l.sig !== sigNow) return `(earlier, at ${l.at.slice(11, 16)}, before ${whatChanged(l.sig, sigNow)}) ${l.text}`;
+    return l.text;
+  }
   placeLook(key: string): Look | null { return this.looks.get(key) ?? null; }
   all(): Look[] { return [...this.looks.values()]; }
   /** Forget every look (ids are reused after a delete: a new actor must not wear an old one's description). */
@@ -109,13 +131,19 @@ export class Vision {
     if (!this.cameraIsPlayer()) { this.stats.skippedOffCamera++; return null; }
     const f = await actorFacts(this.g, id);
     if (!f.pos) return null;
-    const prompt = [
+    const prompt: string[] = [
       "This is part of a frame from the game Fallout: New Vegas, cut around one person or creature.",
       `The game engine says it is: ${actorLine(f)}.`,
       "In one or two sentences, describe how they look: build, clothes and their condition, posture, what they carry.",
       "Only what you can see; don't restate the engine's facts. If there's nobody in the middle of the picture, answer exactly NOT VISIBLE.",
-    ].join(" ");
-    return this.ask(`actor:${id}`, "actor", signature(f), prompt, id, async () => {
+    ];
+    // Retaken because they changed: give the earlier look so the new one says what's different (host 2026-12-06:
+    // "observers should notice differences from previous encounters").
+    const before = this.lookOf(id), sigNow = signature(f);
+    const prev = before && before.sig !== sigNow ? { text: before.text, sig: before.sig, at: before.at } : undefined;
+    if (prev) prompt.push(`Earlier they looked like this: "${prev.text}" The engine says since then: ${whatChanged(prev.sig, sigNow)}.`,
+      "After the description, add one line starting \"Changed:\" saying what looks different now, in a few words.");
+    return this.ask(`actor:${id}`, "actor", sigNow, prompt.join(" "), id, async () => {
       const c = this.midCam;
       if (!c) { this.stats.lastSkip = `${id}: couldn't measure the camera`; return null; }
       const b = actorBox(c, f.pos!, 16 / 9, f.dead);
@@ -136,6 +164,7 @@ export class Vision {
       "This is a frame from the game Fallout: New Vegas (the HUD may show).",
       `The game engine says the place is: ${placeLine(p)}.`,
       "In two sentences, describe this place as someone standing there would: buildings, ground, cover, light, mood.",
+      "Only the place itself: leave out people, animals and creatures, and anything else just passing through (the description is kept for hours).",
       "Only what you can see; don't restate the engine's facts.",
     ].join(" ");
     return this.ask(placeKey(p.cell, p.inside, f.pos, p.hour), "place", `${p.cell}|${p.inside}`, prompt);
@@ -193,7 +222,12 @@ export class Vision {
       const tokensIn = Number(j?.usage?.prompt_tokens ?? 0), tokensOut = Number(j?.usage?.completion_tokens ?? 0);
       this.stats.calls++; this.stats.tokensIn += tokensIn; this.stats.tokensOut += tokensOut;
       if (!text || /^NOT VISIBLE/i.test(text)) { this.stats.notVisible++; return null; }
-      const look: Look = { key, ref, kind, sig, text, at: new Date().toISOString(), model: String(j?.model ?? model), tokensIn, tokensOut, ms: Date.now() - t0 };
+      const old = kind === "actor" ? this.looks.get(key) : undefined;
+      const prev = old && old.sig !== sig ? { text: old.text, sig: old.sig, at: old.at } : undefined;
+      const m = prev ? text.match(/\n?\s*Changed:\s*([\s\S]*)$/i) : null;
+      const body = m ? text.slice(0, m.index).trim() : text;
+      const look: Look = { key, ref, kind, sig, text: body, at: new Date().toISOString(), model: String(j?.model ?? model), tokensIn, tokensOut, ms: Date.now() - t0,
+        ...(prev ? { prev, changed: (m?.[1] ?? "").trim() || whatChanged(prev.sig, sig) } : {}) };
       this.looks.set(key, look);
       fs.appendFileSync(this.file, JSON.stringify(look) + "\n");
       return look;

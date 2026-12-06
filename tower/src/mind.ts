@@ -12,7 +12,7 @@
 import * as fs from "node:fs";
 import { type Game, evalNum, refExpr, inBatches, ToolError } from "./tools.ts";
 import { actorList } from "./perception.ts";
-import { actorFacts, actorLine, label, placeFacts, placeLine, relation, where, type ActorFacts } from "./describe.ts";
+import { actorFacts, actorLine, label, placeFacts, placeLine, relation, signature, where, type ActorFacts } from "./describe.ts";
 import { line as memLine, type LogEntry } from "./perception-log.ts";
 import { placeKey } from "./vision.ts";
 import type { WorldLog, WorldEntry } from "./world-events.ts";
@@ -55,7 +55,7 @@ export function heardBy(entries: WorldEntry[], ref: string, at: { x: number; y: 
  *  detection values), its memories (the perception log) and what it heard. Everyone is labelled "Name [id]". */
 export async function packet(g: Game, ref: string, o: { world?: WorldLog; minutes?: number; memory?: (ref: string) => LogEntry[]; memoryLimit?: number;
   /** Member NPCs: cached vision descriptions (vision.ts), shown only for people it sees now and for its place. */
-  looks?: { actor(ref: string): string | null; place(key: string): string | null };
+  looks?: { actor(ref: string, sigNow?: string): string | null; place(key: string): string | null };
   /** Lines this NPC said lately through Tower (speech.ts), so it doesn't repeat itself. */
   said?: (ref: string) => string[] } = {}): Promise<Packet> {
   const id = ref.toUpperCase();
@@ -72,7 +72,7 @@ export async function packet(g: Game, ref: string, o: { world?: WorldLog; minute
     if (x.v === null || x.v <= -20) continue;
     const f = await actorFacts(g, x.id).catch(() => null);
     if (!f) continue;
-    if (x.v > 0) { const look = o.looks?.actor(x.id); sees.push(actorLine(f, me?.pos ?? null, await relation(g, id, x.id)) + (look ? `\n    looks: ${look}` : "")); }
+    if (x.v > 0) { const look = o.looks?.actor(x.id, signature(f)); sees.push(actorLine(f, me?.pos ?? null, await relation(g, id, x.id)) + (look ? `\n    looks: ${look}` : "")); }
     else senses.push(`someone you can't see, ${where(me?.pos ?? null, f.pos) || "nearby"}`);
   }
   const memories = (o.memory?.(id) ?? []).slice(-(o.memoryLimit ?? 15)).map((e) => memLine(e, false));

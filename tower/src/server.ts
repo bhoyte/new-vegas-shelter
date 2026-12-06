@@ -427,14 +427,22 @@ async function plogTick() {
     for (const e of es.filter((x) => x.kind === "saw").slice(0, 8)) await plogEnrich(game, e, byRef.get(e.target)).catch(() => {});
     plog.add(es);
     // members: a first sighting (or a changed one) gets a look from the stream camera, one call at a time
-    for (const e of es) if (e.kind === "saw" && vision.members.has(e.observer)) await vision.onSaw(e.observer, e.target).catch(() => null);
+    for (const e of es) if (e.kind === "saw" && vision.members.has(e.observer)) await lookAgain(e.observer, e.target);
     // ...and anyone a member still sees but has no look for yet (they were off camera or the camera was busy when first
     // seen): try one per read, so a high-Perception member's sightings get their looks once the camera catches them
     if (vision.members.size) {
+      let tried = false;
       for (const [k, m] of plog.mem) {
         const [o, t] = k.split(">");
         if (!vision.members.has(o!) || m.state !== "seen" || vision.lookOf(t!)) continue;
-        if (await vision.onSaw(o!, t!).catch(() => null)) break;
+        tried = true;
+        if (await lookAgain(o!, t!)) break;
+      }
+      // Keep looks up to date (host 2026-12-06): one person a member has seen, in turn, each read: if the engine says
+      // they changed (died, swapped weapons, changed clothes, got hurt), their look is retaken and the member notes it.
+      if (!tried) {
+        const pairs = [...plog.mem].filter(([k, m]) => vision.members.has(k.split(">")[0]!) && m.lastSeen && vision.lookOf(k.split(">")[1]!));
+        if (pairs.length) { const [k] = pairs[changeCursor++ % pairs.length]!; const [o, t] = k.split(">"); await lookAgain(o!, t!); }
       }
     }
     plogWatch.ticks++; plogWatch.last = w.at; plogWatch.err = null;
@@ -475,7 +483,20 @@ const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, sh
     ps.on("close", () => { try { resolve(JSON.parse(text.trim().split("\n").pop() || "")); } catch { resolve({ ok: false, err: `img-crop: ${text.trim().slice(0, 200)}` }); } });
   }) });
 lifecycle.onAdd = (e) => { if (e.op === "spawn" || e.op === "adopt") { vision.forget(e.ref); speech.forget(e.ref); forgetName(e.ref); } };
-const looks = { actor: (r: string) => vision.lookOf(r)?.text ?? null, place: (k: string) => vision.placeLook(k)?.text ?? null };
+const looks = { actor: (r: string, sig?: string) => vision.lookLine(r, sig), place: (k: string) => vision.placeLook(k)?.text ?? null };
+/** A member's look of someone, retaken when the engine says they changed; the change goes into that member's memory. */
+async function lookAgain(observer: string, target: string): Promise<boolean> {
+  const r = await vision.onSaw(observer, target).catch(() => null);
+  if (!r || r === "cached" || r === "skipped") return false;
+  if (r.prev) {
+    const m = plog.mem.get(`${observer}>${target}`), w = m?.lastSeen ?? m?.lastKnown;
+    const mine = plog.of(observer, 200), seen = [...mine].reverse().find((e) => e.target === target);
+    plog.add([{ at: new Date().toISOString(), observer, observerName: mine[mine.length - 1]?.observerName ?? null, target, targetName: seen?.targetName ?? null, kind: "saw_change", dist: w?.dist ?? 0, bearing: w?.bearing ?? "?",
+      pos: w ? { x: w.x, y: w.y, z: w.z } : { x: 0, y: 0, z: 0 }, what: { change: r.changed ?? "they look different" } }]);
+  }
+  return true;
+}
+let changeCursor = 0;
 /** Members' spoken lines above their heads (line.ts), and when they speak (speech.ts). */
 const lines: Lines = new Lines(game, () => vision.pose(), () => (link.lastHb?.boot as string | undefined) ?? null);
 const speech = new Speech({
@@ -487,7 +508,11 @@ const speech = new Speech({
   },
   show: (ref, text, ms) => lines.show(ref, text, ms),
 }, DATA_DIR);
-plog.onAdd = (es) => speech.feed(es);
+plog.onAdd = (es) => {
+  speech.feed(es);
+  // a member who saw someone die: their look is retaken now (a corpse never shows up as a new sighting)
+  for (const e of es) if (e.kind === "saw_death" && vision.members.has(e.observer)) lookAgain(e.observer, e.target).catch(() => {});
+};
 setInterval(() => { if (link.stageAlive) speech.tick().catch(() => {}); }, 500);
 const bench = createBench({
   game, world,

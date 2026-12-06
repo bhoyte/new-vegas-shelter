@@ -62,14 +62,19 @@ export class Witness {
       if (now - (this.lastShot.get(src) ?? 0) < this.s.burstS * 1000) { this.stats.throttled++; return; } // one per burst
       this.lastShot.set(src, now);
     }
-    // where it happened: the shooter's position for a shot (the record itself is where the round landed)
+    // what went off: the weapon and its type (explosives are heard where they blow up, guns where they're fired)
+    const [weapon, wtype] = kind === "shot" ? await Promise.all([
+      evalStr(this.g, `GetName (${refExpr(src)}.GetEquippedObject 5)`).catch(() => null),
+      evalNum(this.g, `GetWeaponType (${refExpr(src)}.GetEquippedObject 5)`).catch(() => null)]) : [null, null];
+    const blast = wtype !== null && wtype >= 9 && wtype <= 13;
+    const recPos = Array.isArray(e.pos) && e.pos.length === 3 && e.pos.every((v) => typeof v === "number") ? { x: e.pos[0], y: e.pos[1], z: e.pos[2] } as Pos : null;
+    // where it happened: the shooter's position for a shot (the record itself is where the round landed); a blast where it landed
     let at: Pos | null = null;
-    if (kind === "shot") at = await this.pos(src);
+    if (kind === "shot") at = blast && recPos ? recPos : await this.pos(src);
     else if (Array.isArray(e.pos) && e.pos.length === 3 && e.pos.every((v) => typeof v === "number")) at = { x: e.pos[0], y: e.pos[1], z: e.pos[2] } as Pos;
     if (!at) { this.stats.noPlace++; return; }
-    const [srcName, weapon, killer] = await Promise.all([
+    const [srcName, killer] = await Promise.all([
       this.name(src),
-      kind === "shot" ? evalStr(this.g, `GetName (${refExpr(src)}.GetEquippedObject 5)`).catch(() => null) : Promise.resolve(null),
       kind === "death" && ID.test(String(e.other ?? "").toUpperCase()) ? this.name(String(e.other).toUpperCase()) : Promise.resolve(null),
     ]);
     const ids = (await actorList(this.g, "GetActorsByProcessingLevel 0", 40).catch(() => [] as string[])).filter((id) => id !== PLAYER && id !== src);
@@ -84,7 +89,7 @@ export class Witness {
       if (!h.yes) return;
       if (kind === "death" && !this.seeing(id, src) && !(await this.engineSaw(id, src))) return;
       const k: LogEntry["kind"] = kind === "shot" ? "heard_shot" : kind === "death" ? "saw_death" : "heard_door";
-      const what: LogEntry["what"] = kind === "shot" ? { weapon: weapon || null, loudness: typeof e.action === "number" ? e.action : undefined }
+      const what: LogEntry["what"] = kind === "shot" ? { weapon: weapon || null, loudness: typeof e.action === "number" ? e.action : undefined, ...(wtype !== null ? { weaponType: wtype } : {}) }
         : kind === "death" ? { killer: killer ?? null } : { door: e.ev === "world.close" ? "closed" : "opened" };
       out.push({ at: at0, observer: id, observerName: await this.name(id), target: src, targetName: srcName, kind: k,
         dist: Math.round(h.dist), bearing: bearing(p, at!), pos: { x: Math.round(at!.x), y: Math.round(at!.y), z: Math.round(at!.z) }, what });

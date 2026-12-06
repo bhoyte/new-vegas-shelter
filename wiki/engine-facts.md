@@ -266,3 +266,15 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - crash_check's ecx/02 match (0x401940d0) is a spawn-marker address reused all through the run; slots 27/41 are
   FF001320 itself.
 - Why removing this dead actor's items failed isn't known.
+
+## 2026-12-06 08:57: crash on an AI linear task thread loading an animation for a settler spawned 0.6 s earlier (recorded)
+- Thread `[FNV] AI Linear Task Thread 1`, calltrace 0x00a2ee20 <- 0x00a31d70 <- 0x004ad22a <- 0x00a32cb4 <- 0x0040b46d
+  <- 0x0040f6f3 <- 0x00490af4. `ebx` a `NiMultiTargetTransformController`; the stack holds a `BSAnimGroupSequence`
+  `Characters\_Male\sneakh2hattack7up.kf`, a `NiControllerManager`, and the 3D root (`BSFadeNode`) of a
+  **Goodsprings Settler**: FF00131E, which the bench had spawned as "member" **0.6 s before** (crash_check named it from
+  the log; no register or stack value matched our recorded addresses). Log
+  `spikes/B-01-runs/2026-12-06-crash-anim-newsettler.log`.
+- What was happening: the start of the fixes check (a fresh game session, Doc Mitchell's porch, overhead): the member
+  settler had just been placed, its spawn marker deleted, and the bench was placing the next marker
+  (`player.PlaceAtMe XMarkerHeading`) for the first trooper.
+- Why this animation failed to load on the new settler isn't known.

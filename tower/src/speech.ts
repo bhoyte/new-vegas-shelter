@@ -24,7 +24,9 @@ export interface SpeechSettings {
   /** A cue older than this is dropped unanswered (a death keeps twice as long). */
   staleMs: number;
 }
-export const DEFAULT_SPEECH: SpeechSettings = { on: true, coalesceMs: 2000, cooldownMs: 20000, showMs: 5000, staleMs: 12000 };
+// No cooldown (host 2026-12-06: "get rid of the 20 second rule ... we're trying to solve a problem we haven't had yet").
+// A member still speaks one line at a time; cues that arrive while it's speaking are answered next.
+export const DEFAULT_SPEECH: SpeechSettings = { on: true, coalesceMs: 2000, cooldownMs: 0, showMs: 5000, staleMs: 12000 };
 
 /** A member's cues from new perception-log entries. `seenBefore` holds observer>target pairs already greeted. Pure
  *  apart from adding to that set. */

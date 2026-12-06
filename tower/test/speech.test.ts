@@ -18,8 +18,8 @@ test("speech: cues only for members; a face is new once; deaths and shots always
   assert.equal(c.every((x) => x.ref === "A"), true);
 });
 
-test("speech: gathers for the coalesce window, waits out the cooldown, leads with the most important cue, drops stale ones", () => {
-  const s = DEFAULT_SPEECH, t = 100_000;
+test("speech: gathers for the coalesce window, waits out a cooldown if one is set, leads with the most important cue, drops stale ones", () => {
+  const s = { ...DEFAULT_SPEECH, cooldownMs: 20000 }, t = 100_000;
   const cues: Cue[] = [{ kind: "new_face", at: t, text: "face" }, { kind: "shot", at: t + 500, text: "shot" }, { kind: "death", at: t + 900, text: "death" }];
   assert.equal(due(cues, undefined, t + 1000, s).why, "gathering");
   const r = due(cues, undefined, t + 2100, s);
@@ -46,9 +46,13 @@ test("speech: one model call for a burst of cues, the line shown, the cooldown r
   assert.deepEqual(shown, ["Get down!"]);
   assert.match(sp.said("A")[0]!, /you said: "Get down!"/);
   now += 3000; sp.offer("A", { kind: "shot", at: now, text: "another shot" });
-  now += 2500; await sp.tick(); assert.equal(calls.length, 1); // cooling down (20 s)
-  now += 16000; await sp.tick(); await new Promise((r) => setTimeout(r, 10));
-  assert.equal(calls.length, 1);                              // the shot went stale (12 s) before the cooldown ended
+  now += 2500; await sp.tick(); await new Promise((r) => setTimeout(r, 10));
+  assert.equal(calls.length, 2);                              // no cooldown by default (host 2026-12-06): answered after the 2 s gather
+  sp.s.cooldownMs = 20000;                                    // with one set, a later cue waits and can go stale
+  now += 1000; sp.offer("A", { kind: "shot", at: now, text: "a third shot" });
+  now += 2500; await sp.tick(); assert.equal(calls.length, 2);
+  now += 13000; await sp.tick(); await new Promise((r) => setTimeout(r, 10));
+  assert.equal(calls.length, 2);
   assert.equal(sp.recent.some((r) => r.event === "stale"), true);
 });
 
@@ -65,4 +69,16 @@ test("line: placed above the head, kept on screen; nothing when off screen", () 
 
 test("line: typographic punctuation folded to what the HUD font draws", () => {
   assert.equal(asciiLine("I\u2019m alright \u2014 \u201cfine\u201d\u2026 100%"), "I'm alright - 'fine'... 100 percent");
+});
+
+test("memory lines: explosives are heard where they go off; changes read plainly", async () => {
+  const { line } = await import("../src/perception-log.ts");
+  const { whatChanged } = await import("../src/vision.ts");
+  const base = { at: "2026-12-05T22:00:00.000Z", observer: "A", observerName: "Settler", target: "B", targetName: "Powder Ganger", dist: 997, bearing: "east", pos: { x: 0, y: 0, z: 0 } };
+  assert.match(line({ ...base, kind: "heard_shot", what: { weapon: "Dynamite", weaponType: 13 } }), /heard an explosion 997 away to the east \(Powder Ganger \[B\] threw Dynamite\)$/);
+  assert.match(line({ ...base, kind: "heard_shot", what: { weapon: "Frag Grenade", weaponType: 10 } }), /threw a Frag Grenade\)$/);
+  assert.match(line({ ...base, kind: "heard_shot", what: { weapon: "Assault Carbine", weaponType: 6 } }), /heard Powder Ganger \[B\] fire an Assault Carbine 997 away/);
+  assert.match(line({ ...base, kind: "saw_change", what: { change: "now lying face down, knife dropped" } }), /saw that Powder Ganger \[B\] had changed since last time: now lying face down/);
+  assert.equal(whatChanged("alive|Knife|Powder Gang Simple Outfit|-|healthy", "dead|Knife|Powder Gang Simple Outfit|-|badly hurt"), "they died");
+  assert.equal(whatChanged("alive|-|NCR Trooper Armor|-|healthy", "alive|Service Rifle|NCR Trooper Armor|-|hurt"), "they took out a Service Rifle; they look hurt");
 });
