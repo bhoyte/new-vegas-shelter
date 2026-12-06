@@ -1,0 +1,1165 @@
+﻿
+Γä╣ tests 93
+Γä╣ pass 93
+Γä╣ fail 0
+tower: stage: connected state=VAULT fps=12.1 boot=3e522744 VaultStage 0.6.1
+Fixes check (horde fight again): no speech cooldown; thrown weapons heard as explosions where they go off; a place look that leaves out passers-by; a member's looks retaken when someone changes (death), the change noted in its memory.
+player at -73,163,1,312,8,694 heading 253
+exterior overhead: 750 back, 650 up, pitch 32, fov 40, HUD hidden
+HUD override now: 0
+camera settled: -72,446,1,532,9,462 heading 253.0 pitch 32.0; view middle -73,621,1,172
+members: FF00131D
+--- the place (retaken)
+place:Mojave Wasteland@-18,0:day: Weathered pale wooden buildings crowd the view, their steep, dark shingle roofs joining above a recessed porch, front steps, and a closed door beneath two hanging lanterns. The ground is rough, dark dirt and gravel, with the porch and walls offering nearby shelter; strong golden sunlight catches the faded siding and windows, lending the quiet, worn place a warm but desolate feel. (2570+81 tokens, 1654 ms; box null; camera null)
+--- before the horde (3 actors): fps 60.1 60 60.1 60 60
+  watcher on (roles, every 2 s, radius 4000, up to 16 actors); 8 reads: last 191 ms (3 actors, 6 pairs, 45 game commands), slowest 300 ms, mean 216 ms, 0 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "3e522744",
+ "ticks": 8,
+ "last": "2026-12-06T14:25:57.268Z",
+ "err": null,
+ "cost": {
+  "lastMs": 191,
+  "maxMs": 300,
+  "sumMs": 1727,
+  "actors": 3,
+  "pairs": 6,
+  "cmds": 45,
+  "skipped": 0
+ }
+}
+horde of 6 spawned in 4.3 s
+  t+10s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 5 reads: last 1494 ms (8 actors, 36 pairs, 139 game commands), slowest 3749 ms, mean 1906 ms, 3 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "3e522744",
+ "ticks": 5,
+ "last": "2026-12-06T14:26:11.428Z",
+ "err": null,
+ "cost": {
+  "lastMs": 1494,
+  "maxMs": 3749,
+  "sumMs": 9530,
+  "actors": 8,
+  "pairs": 36,
+  "cmds": 139,
+  "skipped": 3
+ }
+}
+  t+20s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 6 reads: last 11189 ms (3 actors, 4 pairs, 139 game commands), slowest 11189 ms, mean 3453 ms, 8 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "3e522744",
+ "ticks": 6,
+ "last": "2026-12-06T14:26:13.668Z",
+ "err": null,
+ "cost": {
+  "lastMs": 11189,
+  "maxMs": 11189,
+  "sumMs": 20719,
+  "actors": 3,
+  "pairs": 4,
+  "cmds": 139,
+  "skipped": 8
+ }
+}
+  t+30s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 8 reads: last 6203 ms (3 actors, 4 pairs, 86 game commands), slowest 11189 ms, mean 3734 ms, 12 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "3e522744",
+ "ticks": 8,
+ "last": "2026-12-06T14:26:29.815Z",
+ "err": null,
+ "cost": {
+  "lastMs": 6203,
+  "maxMs": 11189,
+  "sumMs": 29869,
+  "actors": 3,
+  "pairs": 4,
+  "cmds": 86,
+  "skipped": 12
+ }
+}
+  t+40s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 11 reads: last 620 ms (3 actors, 4 pairs, 86 game commands), slowest 11189 ms, mean 3450 ms, 14 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "3e522744",
+ "ticks": 11,
+ "last": "2026-12-06T14:26:47.944Z",
+ "err": null,
+ "cost": {
+  "lastMs": 620,
+  "maxMs": 11189,
+  "sumMs": 37955,
+  "actors": 3,
+  "pairs": 4,
+  "cmds": 86,
+  "skipped": 14
+ }
+}
+  t+50s: watcher on (roles, every 2 s, radius 4000, up to 16 actors); 15 reads: last 856 ms (3 actors, 4 pairs, 86 game commands), slowest 11189 ms, mean 2971 ms, 16 reads skipped (the one before still running)
+
+{
+ "on": true,
+ "scope": "roles",
+ "radius": 4000,
+ "every": 2,
+ "limit": 16,
+ "boot": "3e522744",
+ "ticks": 15,
+ "last": "2026-12-06T14:27:00.094Z",
+ "err": null,
+ "cost": {
+  "lastMs": 856,
+  "maxMs": 11189,
+  "sumMs": 44566,
+  "actors": 3,
+  "pairs": 4,
+  "cmds": 86,
+  "skipped": 16
+ }
+}
+--- during the fight (9 actors): fps 59.9 56.9 59.9 49.7 60 59.9 59.9 60 59.9 59.9 59.9 60 60 60 59.9 60 60 60 60 60 60 60 60.1 60 60
+  min 49.7, mean 59.4
+--- roles
+  member  FF00131D Goodsprings Settler dead=True
+  def1    FF00131E NCR Trooper dead=True
+  def2    FF00131F NCR Trooper dead=False
+  horde1  FF001320 Powder Ganger dead=True
+  horde2  FF001322 Powder Ganger dead=True
+  horde3  FF001324 Powder Ganger dead=True
+  horde4  FF001325 Powder Ganger dead=True
+  horde5  FF001327 Powder Ganger dead=False
+  horde6  FF001329 Powder Ganger dead=False
+--- the member's memory (last 25)
+watcher on (roles, every 2 s, radius 4000); 18 entries
+witness: 58 events, 0 while off, 35 same burst, 0 no position, 431 listeners checked, 189 written
+09:25:42 sensed NCR Trooper [FF00131E] 430 away to the north-west, without seeing them
+09:25:45 sensed NCR Trooper [FF00131F] 525 away to the north-west, without seeing them
+09:26:01 saw Powder Ganger [FF001320] 1188 away to the east: moving, carrying a 9mm Pistol, wearing Powder Gang Soldier Outfit, fighting NCR Trooper
+09:26:01 saw Powder Ganger [FF001322] 1157 away to the east: moving, carrying a Silenced .22 Pistol, wearing Powder Gang Guard Armor, fighting NCR Trooper
+09:26:05 sensed Powder Ganger [FF001327] 1237 away to the east, without seeing them
+09:26:07 lost sight of Powder Ganger [FF001320]; last seen 1188 away to the east
+09:26:07 heard NCR Trooper [FF00131E] fire a Service Rifle 145 away to the west
+09:26:07 heard Powder Ganger [FF001322] fire a Silenced .22 Pistol 422 away to the east
+09:26:08 heard Powder Ganger [FF001327] fire a Single Shotgun 1065 away to the east
+09:26:10 heard NCR Trooper [FF00131E] fire a Service Rifle 162 away to the west
+09:26:11 saw NCR Trooper [FF00131E] 184 away to the west: Service Rifle drawn, wearing NCR Trooper Armor, fighting Powder Ganger
+09:26:12 saw Powder Ganger [FF001322] die 346 away to the east, killed by NCR Trooper
+09:26:13 heard Powder Ganger [FF001327] fire a Single Shotgun 372 away to the east
+09:26:13 saw Powder Ganger [FF001320] 169 away to the east: running, 9mm Pistol drawn, wearing Powder Gang Soldier Outfit, fighting NCR Trooper
+09:26:13 saw Powder Ganger [FF001325] 223 away to the east: Straight Razor drawn, wearing Powder Gang Soldier Outfit, fighting NCR Trooper
+09:26:13 saw Powder Ganger [FF001327] 398 away to the east: moving, Single Shotgun drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper
+09:26:13 saw Powder Ganger [FF001329] 1397 away to the north-east: moving, Dynamite drawn, wearing Powder Gang Plain Outfit, fighting NCR Trooper
+09:26:14 heard Powder Ganger [FF001320] fire a 9mm Pistol 71 away to the north-west
+
+{
+ "watch": {
+  "on": true,
+  "scope": "roles",
+  "radius": 4000,
+  "every": 2,
+  "limit": 16,
+  "boot": "3e522744",
+  "ticks": 15,
+  "last": "2026-12-06T14:27:00.094Z",
+  "err": null,
+  "cost": {
+   "lastMs": 856,
+   "maxMs": 11189,
+   "sumMs": 44566,
+   "actors": 3,
+   "pairs": 4,
+   "cmds": 86,
+   "skipped": 16
+  }
+ },
+ "witness": {
+  "events": 58,
+  "skippedOff": 0,
+  "throttled": 35,
+  "noPlace": 0,
+  "listeners": 431,
+  "written": 189,
+  "lastErr": null,
+  "lastAt": "2026-12-06T14:27:00.172Z"
+ },
+ "entries": [
+  {
+   "at": "2026-12-06T14:25:42.973Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "noticed",
+   "dist": 430,
+   "bearing": "north-west",
+   "pos": {
+    "x": -73430,
+    "y": 1231,
+    "z": 8694
+   }
+  },
+  {
+   "at": "2026-12-06T14:25:45.035Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF00131F",
+   "targetName": "NCR Trooper",
+   "kind": "noticed",
+   "dist": 525,
+   "bearing": "north-west",
+   "pos": {
+    "x": -73518,
+    "y": 1518,
+    "z": 8694
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:01.320Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001320",
+   "targetName": "Powder Ganger",
+   "kind": "saw",
+   "dist": 1188,
+   "bearing": "east",
+   "pos": {
+    "x": -72068,
+    "y": 1393,
+    "z": 8340
+   },
+   "what": {
+    "weapon": "9mm Pistol",
+    "weaponOut": false,
+    "outfit": "Powder Gang Soldier Outfit",
+    "sneaking": false,
+    "inCombat": true,
+    "fighting": "NCR Trooper",
+    "moving": true,
+    "running": false
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:01.320Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001322",
+   "targetName": "Powder Ganger",
+   "kind": "saw",
+   "dist": 1157,
+   "bearing": "east",
+   "pos": {
+    "x": -72096,
+    "y": 1411,
+    "z": 8355
+   },
+   "what": {
+    "weapon": "Silenced .22 Pistol",
+    "weaponOut": false,
+    "outfit": "Powder Gang Guard Armor",
+    "sneaking": false,
+    "inCombat": true,
+    "fighting": "NCR Trooper",
+    "moving": true,
+    "running": false
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:05.461Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001327",
+   "targetName": "Powder Ganger",
+   "kind": "noticed",
+   "dist": 1237,
+   "bearing": "east",
+   "pos": {
+    "x": -72049,
+    "y": 1637,
+    "z": 8362
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:07.508Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001320",
+   "targetName": "Powder Ganger",
+   "kind": "lost_sight",
+   "dist": 1188,
+   "bearing": "east",
+   "pos": {
+    "x": -72068,
+    "y": 1393,
+    "z": 8340
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:07.337Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "heard_shot",
+   "dist": 145,
+   "bearing": "west",
+   "pos": {
+    "x": -73301,
+    "y": 1248,
+    "z": 8688
+   },
+   "what": {
+    "weapon": "Service Rifle",
+    "loudness": 50,
+    "weaponType": 6
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:07.981Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001322",
+   "targetName": "Powder Ganger",
+   "kind": "heard_shot",
+   "dist": 422,
+   "bearing": "east",
+   "pos": {
+    "x": -72762,
+    "y": 1333,
+    "z": 8639
+   },
+   "what": {
+    "weapon": "Silenced .22 Pistol",
+    "loudness": 50,
+    "weaponType": 3
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:08.966Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001327",
+   "targetName": "Powder Ganger",
+   "kind": "heard_shot",
+   "dist": 1065,
+   "bearing": "east",
+   "pos": {
+    "x": -72183,
+    "y": 1509,
+    "z": 8399
+   },
+   "what": {
+    "weapon": "Single Shotgun",
+    "loudness": 50,
+    "weaponType": 5
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:10.467Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "heard_shot",
+   "dist": 162,
+   "bearing": "west",
+   "pos": {
+    "x": -73300,
+    "y": 1249,
+    "z": 8692
+   },
+   "what": {
+    "weapon": "Service Rifle",
+    "loudness": 50,
+    "weaponType": 6
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:11.428Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "saw",
+   "dist": 184,
+   "bearing": "west",
+   "pos": {
+    "x": -73300,
+    "y": 1256,
+    "z": 8693
+   },
+   "what": {
+    "weapon": "Service Rifle",
+    "weaponOut": true,
+    "outfit": "NCR Trooper Armor",
+    "sneaking": false,
+    "inCombat": true,
+    "fighting": "Powder Ganger",
+    "moving": false,
+    "running": false
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:12.202Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001322",
+   "targetName": "Powder Ganger",
+   "kind": "saw_death",
+   "dist": 346,
+   "bearing": "east",
+   "pos": {
+    "x": -72772,
+    "y": 1285,
+    "z": 8655
+   },
+   "what": {
+    "killer": "NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.384Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001327",
+   "targetName": "Powder Ganger",
+   "kind": "heard_shot",
+   "dist": 372,
+   "bearing": "east",
+   "pos": {
+    "x": -72749,
+    "y": 1312,
+    "z": 8634
+   },
+   "what": {
+    "weapon": "Single Shotgun",
+    "loudness": 100,
+    "weaponType": 5
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.668Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001320",
+   "targetName": "Powder Ganger",
+   "kind": "saw",
+   "dist": 169,
+   "bearing": "east",
+   "pos": {
+    "x": -72950,
+    "y": 1326,
+    "z": 8690
+   },
+   "what": {
+    "weapon": "9mm Pistol",
+    "weaponOut": true,
+    "outfit": "Powder Gang Soldier Outfit",
+    "sneaking": false,
+    "inCombat": true,
+    "fighting": "NCR Trooper",
+    "moving": true,
+    "running": true
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.668Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001325",
+   "targetName": "Powder Ganger",
+   "kind": "saw",
+   "dist": 223,
+   "bearing": "east",
+   "pos": {
+    "x": -72902,
+    "y": 1360,
+    "z": 8681
+   },
+   "what": {
+    "weapon": "Straight Razor",
+    "weaponOut": true,
+    "outfit": "Powder Gang Soldier Outfit",
+    "sneaking": false,
+    "inCombat": true,
+    "fighting": "NCR Trooper",
+    "moving": false,
+    "running": false
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.668Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001327",
+   "targetName": "Powder Ganger",
+   "kind": "saw",
+   "dist": 398,
+   "bearing": "east",
+   "pos": {
+    "x": -72724,
+    "y": 1319,
+    "z": 8629
+   },
+   "what": {
+    "weapon": "Single Shotgun",
+    "weaponOut": true,
+    "outfit": "Powder Gang Guard Armor",
+    "sneaking": false,
+    "inCombat": true,
+    "fighting": "NCR Trooper",
+    "moving": true,
+    "running": false
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.668Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001329",
+   "targetName": "Powder Ganger",
+   "kind": "saw",
+   "dist": 1397,
+   "bearing": "north-east",
+   "pos": {
+    "x": -72038,
+    "y": 2123,
+    "z": 8369
+   },
+   "what": {
+    "weapon": "Dynamite",
+    "weaponOut": true,
+    "outfit": "Powder Gang Plain Outfit",
+    "sneaking": false,
+    "inCombat": true,
+    "fighting": "NCR Trooper",
+    "moving": true,
+    "running": false
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:14.182Z",
+   "observer": "FF00131D",
+   "observerName": "Goodsprings Settler",
+   "target": "FF001320",
+   "targetName": "Powder Ganger",
+   "kind": "heard_shot",
+   "dist": 71,
+   "bearing": "north-west",
+   "pos": {
+    "x": -73151,
+    "y": 1357,
+    "z": 8696
+   },
+   "what": {
+    "weapon": "9mm Pistol",
+    "loudness": 50,
+    "weaponType": 3
+   }
+  }
+ ]
+}
+--- speech
+speech on: coalesce 2000 ms, cooldown 0 ms, shown 5000 ms, stale after 12000 ms; waiting {}
+14:26:03 FF00131D FIRED on new_face+new_face -> says "Hope that fight stays far away." (at 678,615 of 1707x960); thinks: Those Powder Gangers were fighting NCR troops far to the east. I don't see anyone here now. (1339 ms)
+14:26:10 FF00131D FIRED on shot+shot+shot -> says "Hope that fight stays far away." (at 697,635 of 1707x960); thinks: Gunfire from the west and east. Best to stay near the buildings and keep my head down. (2542 ms)
+14:26:19 FF00131D FIRED on death+shot+shot+shot+new_face+new_face+new_face+new_face -> stays quiet; thinks: The gunfire is still carrying across Goodsprings. I can only watch the fighting from here. (2154 ms)
+
+{
+ "settings": {
+  "on": true,
+  "coalesceMs": 2000,
+  "cooldownMs": 0,
+  "showMs": 5000,
+  "staleMs": 12000
+ },
+ "waiting": {},
+ "busy": [],
+ "recent": [
+  {
+   "at": "2026-12-06T14:26:01.320Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "new_face",
+    "text": "09:26:01 saw Powder Ganger [FF001320] 1188 away to the east: moving, carrying a 9mm Pistol, wearing Powder Gang Soldier Outfit, fighting NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:01.320Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "new_face",
+    "text": "09:26:01 saw Powder Ganger [FF001322] 1157 away to the east: moving, carrying a Silenced .22 Pistol, wearing Powder Gang Guard Armor, fighting NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:07.337Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "09:26:07 heard NCR Trooper [FF00131E] fire a Service Rifle 145 away to the west"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:07.981Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "09:26:07 heard Powder Ganger [FF001322] fire a Silenced .22 Pistol 422 away to the east"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:08.966Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "09:26:08 heard Powder Ganger [FF001327] fire a Single Shotgun 1065 away to the east"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:03.357Z",
+   "ref": "FF00131D",
+   "event": "fired",
+   "cues": [
+    {
+     "kind": "new_face",
+     "text": "09:26:01 saw Powder Ganger [FF001320] 1188 away to the east: moving, carrying a 9mm Pistol, wearing Powder Gang Soldier Outfit, fighting NCR Trooper"
+    },
+    {
+     "kind": "new_face",
+     "text": "09:26:01 saw Powder Ganger [FF001322] 1157 away to the east: moving, carrying a Silenced .22 Pistol, wearing Powder Gang Guard Armor, fighting NCR Trooper"
+    }
+   ],
+   "says": "Hope that fight stays far away.",
+   "thought": "Those Powder Gangers were fighting NCR troops far to the east. I don't see anyone here now.",
+   "shown": "at 678,615 of 1707x960",
+   "ms": 1339
+  },
+  {
+   "at": "2026-12-06T14:26:10.467Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "09:26:10 heard NCR Trooper [FF00131E] fire a Service Rifle 162 away to the west"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:11.428Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "new_face",
+    "text": "09:26:11 saw NCR Trooper [FF00131E] 184 away to the west: Service Rifle drawn, wearing NCR Trooper Armor, fighting Powder Ganger"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:12.202Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "death",
+    "text": "09:26:12 saw Powder Ganger [FF001322] die 346 away to the east, killed by NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.384Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "09:26:13 heard Powder Ganger [FF001327] fire a Single Shotgun 372 away to the east"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.668Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "new_face",
+    "text": "09:26:13 saw Powder Ganger [FF001325] 223 away to the east: Straight Razor drawn, wearing Powder Gang Soldier Outfit, fighting NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.668Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "new_face",
+    "text": "09:26:13 saw Powder Ganger [FF001327] 398 away to the east: moving, Single Shotgun drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.668Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "new_face",
+    "text": "09:26:13 saw Powder Ganger [FF001329] 1397 away to the north-east: moving, Dynamite drawn, wearing Powder Gang Plain Outfit, fighting NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:14.182Z",
+   "ref": "FF00131D",
+   "event": "cue",
+   "cue": {
+    "kind": "shot",
+    "text": "09:26:14 heard Powder Ganger [FF001320] fire a 9mm Pistol 71 away to the north-west"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:10.047Z",
+   "ref": "FF00131D",
+   "event": "fired",
+   "cues": [
+    {
+     "kind": "shot",
+     "text": "09:26:07 heard NCR Trooper [FF00131E] fire a Service Rifle 145 away to the west"
+    },
+    {
+     "kind": "shot",
+     "text": "09:26:07 heard Powder Ganger [FF001322] fire a Silenced .22 Pistol 422 away to the east"
+    },
+    {
+     "kind": "shot",
+     "text": "09:26:08 heard Powder Ganger [FF001327] fire a Single Shotgun 1065 away to the east"
+    }
+   ],
+   "says": "Hope that fight stays far away.",
+   "thought": "Gunfire from the west and east. Best to stay near the buildings and keep my head down.",
+   "shown": "at 697,635 of 1707x960",
+   "ms": 2542
+  },
+  {
+   "at": "2026-12-06T14:26:19.028Z",
+   "ref": "FF00131D",
+   "event": "fired",
+   "cues": [
+    {
+     "kind": "death",
+     "text": "09:26:12 saw Powder Ganger [FF001322] die 346 away to the east, killed by NCR Trooper"
+    },
+    {
+     "kind": "shot",
+     "text": "09:26:10 heard NCR Trooper [FF00131E] fire a Service Rifle 162 away to the west"
+    },
+    {
+     "kind": "shot",
+     "text": "09:26:13 heard Powder Ganger [FF001327] fire a Single Shotgun 372 away to the east"
+    },
+    {
+     "kind": "shot",
+     "text": "09:26:14 heard Powder Ganger [FF001320] fire a 9mm Pistol 71 away to the north-west"
+    },
+    {
+     "kind": "new_face",
+     "text": "09:26:11 saw NCR Trooper [FF00131E] 184 away to the west: Service Rifle drawn, wearing NCR Trooper Armor, fighting Powder Ganger"
+    },
+    {
+     "kind": "new_face",
+     "text": "09:26:13 saw Powder Ganger [FF001325] 223 away to the east: Straight Razor drawn, wearing Powder Gang Soldier Outfit, fighting NCR Trooper"
+    },
+    {
+     "kind": "new_face",
+     "text": "09:26:13 saw Powder Ganger [FF001327] 398 away to the east: moving, Single Shotgun drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper"
+    },
+    {
+     "kind": "new_face",
+     "text": "09:26:13 saw Powder Ganger [FF001329] 1397 away to the north-east: moving, Dynamite drawn, wearing Powder Gang Plain Outfit, fighting NCR Trooper"
+    }
+   ],
+   "says": null,
+   "thought": "The gunfire is still carrying across Goodsprings. I can only watch the fighting from here.",
+   "ms": 2154
+  }
+ ]
+}
+--- looks retaken
+--- the member's packet
+You: Goodsprings Settler [FF00131D], dead.
+Where: in Goodsprings (outside); 09:01; weather NVWastelandClear; around you: VCG04 Activator, Door, Gate.
+It looks like: Weathered pale wooden buildings crowd the view, their steep, dark shingle roofs joining above a recessed porch, front steps, and a closed door beneath two hanging lanterns. The ground is rough, dark dirt and gravel, with the porch and walls offering nearby shelter; strong golden sunlight catches the faded siding and windows, lending the quiet, worn place a warm but desolate feel.
+You see:
+  Powder Ganger [FF001329], a man in Powder Gang Plain Outfit, holding a Service Rifle; fighting NCR Trooper [FF00131F]; 199 away to the west
+    looks: (earlier, at 14:26, before they swapped the Straight Razor for a Service Rifle) A lean man in dusty brown clothes and boots is sprawled diagonally across the steps, leaning back with one arm extended. His outfit looks worn and dirty, and no item he is carrying is clearly visible.
+  NCR Trooper [FF00131E], dead, 163 away to the west
+    looks: They have an average build and wear a dusty tan uniform with dark protective gear, a helmet, and boots. They’re sprawled sideways across the steps with one arm outstretched; their clothes look worn and dirty.
+  Powder Ganger [FF001320], dead, 139 away to the north
+    looks: (earlier, at 14:26, before they died) A stocky figure in a pale, bloodied short-sleeved shirt and dark trousers is curled on the ground, with one arm raised near the head. No weapon is clearly visible in their hands.
+  Powder Ganger [FF001322], dead, 420 away to the east
+  Powder Ganger [FF001324], dead, 467 away to the east
+  Powder Ganger [FF001325], dead, 341 away to the east
+  Powder Ganger [FF001327], a man in Powder Gang Guard Armor, carrying a Single Shotgun (holstered); near death, fighting NCR Trooper [FF00131F]; 2044 away to the east
+You sense, without seeing:
+  someone you can't see, 244 away to the west
+What you remember (oldest first):
+  09:26:01 saw Powder Ganger [FF001322] 1157 away to the east: moving, carrying a Silenced .22 Pistol, wearing Powder Gang Guard Armor, fighting NCR Trooper
+  09:26:05 sensed Powder Ganger [FF001327] 1237 away to the east, without seeing them
+  09:26:07 lost sight of Powder Ganger [FF001320]; last seen 1188 away to the east
+  09:26:07 heard NCR Trooper [FF00131E] fire a Service Rifle 145 away to the west
+  09:26:07 heard Powder Ganger [FF001322] fire a Silenced .22 Pistol 422 away to the east
+  09:26:08 heard Powder Ganger [FF001327] fire a Single Shotgun 1065 away to the east
+  09:26:10 heard NCR Trooper [FF00131E] fire a Service Rifle 162 away to the west
+  09:26:11 saw NCR Trooper [FF00131E] 184 away to the west: Service Rifle drawn, wearing NCR Trooper Armor, fighting Powder Ganger
+  09:26:12 saw Powder Ganger [FF001322] die 346 away to the east, killed by NCR Trooper
+  09:26:13 heard Powder Ganger [FF001327] fire a Single Shotgun 372 away to the east
+  09:26:13 saw Powder Ganger [FF001320] 169 away to the east: running, 9mm Pistol drawn, wearing Powder Gang Soldier Outfit, fighting NCR Trooper
+  09:26:13 saw Powder Ganger [FF001325] 223 away to the east: Straight Razor drawn, wearing Powder Gang Soldier Outfit, fighting NCR Trooper
+  09:26:13 saw Powder Ganger [FF001327] 398 away to the east: moving, Single Shotgun drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper
+  09:26:13 saw Powder Ganger [FF001329] 1397 away to the north-east: moving, Dynamite drawn, wearing Powder Gang Plain Outfit, fighting NCR Trooper
+  09:26:14 heard Powder Ganger [FF001320] fire a 9mm Pistol 71 away to the north-west
+
+{
+ "ref": "FF00131D",
+ "name": "Goodsprings Settler",
+ "place": {
+  "cell": "Mojave Wasteland",
+  "inside": false
+ },
+ "hour": 9.03221,
+ "weather": "NVWastelandClear",
+ "me": {
+  "ref": "FF00131D",
+  "name": "Goodsprings Settler",
+  "person": true,
+  "female": false,
+  "level": 1,
+  "health": -9,
+  "dead": true,
+  "weapon": null,
+  "weaponOut": false,
+  "outfit": "Field Hand Outfit",
+  "hat": null,
+  "fighting": false,
+  "target": null,
+  "targetName": null,
+  "sneaking": false,
+  "pos": {
+   "x": -73139.6,
+   "y": 1233.04,
+   "z": 8703.66
+  }
+ },
+ "sees": [
+  "Powder Ganger [FF001329], a man in Powder Gang Plain Outfit, holding a Service Rifle; fighting NCR Trooper [FF00131F]; 199 away to the west\n    looks: (earlier, at 14:26, before they swapped the Straight Razor for a Service Rifle) A lean man in dusty brown clothes and boots is sprawled diagonally across the steps, leaning back with one arm extended. His outfit looks worn and dirty, and no item he is carrying is clearly visible.",
+  "NCR Trooper [FF00131E], dead, 163 away to the west\n    looks: They have an average build and wear a dusty tan uniform with dark protective gear, a helmet, and boots. They’re sprawled sideways across the steps with one arm outstretched; their clothes look worn and dirty.",
+  "Powder Ganger [FF001320], dead, 139 away to the north\n    looks: (earlier, at 14:26, before they died) A stocky figure in a pale, bloodied short-sleeved shirt and dark trousers is curled on the ground, with one arm raised near the head. No weapon is clearly visible in their hands.",
+  "Powder Ganger [FF001322], dead, 420 away to the east",
+  "Powder Ganger [FF001324], dead, 467 away to the east",
+  "Powder Ganger [FF001325], dead, 341 away to the east",
+  "Powder Ganger [FF001327], a man in Powder Gang Guard Armor, carrying a Single Shotgun (holstered); near death, fighting NCR Trooper [FF00131F]; 2044 away to the east"
+ ],
+ "senses": [
+  "someone you can't see, 244 away to the west"
+ ],
+ "memories": [
+  "09:26:01 saw Powder Ganger [FF001322] 1157 away to the east: moving, carrying a Silenced .22 Pistol, wearing Powder Gang Guard Armor, fighting NCR Trooper",
+  "09:26:05 sensed Powder Ganger [FF001327] 1237 away to the east, without seeing them",
+  "09:26:07 lost sight of Powder Ganger [FF001320]; last seen 1188 away to the east",
+  "09:26:07 heard NCR Trooper [FF00131E] fire a Service Rifle 145 away to the west",
+  "09:26:07 heard Powder Ganger [FF001322] fire a Silenced .22 Pistol 422 away to the east",
+  "09:26:08 heard Powder Ganger [FF001327] fire a Single Shotgun 1065 away to the east",
+  "09:26:10 heard NCR Trooper [FF00131E] fire a Service Rifle 162 away to the west",
+  "09:26:11 saw NCR Trooper [FF00131E] 184 away to the west: Service Rifle drawn, wearing NCR Trooper Armor, fighting Powder Ganger",
+  "09:26:12 saw Powder Ganger [FF001322] die 346 away to the east, killed by NCR Trooper",
+  "09:26:13 heard Powder Ganger [FF001327] fire a Single Shotgun 372 away to the east",
+  "09:26:13 saw Powder Ganger [FF001320] 169 away to the east: running, 9mm Pistol drawn, wearing Powder Gang Soldier Outfit, fighting NCR Trooper",
+  "09:26:13 saw Powder Ganger [FF001325] 223 away to the east: Straight Razor drawn, wearing Powder Gang Soldier Outfit, fighting NCR Trooper",
+  "09:26:13 saw Powder Ganger [FF001327] 398 away to the east: moving, Single Shotgun drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper",
+  "09:26:13 saw Powder Ganger [FF001329] 1397 away to the north-east: moving, Dynamite drawn, wearing Powder Gang Plain Outfit, fighting NCR Trooper",
+  "09:26:14 heard Powder Ganger [FF001320] fire a 9mm Pistol 71 away to the north-west"
+ ],
+ "heard": [],
+ "text": "You: Goodsprings Settler [FF00131D], dead.\nWhere: in Goodsprings (outside); 09:01; weather NVWastelandClear; around you: VCG04 Activator, Door, Gate.\nIt looks like: Weathered pale wooden buildings crowd the view, their steep, dark shingle roofs joining above a recessed porch, front steps, and a closed door beneath two hanging lanterns. The ground is rough, dark dirt and gravel, with the porch and walls offering nearby shelter; strong golden sunlight catches the faded siding and windows, lending the quiet, worn place a warm but desolate feel.\nYou see:\n  Powder Ganger [FF001329], a man in Powder Gang Plain Outfit, holding a Service Rifle; fighting NCR Trooper [FF00131F]; 199 away to the west\n    looks: (earlier, at 14:26, before they swapped the Straight Razor for a Service Rifle) A lean man in dusty brown clothes and boots is sprawled diagonally across the steps, leaning back with one arm extended. His outfit looks worn and dirty, and no item he is carrying is clearly visible.\n  NCR Trooper [FF00131E], dead, 163 away to the west\n    looks: They have an average build and wear a dusty tan uniform with dark protective gear, a helmet, and boots. They’re sprawled sideways across the steps with one arm outstretched; their clothes look worn and dirty.\n  Powder Ganger [FF001320], dead, 139 away to the north\n    looks: (earlier, at 14:26, before they died) A stocky figure in a pale, bloodied short-sleeved shirt and dark trousers is curled on the ground, with one arm raised near the head. No weapon is clearly visible in their hands.\n  Powder Ganger [FF001322], dead, 420 away to the east\n  Powder Ganger [FF001324], dead, 467 away to the east\n  Powder Ganger [FF001325], dead, 341 away to the east\n  Powder Ganger [FF001327], a man in Powder Gang Guard Armor, carrying a Single Shotgun (holstered); near death, fighting NCR Trooper [FF00131F]; 2044 away to the east\nYou sense, without seeing:\n  someone you can't see, 244 away to the west\nWhat you remember (oldest first):\n  09:26:01 saw Powder Ganger [FF001322] 1157 away to the east: moving, carrying a Silenced .22 Pistol, wearing Powder Gang Guard Armor, fighting NCR Trooper\n  09:26:05 sensed Powder Ganger [FF001327] 1237 away to the east, without seeing them\n  09:26:07 lost sight of Powder Ganger [FF001320]; last seen 1188 away to the east\n  09:26:07 heard NCR Trooper [FF00131E] fire a Service Rifle 145 away to the west\n  09:26:07 heard Powder Ganger [FF001322] fire a Silenced .22 Pistol 422 away to the east\n  09:26:08 heard Powder Ganger [FF001327] fire a Single Shotgun 1065 away to the east\n  09:26:10 heard NCR Trooper [FF00131E] fire a Service Rifle 162 away to the west\n  09:26:11 saw NCR Trooper [FF00131E] 184 away to the west: Service Rifle drawn, wearing NCR Trooper Armor, fighting Powder Ganger\n  09:26:12 saw Powder Ganger [FF001322] die 346 away to the east, killed by NCR Trooper\n  09:26:13 heard Powder Ganger [FF001327] fire a Single Shotgun 372 away to the east\n  09:26:13 saw Powder Ganger [FF001320] 169 away to the east: running, 9mm Pistol drawn, wearing Powder Gang Soldier Outfit, fighting NCR Trooper\n  09:26:13 saw Powder Ganger [FF001325] 223 away to the east: Straight Razor drawn, wearing Powder Gang Soldier Outfit, fighting NCR Trooper\n  09:26:13 saw Powder Ganger [FF001327] 398 away to the east: moving, Single Shotgun drawn, wearing Powder Gang Guard Armor, fighting NCR Trooper\n  09:26:13 saw Powder Ganger [FF001329] 1397 away to the north-east: moving, Dynamite drawn, wearing Powder Gang Plain Outfit, fighting NCR Trooper\n  09:26:14 heard Powder Ganger [FF001320] fire a 9mm Pistol 71 away to the north-west"
+}
+--- vision
+members: FF00131D
+calls 4, off camera 8 (last: less than 5 s since the last look), not visible 0; tokens 3387 in / 909 out = $0.0008
+--- horde perception sample (horde1)
+watcher on (roles, every 2 s, radius 4000); 10 entries
+witness: 60 events, 0 while off, 36 same burst, 0 no position, 469 listeners checked, 205 written
+09:26:07 lost sight of Goodsprings Settler [FF00131D]; last seen 1188 away to the west
+09:26:07 sensed NCR Trooper [FF00131F] 771 away to the west, without seeing them
+09:26:07 heard NCR Trooper [FF00131E] fire a Service Rifle 613 away to the west
+09:26:07 heard Powder Ganger [FF001322] fire a Silenced .22 Pistol 58 away to the south-west
+09:26:08 heard Powder Ganger [FF001327] fire a Single Shotgun 639 away to the east
+09:26:10 heard NCR Trooper [FF00131E] fire a Service Rifle 598 away to the south-west
+09:26:11 saw NCR Trooper [FF00131E] 613 away to the west: Service Rifle drawn, wearing NCR Trooper Armor, fighting Powder Ganger
+09:26:12 saw Powder Ganger [FF001322] die 91 away to the south, killed by NCR Trooper
+09:26:13 heard Powder Ganger [FF001327] fire a Single Shotgun 352 away to the east
+09:26:13 saw Goodsprings Settler [FF00131D] 169 away to the west: wearing Field Hand Outfit
+
+{
+ "watch": {
+  "on": true,
+  "scope": "roles",
+  "radius": 4000,
+  "every": 2,
+  "limit": 16,
+  "boot": "3e522744",
+  "ticks": 17,
+  "last": "2026-12-06T14:27:06.008Z",
+  "err": null,
+  "cost": {
+   "lastMs": 722,
+   "maxMs": 11189,
+   "sumMs": 48085,
+   "actors": 3,
+   "pairs": 4,
+   "cmds": 86,
+   "skipped": 17
+  }
+ },
+ "witness": {
+  "events": 60,
+  "skippedOff": 0,
+  "throttled": 36,
+  "noPlace": 0,
+  "listeners": 469,
+  "written": 205,
+  "lastErr": null,
+  "lastAt": "2026-12-06T14:27:06.500Z"
+ },
+ "entries": [
+  {
+   "at": "2026-12-06T14:26:07.508Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131D",
+   "targetName": "Goodsprings Settler",
+   "kind": "lost_sight",
+   "dist": 1188,
+   "bearing": "west",
+   "pos": {
+    "x": -73201,
+    "y": 1338,
+    "z": 8693
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:07.508Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131F",
+   "targetName": "NCR Trooper",
+   "kind": "noticed",
+   "dist": 771,
+   "bearing": "west",
+   "pos": {
+    "x": -73402,
+    "y": 1506,
+    "z": 8671
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:07.337Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "heard_shot",
+   "dist": 613,
+   "bearing": "west",
+   "pos": {
+    "x": -73301,
+    "y": 1248,
+    "z": 8688
+   },
+   "what": {
+    "weapon": "Service Rifle",
+    "loudness": 50,
+    "weaponType": 6
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:07.981Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF001322",
+   "targetName": "Powder Ganger",
+   "kind": "heard_shot",
+   "dist": 58,
+   "bearing": "south-west",
+   "pos": {
+    "x": -72762,
+    "y": 1333,
+    "z": 8639
+   },
+   "what": {
+    "weapon": "Silenced .22 Pistol",
+    "loudness": 50,
+    "weaponType": 3
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:08.966Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF001327",
+   "targetName": "Powder Ganger",
+   "kind": "heard_shot",
+   "dist": 639,
+   "bearing": "east",
+   "pos": {
+    "x": -72183,
+    "y": 1509,
+    "z": 8399
+   },
+   "what": {
+    "weapon": "Single Shotgun",
+    "loudness": 50,
+    "weaponType": 5
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:10.467Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "heard_shot",
+   "dist": 598,
+   "bearing": "south-west",
+   "pos": {
+    "x": -73300,
+    "y": 1249,
+    "z": 8692
+   },
+   "what": {
+    "weapon": "Service Rifle",
+    "loudness": 50,
+    "weaponType": 6
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:11.428Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131E",
+   "targetName": "NCR Trooper",
+   "kind": "saw",
+   "dist": 613,
+   "bearing": "west",
+   "pos": {
+    "x": -73300,
+    "y": 1256,
+    "z": 8693
+   },
+   "what": {
+    "weapon": "Service Rifle",
+    "weaponOut": true,
+    "outfit": "NCR Trooper Armor",
+    "sneaking": false,
+    "inCombat": true,
+    "fighting": "Powder Ganger",
+    "moving": false,
+    "running": false
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:12.202Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF001322",
+   "targetName": "Powder Ganger",
+   "kind": "saw_death",
+   "dist": 91,
+   "bearing": "south",
+   "pos": {
+    "x": -72772,
+    "y": 1285,
+    "z": 8655
+   },
+   "what": {
+    "killer": "NCR Trooper"
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.384Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF001327",
+   "targetName": "Powder Ganger",
+   "kind": "heard_shot",
+   "dist": 352,
+   "bearing": "east",
+   "pos": {
+    "x": -72749,
+    "y": 1312,
+    "z": 8634
+   },
+   "what": {
+    "weapon": "Single Shotgun",
+    "loudness": 100,
+    "weaponType": 5
+   }
+  },
+  {
+   "at": "2026-12-06T14:26:13.668Z",
+   "observer": "FF001320",
+   "observerName": "Powder Ganger",
+   "target": "FF00131D",
+   "targetName": "Goodsprings Settler",
+   "kind": "saw",
+   "dist": 169,
+   "bearing": "west",
+   "pos": {
+    "x": -73116,
+    "y": 1296,
+    "z": 8693
+   },
+   "what": {
+    "weapon": null,
+    "weaponOut": false,
+    "outfit": "Field Hand Outfit",
+    "sneaking": false,
+    "inCombat": false,
+    "fighting": null,
+    "moving": false,
+    "running": false
+   }
+  }
+ ]
+}
+--- witness
+watcher on (roles, every 2 s, radius 4000); 1 entries
+witness: 60 events, 0 while off, 36 same burst, 0 no position, 469 listeners checked, 205 written
+09:27:06 Powder Ganger: heard NCR Trooper [FF00131F] fire a Service Rifle 2237 away to the west
+members: none
+back at -73163, 1312
+HUD override after: 131071
+done
+
+

@@ -607,3 +607,11 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   `tower/data/map-markers.json` (git-ignored); the packet's "Where:" says "in Goodsprings (outside)" inside a named
   town's radius (TOWNS in describe.ts, first guesses: Goodsprings 3000), else "south-west of Goodsprings"
   instead of "Mojave Wasteland", "at X" within 600. Same worldspace only; base game markers only (DLC worlds not yet).
+- 2026-12-06 09:30 **fixes check** (`B-01-runs/2026-12-06-fixes-check.log`; the first try crashed 0.6 s after the member
+  spawned, engine-facts.md): the place look left out passers-by; with no cooldown the member spoke three times in 16 s
+  (it said "Hope that fight stays far away." twice) and was killed at ~20 s; no explosion was heard in its time.
+  **Looks in a crowd went to the wrong person**: with bodies piled on the porch steps, a living ganger holding a rifle
+  was described as "sprawled diagonally across the steps", and a look taken alive described someone "curled on the
+  ground". The crop is a box around where the camera math puts the target; with others inside it the model describes
+  whoever stands out. Retakes after deaths didn't happen before the member died (vision's 5 s gap between looks
+  skipped 8). The watcher had slow reads again during vision work (6-11 s).
