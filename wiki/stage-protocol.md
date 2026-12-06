@@ -62,3 +62,13 @@ is also sent as a `stage.state {state}` event.
 
 Identity: `user` is Tower's opaque id (`tw:<id>`, `yt:<channelId>`, `labor:<n>`). Names ASCII, max 24 chars.
 VR, tiers, packages and death rules are applied by Tower from `mission.end`; the stage only reports.
+
+### `mem.heap` (VaultStage 0.6.2, 2026-12-06)
+- Every 5 s the main thread asks the game's default heap (heap 0) for its full stats, the call CrashLogger makes at
+  crash time, inside `__try`. `{heap:0, ok:true, used, size, committed, blocks, free_blocks, largest_free, us}` when it
+  answers; `{heap:0, ok:false, code, run, released, us}` when the walk faults (`run` = failures in a row, `released` =
+  times the heap's lock was let go because the faulting walk held it). VaultStage.log notes the first failure, the
+  recovery, the walk's address and first 64 code bytes on the first check, and a main thread stuck inside the walk
+  over 3 s.
+- Why: six heap crashes on 2026-12-06 were found by the allocator long after the damage; this dates the damage to
+  within 5 s (engine-facts.md 16:34). crash_check prints the last good check and any failure after it.

@@ -658,3 +658,9 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   within ~470 of its post in the fight (their style's combat radius is 10,000; the package's leash wins); the 128
   package about twice as tight at rest. The fight lasted 5 s. No crash, clean-up clean. First test at site 2 after a
   `player_goto` with the re-seat.
+- 2026-12-06 17:48 **VaultStage 0.6.2 installed: the heap watch** (host: "Do what you need to with vaultstage").
+  Every 5 s, heap 0's full stats on the main thread (the CrashLogger call), timed; a failure is logged with its time
+  (stage-protocol.md `mem.heap`). crash_check shows the last good check before a crash and any failure after it.
+  Addresses cited in plugin.cpp (fnv_decomp units.json / MemoryManager.h / IMemoryHeap.h; yUI-NVSE CrashLogger). Not
+  yet seen running: the first game start will show the walk's cost and the code bytes. Old plugin backed up in
+  .agent/out/vaultstage-backup-20261206-174808 (`install-vaultstage.ps1 -Undo`).

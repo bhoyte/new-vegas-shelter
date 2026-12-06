@@ -272,6 +272,113 @@ void ListenGameEvents() {
 bool EvalElement(const std::string& expr, Element& r, bool* ok, std::string& err);  // below
 int SehReadForm(const void* form, unsigned* id, int* type);                         // below
 
+// ---- 0.6.2 heap watch (2026-12-06; host: "Do what you need to with vaultstage") ----
+// Six crashes on 2026-12-06 were the main heap's allocator (top frame 0x00aaa60a, AbstractHeap code) tripping over
+// its own damaged bookkeeping, and CrashLogger then could not read heap 0's stats ("Failed to get stats for heap 0").
+// The damage is done earlier, and nothing showed when. So every kHeapEverySec the main thread asks heap 0 for its full
+// stats, the same call CrashLogger makes at crash time (yUI-NVSE CrashLogger/Memory.cpp: MemoryManager::GetHeapStats
+// (i, true, &stats) inside try/catch), here inside __try. The first failure dates the damage to within kHeapEverySec.
+// Addresses and layouts (cited, AGENTS.md rule 4; the running game is the proof):
+//   g_memoryManager = 0x011f6238: fnv_decomp build/units.json "?g_memoryManager@@3VMemoryManager@@A" (the object
+//     itself, not a pointer); yUI-NVSE CommonLib/Bethesda/MemoryManager.cpp GetSingleton() returns 0x11F6238.
+//   MemoryManager: u16 iNumHeaps at +0x2, IMemoryHeap** ppHeaps at +0x8 (fnv_decomp include/MemoryManager.h).
+//   IMemoryHeap vtable slot 6 = GetHeapStats(MemoryHeapStats*, bool full), __thiscall (fnv_decomp include/IMemoryHeap.h;
+//     AbstractHeap::GetHeapStats 0x00aaa0e0 in units.json).
+//   MemoryHeapStats: yUI-NVSE CommonLib/Bethesda/IMemoryHeap.hpp HeapStats (0x3C bytes); padded here in case it's larger.
+//   AbstractHeap's CRITICAL_SECTION: CriticalSectionO, the last member (fnv_decomp include/AbstractHeap.h); our layout
+//     puts it at +0x20d8, the pdb size (0x20f4 vs 0x20f0 here) leaves room for +0x20dc. If the walk faults while
+//     holding it, we must not leave it held: every allocation would wait forever. After a fault we release it only if
+//     its OwningThread is this thread, at either offset.
+// Cost: a full walk of the default heap's blocks on the main thread; measured and reported in every mem.heap event.
+struct HeapStatsX {
+  const char* name;
+  DWORD size, committed, allocatedToBlocks, numBlocks, numFreeBlocks, freeInBlocks, usedInBlocks, smallestFree, largestFree,
+      heapOverhead, freeListOverhead, blockOverhead, unk34, totalFree;
+  DWORD pad[32];
+};
+using GetHeapStatsFn = void(__thiscall*)(void* heap, HeapStatsX* stats, bool full);
+constexpr double kHeapEverySec = 5.0;
+std::atomic<bool> g_inHeapCheck{false};
+std::atomic<bool> g_heapHangLogged{false};
+
+void* HeapAt(unsigned idx) {
+  __try {
+    auto mm = (const unsigned char*)0x011f6238;
+    unsigned n = *(const unsigned short*)(mm + 2);
+    if (idx >= n) return nullptr;
+    return (*(void* const* const*)(mm + 8))[idx];
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+}
+int SehHeapStats(void* heap, HeapStatsX* s) {
+  __try {
+    auto fn = (GetHeapStatsFn)(*(void* const* const*)heap)[6];
+    fn(heap, s, true);
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+// After a fault inside the walk: if the heap's lock is held by this thread, let go of it. Returns how many times.
+int ReleaseHeapLockIfOurs(void* heap) {
+  int released = 0;
+  const unsigned offs[2] = {0x20d8u, 0x20dcu};
+  for (unsigned off : offs) {
+    __try {
+      auto cs = (CRITICAL_SECTION*)((char*)heap + off);
+      if ((DWORD)(ULONG_PTR)cs->OwningThread != GetCurrentThreadId() || cs->RecursionCount <= 0 || cs->RecursionCount > 64) continue;
+      while (cs->RecursionCount > 0 && (DWORD)(ULONG_PTR)cs->OwningThread == GetCurrentThreadId()) { LeaveCriticalSection(cs); released++; }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+  }
+  return released;
+}
+
+// Main thread, inside OnMainGameLoop (g_emitM held).
+void CheckHeap(double now) {
+  static double at = 0;
+  static int badRun = 0;
+  static bool codeDumped = false;
+  if (now - at < kHeapEverySec) return;
+  at = now;
+  void* heap = HeapAt(0);
+  if (!heap) { if (!badRun++) g_bridge.log("heap watch: no heap 0 (a heap replacer?)"); return; }
+  if (!codeDumped) {  // the function as the game runs it (the exe on disk is encrypted): kept to check it against the decomp
+    codeDumped = true;
+    unsigned char b[64] = {};
+    char hex[64 * 2 + 1] = {};
+    if (SehCopyBytes((const void*)0x00aaa0e0, b, sizeof b) == 0)
+      for (int i = 0; i < 64; i++) snprintf(hex + i * 2, 3, "%02x", b[i]);
+    void *vtbl = nullptr, *slot6 = nullptr;
+    if (SehCopyBytes(heap, &vtbl, sizeof vtbl) == 0 && vtbl) SehCopyBytes((const char*)vtbl + 6 * sizeof(void*), &slot6, sizeof slot6);
+    char vt[32];
+    snprintf(vt, sizeof vt, "%p", slot6);
+    g_bridge.log(std::string("heap watch on: heap 0 at ") + std::to_string((unsigned)(ULONG_PTR)heap) + ", GetHeapStats " + vt +
+                 ", code at 0x00aaa0e0: " + hex);
+  }
+  HeapStatsX s{};
+  LARGE_INTEGER a, z;
+  QueryPerformanceCounter(&a);
+  g_inHeapCheck = true;
+  int rc = SehHeapStats(heap, &s);
+  g_inHeapCheck = false;
+  QueryPerformanceCounter(&z);
+  long long us = (z.QuadPart - a.QuadPart) * 1000000 / g_qpf.QuadPart;
+  if (rc == 0) {
+    if (badRun) g_bridge.log("heap watch: heap 0 readable again after " + std::to_string(badRun) + " failed check(s)");
+    badRun = 0;
+    g_bridge.pushEvent(g_stage->event("mem.heap", "\"heap\":0,\"ok\":true,\"used\":" + std::to_string(s.usedInBlocks) +
+                                                      ",\"size\":" + std::to_string(s.size) + ",\"committed\":" + std::to_string(s.committed) +
+                                                      ",\"blocks\":" + std::to_string(s.numBlocks) + ",\"free_blocks\":" + std::to_string(s.numFreeBlocks) +
+                                                      ",\"largest_free\":" + std::to_string(s.largestFree) + ",\"us\":" + std::to_string(us)));
+  } else {
+    int released = ReleaseHeapLockIfOurs(heap);
+    badRun++;
+    char code[16];
+    snprintf(code, sizeof code, "0x%08X", (unsigned)rc);
+    g_bridge.log(std::string("heap watch: heap 0 stats FAILED (") + code + ") after " + std::to_string(us) + " us, failure " +
+                 std::to_string(badRun) + " in a row" + (released ? ", released its lock " + std::to_string(released) + "x" : ""));
+    g_bridge.pushEvent(g_stage->event("mem.heap", std::string("\"heap\":0,\"ok\":false,\"code\":\"") + code + "\",\"run\":" +
+                                                      std::to_string(badRun) + ",\"released\":" + std::to_string(released) + ",\"us\":" + std::to_string(us)));
+  }
+}
+
 // Main thread, inside OnMainGameLoop (g_emitM held): write the queued world events.
 void DrainWorld() {
   std::vector<vs::WorldEvent> batch;
@@ -341,6 +448,7 @@ void OnMainGameLoop() {
     g_hbAt = now;
     g_frames = 0;
   }
+  CheckHeap(now);
 }
 
 // IO thread, once per poll: while the main loop is silent (loading screen, hang), keep the stage visibly alive
@@ -349,6 +457,9 @@ void OnIoTick() {
   long long last = g_lastTickMs.load();
   if (!last) return;  // the loop hasn't started yet: nothing to vouch for
   long long nowMs = UnixMs();
+  // A walk of a damaged heap can loop for ever on the main thread, which holds g_emitM: say so without that lock.
+  if (g_inHeapCheck && nowMs - last > 3000 && !g_heapHangLogged.exchange(true))
+    g_bridge.log("heap watch: the main thread has been inside the heap 0 walk for " + std::to_string(nowMs - last) + " ms");
   if (nowMs - last <= kStallAfterMs || nowMs - g_lastKeepaliveMs < 1000) return;
   std::lock_guard<std::mutex> g(g_emitM);
   if (g_stopped || !g_stage) return;
@@ -558,7 +669,7 @@ extern "C" {
 bool NVSEPlugin_Query(const NVSEInterface* nvse, PluginInfo* info) {
   info->infoVersion = PluginInfo::kInfoVersion;
   info->name = "VaultStage";
-  info->version = 7;  // 0.6.1
+  info->version = 8;  // 0.6.2
   if (nvse->isEditor) return false;  // game only
   if (nvse->runtimeVersion != RUNTIME_VERSION_1_4_0_525) return false;  // the decomp's and our pinned exe
   if (nvse->isNogore) return false;

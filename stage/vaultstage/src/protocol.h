@@ -14,7 +14,7 @@ namespace vs {
 constexpr int kProtocol = 3;
 // 0.2.0 script.run/eval; 0.3.0 input.watch -> input.key; 0.4.0 npc.detection;
 // 0.5.0 world events from JohnnyGuitar's plugin messages (npc.said, world.subtitle, actor.dying, actor.process)
-constexpr const char* kVersion = "0.6.1";
+constexpr const char* kVersion = "0.6.2";
 
 // 0.5.0: something happened in the world (JohnnyGuitarNVSE messages, plugin.cpp). Strings are copied when the
 // message arrives; the event is written on the next main-loop frame.

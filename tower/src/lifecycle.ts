@@ -64,9 +64,20 @@ export function lastCommands(stageDir: string, n = 15): string[] {
   };
   const acks: { ts: number; sid: string; seq: number; cmd: string; ok: boolean; err?: string }[] = [];
   let lastHb: { ts: number; fps: number; stalled: number } | null = null;
+  // VaultStage 0.6.2's heap watch: heap 0's full stats every 5 s (mem.heap); the first failure dates the damage
+  let heapOk: any = null, heapBad: any = null, heapChecks = 0;
   for (const l of tail(path.join(stageDir, "vault_events.jsonl"), 1_500_000)) {
-    try { const e = JSON.parse(l); if (e.ev === "ack") acks.push(e); if (e.ev === "hb") lastHb = { ts: e.ts, fps: e.fps, stalled: e.stalled_ms ?? 0 }; } catch { /* torn */ }
+    try {
+      const e = JSON.parse(l);
+      if (e.ev === "ack") acks.push(e);
+      if (e.ev === "hb") lastHb = { ts: e.ts, fps: e.fps, stalled: e.stalled_ms ?? 0 };
+      if (e.ev === "mem.heap") { heapChecks++; if (e.ok) heapOk = e; else if (!heapBad || (heapOk && heapOk.ts > heapBad.ts)) heapBad = e; }
+    } catch { /* torn */ }
   }
+  const mib = (b: number) => (b / 1048576).toFixed(1);
+  const heapLine = !heapChecks ? "  heap watch: no checks in the events (VaultStage before 0.6.2?)"
+    : `  heap watch: last good check ${heapOk ? `${new Date(heapOk.ts).toISOString().slice(11, 23)} (${mib(heapOk.used)} of ${mib(heapOk.size)} MiB used, ${heapOk.blocks} blocks, ${heapOk.us} us)` : "none"}` +
+      (heapBad && (!heapOk || heapBad.ts > heapOk.ts) ? `; FAILED since ${new Date(heapBad.ts).toISOString().slice(11, 23)} (${heapBad.code})` : "; no failure after it");
   const cmds = new Map<string, string>();
   for (const l of tail(path.join(stageDir, "vault_cmd.jsonl"), 1_500_000)) {
     try { const c = JSON.parse(l); cmds.set(`${c.sid}:${c.seq}`, c.cmd === "script.eval" ? `eval ${c.args?.expr}` : c.cmd === "script.run" ? `run ${c.args?.line}` : c.cmd); } catch { /* torn */ }
@@ -76,6 +87,7 @@ export function lastCommands(stageDir: string, n = 15): string[] {
   return [
     ...last.map((a) => `  ${new Date(a.ts).toISOString().slice(11, 23)} (${((a.ts - end) / 1000).toFixed(2)} s) ${cmds.get(`${a.sid}:${a.seq}`) ?? a.cmd}${a.ok ? "" : `  FAILED ${a.err ?? ""}`}`),
     lastHb ? `  last heartbeat ${new Date(lastHb.ts).toISOString().slice(11, 23)}: fps ${lastHb.fps}, main loop stalled ${lastHb.stalled} ms` : "  no heartbeat found",
+    heapLine,
   ];
 }
 
