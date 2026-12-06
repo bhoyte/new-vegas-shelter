@@ -266,6 +266,28 @@ async function playerGoto(t: { x: number; y: number; heading?: number }) {
     } catch { /* loading */ }
   }
   if (!at) throw new Error("asked the game to move the player; not there after 90 s");
+  // 2026-12-06: after a far MoveToCell the player hung in the falling pose an inch off the ground, bobbing ~30 up and
+  // down; `player.MoveTo player` (the engine places it again where it is) set it down at once. So always, once there.
+  await new Promise((res) => setTimeout(res, 1500));
+  await runLine("player.MoveTo player");
+  // Being at x, y isn't arriving: the position changes at once, the cells load after (2026-12-06: the "leave
+  // Goodsprings" pop-up came up mid-move and the player was left falling in place). Wait for no menu and the feet
+  // still and near the ground on 3 reads in a row.
+  const zs: number[] = [];
+  let menu = 0, landed = false;
+  const tLand = Date.now();
+  while (!landed && Date.now() - tLand < 30_000) {
+    await new Promise((res) => setTimeout(res, 500));
+    try {
+      menu = await evalNum("MenuMode");
+      const z = await evalNum("player.GetPos Z");
+      zs.push(z);
+      const last = zs.slice(-3);
+      landed = menu === 0 && last.length === 3 && Math.max(...last) - Math.min(...last) < 2 && Math.abs(z - gz) < 150;
+    } catch { zs.length = 0; }
+  }
+  if (!landed) throw new Error(`moved, but not settled on the ground after 30 s (${menu ? "a menu or pop-up is open" : `feet at ${zs.slice(-3).map((z) => Math.round(z)).join(", ")}, ground ${Math.round(gz)}`}): look at the game`);
+  at.z = zs[zs.length - 1];
   if (t.heading !== undefined) await runLine(`player.SetAngle Z ${t.heading.toFixed(1)}`);
   const heading = t.heading ?? await evalNum("player.GetAngle Z");
   cam.returnTo = { ...at, heading };

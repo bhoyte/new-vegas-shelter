@@ -7,7 +7,7 @@ function RefX($hex) { "(BuildRef 255 $([Convert]::ToInt32($hex.Substring(2),16))
 # The site (2026-12-06: moved from site 1 to Tower's best open place, south-east of Brooks Tumbleweed Ranch)
 $SX = -52224; $SY = 136192
 function Roles { (Tool 'bench_roster' @{}).data.roles }
-"Holding ground, experiment 1 (wiki/holding-ground.md), at the site $SX, $SY: read the engine's own settings, then watch which package each trooper runs. 5 NCR troopers at posts around the hold marker, linked to it (their own package follows the linked ref); d1 and d2 also get the vanilla guard post package DefaultGuardLinkedRef512StayAtEdLoc400 by AddScriptPackage. 60 s with no enemy (does the guard package stay?), then 6 Powder Gangers run in from the north; every 2 s: each trooper's package, in combat or not, distance from its post and from the hold. Overhead view 3."
+"Holding ground, experiment 1 (wiki/holding-ground.md), at the site ${SX}, ${SY}: read the engine's own settings, then watch which package each trooper runs. 5 NCR troopers at posts around the hold marker, linked to it (their own package follows the linked ref); d1 and d2 also get the vanilla guard post package DefaultGuardLinkedRef512StayAtEdLoc400 by AddScriptPackage. 60 s with no enemy (does the guard package stay?), then 6 Powder Gangers run in from the north; every 2 s: each trooper's package, in combat or not, distance from its post and from the hold. Overhead view 3."
 "waiting for F8 in the game (the host's go)"
 $since = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 for ($i = 0; $i -lt 1800; $i++) { $r = Tool 'game_settled' @{ readySince = $since }; if ($r.data.ready) { break }; Start-Sleep 2 }

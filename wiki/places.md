@@ -40,3 +40,13 @@ Host, 2026-12-06: "i want you to be able to teleport me to places on the map thr
 - Roaming NPCs (caravans, patrols on packages) aren't in the cell data; only who is placed there.
 - Navmesh is "some in the cell", not "under this spot".
 - Rocks count as tall statics whether they block a view or are good cover.
+
+## Moving the player: what we learned (2026-12-06)
+- From a save made before leaving Goodsprings, the first far move brings up the game's "leave Goodsprings" prompt
+  (a last chance to edit the character). It came up mid-move; after it the player hung in the falling pose. The host
+  now uses a save from after the prompt.
+- Even then, after a far `MoveToCell` the player hung an inch off the ground in the falling pose, its z bobbing
+  ~30 up and down every second (screenshot: `raw/camera-marks/20261206T210832-Wilderness.jpg`). `player.MoveTo player`
+  (the engine places the player again where it stands) set it down at once: z steady to the hundredth.
+- `player_goto` now does that 1.5 s after arriving, then waits for no menu and the feet still (3 reads within 2 units)
+  near the ground before it says the move is done; otherwise it says what it saw and to look at the game.
