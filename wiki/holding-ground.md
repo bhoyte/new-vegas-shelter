@@ -1,0 +1,129 @@
+# Holding ground: can NPCs guard a stationary point in a fight? (research, 2026-12-06)
+
+The host's question: can a group of NPCs stay on cue and reliably guard a stationary target, with solutions that
+work with the engine, not against it? This page is the research; nothing here is built yet. Sources at the bottom.
+Status tags: **[doc]** from documentation, **[data]** read from FalloutNV.esm or the exe, **[ours]** what our runs
+showed, **[open]** not known yet.
+
+## Why our troopers drifted (the short version)
+- In a fight, an actor runs its **combat AI**, not its package; its package only shapes the fight if it asks to.
+- A **combat style** has a **Combat Radius**: "the radius around the combat start location/last hit location that
+  the actor should not pursue their targets beyond" [doc: geckwiki Combat Style]. NCR troopers' style `CSNCRTrooper`
+  (00137AC1) has **2000** [data]; the default is 10000 [data]. Our troopers ended waves 430-2,900 from the hold [ours]:
+  consistent with a 2,000 leash measured from wherever each one's fight started or was last hit, not from the hold.
+- The troopers' own package (seen live) is `DefaultFollowLinkedClose`: Follow the linked ref within 128, with
+  Continue During Combat and Defensive Combat set [data]. We linked them to an XMarker. Follow + Continue During
+  Combat should keep a follower within package radius x fCombatFollowRadiusMult (3.0) or fCombatFollowRadiusMin (512),
+  whichever is higher [doc: Combat Package Flags]. They still drifted [ours]: **[open]** whether Follow's leash works
+  with a static marker as the "leader", or whether something else wins.
+
+## The engine's own tools, most engine-native first
+
+### 1. Guard package + Continue During Combat (what vanilla guard posts use)
+- [doc] With Continue During Combat, a Guard package actor "engages targets without leaving the guard radius";
+  guard radius = package radius x **fCombatGuardRadiusMult (1.5)** or **fCombatGuardRadiusMin (384)**, whichever is
+  higher. (Pretend in Combat on a Guard package is advised against.)
+- [data] FalloutNV.esm has 175 Guard packages, among them a family of generic guard posts:
+  - `DefaultGuardLinkedRef1024StayAtEdLoc128` (0003E735), `...512StayAtEdLoc400` (0005AFCB),
+    `...2048StayAtEdLoc128` (0002F572): stand near the **editor location** (radius 128/400), guard the **linked ref**
+    out to 1024/512/2048, flags Continue During Combat, Defensive Combat, Weapon Drawn, No Warn/Attack, and the
+    Guard flag "Remain near reference to guard" (type flags 6).
+  - `DefaultGuardNPC` (000AA7A4): guard the linked ref within 128, Continue During Combat.
+  - `DefaultGuardLinkedRef1024Pursue` (000E79D2): the same idea without Continue During Combat ("pursue").
+- For a spawned actor the editor location is where it was placed [ours, 2026-12-03: spawn home = the spawn spot].
+  So a trooper placed at its post and given a StayAtEdLoc guard package would hold that post (+-384) and guard the
+  hold point it is linked to.
+- [doc] Community report of exactly this (Guard + Continue During Combat + a marker): the NPC stands at the marker,
+  starts toward the enemy when fighting, then "finds that he is running out of range and stands still or returns to
+  his position".
+- **Catch [doc]:** a package given with `AddScriptPackage` "will be removed the next time the actor reevaluates their
+  package" unless it is Must Complete or Must Reach Location. The guard posts above are neither. **[open]** how soon
+  that happens in practice (our travel package, Must Reach + Must Complete, stayed).
+- **Defensive Combat [doc, two readings]:** the old GECK wiki says "Unused"; the current one says the actor won't
+  attack anyone unless attacked first (Follow/Escort/Accompany join their target's fights). Vanilla guard posts all
+  carry it. **[open]** whether it makes our defenders hold fire until the horde shoots.
+
+### 2. The combat style's Combat Radius (the leash)
+- [data] Values in FalloutNV.esm: Securitrons 20,000-30,000; most humans 10,000; `VFactionSquadCSDefault` (faction
+  hit squads) 6,000; dogs, geckos, cazadors 3,000-4,000; **NCR troopers 2,000**; ravens 50.
+- [doc] JIP's `SetCombatStyleTraitNumeric <style> 12 <value>` sets it at run time (trait 12 = Combat Radius). It
+  changes the **form**, so every actor using that style is affected, for the session. Restore it after.
+- Game settings involved [data, names from the exe; defaults from the GECK list]: fCombatRadiusMinMult 0.9,
+  fCombatLocationTargetRadiusMin, fGuardPackageAttackRadiusMult 0.5, fCombatGuardFollowBufferDistance.
+
+### 3. Travel / Patrol with Continue During Combat (for attackers pushing in, and for holding a spot)
+- [doc] Travel + Continue During Combat: "keeps moving to the destination, firing at the target and using cover when
+  possible". Patrol: travels to each patrol point in turn. Pretend in Combat on Travel moves cover to cover, using the
+  destination as a fake target.
+- [data] Vanilla Hoover Dam uses it to defend: `VHDColonelMooreDefendPackage` = Travel to a ref, radius 128, Must
+  Reach + Must Complete + Always Run + Continue During Combat. Generic: `DefaultPatrolDuringCombatWeaponDrawnRun`
+  (00148403) = Patrol the linked ref, Continue During Combat, No Combat Alert, Always Run.
+- For the horde this is the "downhill slope": attackers that keep advancing on the hold while shooting, instead of
+  stopping to duel at 2,000 (ours: contact always ~3 s after spawn, from ~2,500 out).
+
+### 4. Use Weapon / Ambush (fixed firing positions)
+- [data] Hoover Dam snipers: `VHDOliverRangerSniper...LanePackage` = Use Weapon at a lane ref, Continue During
+  Combat, No Combat Alert; Legion sniper teams use Ambush packages. Vanilla Ambush packages
+  (`DefaultAmbushPackage256/400/1024[Hide]`) wait at a spot for a target to come into a radius.
+
+### 5. Excluding combat actions per actor (JIP, a "turret" mode)
+- [data: JIP source] `ref.SetExcludedCombatActions mask` stores a per-actor mask the combat controller checks
+  before each action. The actions (bit = id): 0x09 Move, 0x0A Move+melee, 0x0B Move+ranged attack, 0x0C Move+explosive,
+  0x0D Move+grenade, 0x11 Search, 0x12 Investigate, 0x15 Flee, 0x18 Acquire line of sight, 0x19 Hide, 0x1A Approach
+  target; plus the attacks (0x00-0x08), dodge, avoid threat, weapon switch, combat items.
+- Excluding the move/approach/search/flee actions should give a defender that fights from where it stands. A
+  published mod (Immersive Recoil NPC) switched from `SetRestrained` to `SetExcludedCombatActions` for its effect.
+- It is per actor (no form changes), the most precise lever here, and the least vanilla.
+
+### 6. Who stands and who runs (actor values)
+- Confidence (fleeing), Aggression, Assistance decide whether an actor stays in a fight at all. Our Goodsprings
+  settlers fled every fight [ours]; troopers stood [ours]. fAIFlee* settings and the combat style flag "flee based on
+  personal survival" (0x4) feed the flee decision [data/doc].
+
+## What doesn't fit
+- **Snapping actors back with SetPos every frame**: Wasteland Defense did "100% stationary guards" this way; its author
+  later wrote that "the game engine can't handle the stationary guard system fluidly". This is the Frankenstein road.
+- **SetRestrained**: holds an actor in place, and in our one run a restrained member logged no sightings at all [ours].
+- **Changing base package lists** (xNVSE `AddPackageAt`/`SetNthPackage`): possible, but it edits the base NPC form
+  that every trooper of that kind shares. Only if script packages turn out not to stick.
+- JIP's `ToggleNoMovementCombat` is a player control toggle (it hooks PlayerCharacter), not an NPC tool [data: source].
+
+## Limits that matter at siege size
+- `iAINumberActorsComplexScene` (default 20): how many actors get full AI processing; above it, extras may "stand
+  around doing nothing" [doc, other games' mods]. `iNumberActorsInCombatPlayer`: how many can be in combat
+  [doc]. Our wave 3 had 14 fighting and 10 bodies [ours]. **[open]** the live values; read them before scaling.
+
+## Vanilla precedent: the Second Battle of Hoover Dam
+The game's biggest set battle defends fixed points with these same tools [data]: Travel + Continue During Combat to
+defensive spots (Colonel Moore), Use Weapon lanes for Ranger snipers, Guard packages with a 2,000 radius for
+assaults, Ambush for Legion snipers, Securitron combat radius 20,000-30,000. That's the strongest sign this works
+with the engine rather than against it.
+
+## Experiments proposed (in order; one at a time, on F8, at site 1 from the save)
+1. **Read only**: the live values of the settings above, `CSNCRTrooper`'s combat radius, each trooper's current
+   package (`GetCurrentPackage`) every few seconds through a wave, and whether a script-added guard package survives.
+2. **Guard posts**: troopers placed at posts around the hold, linked to the hold marker, given
+   `DefaultGuardLinkedRef512StayAtEdLoc400` (or the 1024/128 one). Metric: distance from post and from the hold every
+   2 s; whether the package is still current; whether Defensive Combat holds their fire.
+3. **Combat radius**: the same with `CSNCRTrooper`'s radius set to ~600 for the test (restored after).
+4. **Attackers that push**: the horde on Travel/Patrol with Continue During Combat toward the hold. Metric: how far
+   in they get, wave length.
+5. **Turret mode** for two "sandbag" troopers via SetExcludedCombatActions. Metric: they stay put and still fight.
+
+## Sources
+- Combat Package Flags (per package type, guard/follow radius formulas): https://geck.uesp.net/wiki/Combat_Package_Flags
+- Package flags (Continue During Combat, Defensive Combat, ...): https://geckwiki.com/index.php/Category:Packages
+- PACK record format (flags, Guard "Remain near reference"): https://tes5edit.github.io/fopdoc/Fallout3/Records/PACK.html
+- CSTY record format (Combat Radius in CSSD): https://tes5edit.github.io/fopdoc/FalloutNV/Records/CSTY.html
+- Combat Style fields: https://geckwiki.com/index.php/Combat_Style
+- SetCombatStyleTraitNumeric (trait 12 Combat Radius): https://geckwiki.com/index.php/SetCombatStyleTraitNumeric
+- SetPackageFlag (JIP): https://geckwiki.com/index.php/SetPackageFlag
+- AddScriptPackage notes: https://geckwiki.com/index.php?title=AddScriptPackage
+- Game settings defaults: https://geckwiki.com/index.php?title=Complete_List_of_GameSettings
+- Guard + Continue During Combat in practice: https://forums.nexusmods.com/topic/12424588-geck-npc-protect-area/
+- Wasteland Defense (stationary guards): https://www.nexusmods.com/newvegas/mods/38049 , http://www.gamesas.com/100-stationary-guards-t33175.html
+- JIP LN source (SetExcludedCombatActions, CombatActions enum, ToggleNoMovementCombat): https://github.com/jazzisparis/JIP-LN-NVSE
+- Immersive Recoil NPC (uses SetExcludedCombatActions): https://www.nexusmods.com/newvegas/mods/69971
+- ITR NVSE (combat procedure events, cover queries): https://github.com/Into-The-Rough/itr-nvse
+- iAINumberActorsComplexScene in practice: https://steamcommunity.com/sharedfiles/filedetails/?id=94084846
+- FalloutNV.esm: packages and combat styles read with `tools/esm/esm-dump.py` (read only).
