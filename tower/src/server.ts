@@ -35,6 +35,7 @@ import { Vision } from "./vision.ts";
 import { Lines } from "./line.ts";
 import { Speech } from "./speech.ts";
 import { Settle } from "./settle.ts";
+import { World, siteLine } from "./places.ts";
 import { PerceptionLog, diff as plogDiff, enrich as plogEnrich, line as plogLine } from "./perception-log.ts";
 import { readSettings, type Settings } from "./detect.ts";
 
@@ -238,6 +239,39 @@ async function camLeap() {
   if (cam.fallMin !== undefined) await runLine(`setgs fJumpFallHeightMin ${cam.fallMin}`);
   for (const av of ["PerceptionCondition", "EnduranceCondition", "LeftAttackCondition", "RightAttackCondition", "LeftMobilityCondition", "RightMobilityCondition"]) await runLine(`player.RestoreAV ${av} 100`);
   return t ? `back at ${t.x.toFixed(0)}, ${t.y.toFixed(0)}` : "free camera off (no saved spot)";
+}
+
+/**
+ * Move the player to x, y in the Mojave, on the ground (places.ts), facing `heading`. The engine's own move: JIP
+ * MoveToCell is MoveTo with a position (the game queues it and loads the cells itself, a loading screen for a far
+ * move), where the old SetPos jumps put the player there and left the loading to catch up. Normal camera only.
+ */
+async function playerGoto(t: { x: number; y: number; heading?: number }) {
+  const w = theWorld();
+  if (!w) throw new Error("no world map: run tools/places/world-map.py");
+  if (cam.mode === "overhead") throw new Error("the camera is overhead: cam_leap first");
+  const gz = w.ground(t.x, t.y);
+  if (gz === null) throw new Error(`${Math.round(t.x)}, ${Math.round(t.y)} is off the map`);
+  const c = w.cellAt(t.x, t.y);
+  if (c?.water !== null && c?.water !== undefined && gz < c.water + 50) throw new Error(`${Math.round(t.x)}, ${Math.round(t.y)} is under water`);
+  const t0 = Date.now();
+  await runLine(`player.MoveToCell ${w.world} ${t.x.toFixed(1)} ${t.y.toFixed(1)} ${(gz + 40).toFixed(1)}`);
+  let at: { x: number; y: number; z: number } | null = null;
+  while (!at && Date.now() - t0 < 90_000) {
+    await new Promise((res) => setTimeout(res, 1000));
+    if (stageState() !== "VAULT") continue;
+    try {
+      const [x, y, z] = await Promise.all(["player.GetPos X", "player.GetPos Y", "player.GetPos Z"].map(evalNum));
+      if (Math.hypot(x - t.x, y - t.y) < 300) at = { x, y, z };
+    } catch { /* loading */ }
+  }
+  if (!at) throw new Error("asked the game to move the player; not there after 90 s");
+  if (t.heading !== undefined) await runLine(`player.SetAngle Z ${t.heading.toFixed(1)}`);
+  const heading = t.heading ?? await evalNum("player.GetAngle Z");
+  cam.returnTo = { ...at, heading };
+  saveCam();
+  const r = w.read(at.x, at.y);
+  return { text: `moved to ${Math.round(at.x)}, ${Math.round(at.y)}, ${Math.round(at.z)} (ground ${Math.round(gz)}) in ${((Date.now() - t0) / 1000).toFixed(1)} s` + (r ? `; ${siteLine(r)}` : ""), data: { at, heading, ground: Math.round(gz), site: r } as Record<string, unknown> };
 }
 
 /**
@@ -474,6 +508,12 @@ function plogSet(o: { on?: boolean; scope?: string; radius?: number; every?: num
 const lifecycle = new Lifecycle(DATA_DIR);
 // Outdoor places are named from the nearest map marker (describe.ts); tools/places/map-markers.py writes the file.
 try { setLandmarks(JSON.parse(fs.readFileSync(path.join(DATA_DIR, "map-markers.json"), "utf8"))); } catch { alert("warn", "no data/map-markers.json: outdoor places stay \"Mojave Wasteland\" (run tools/places/map-markers.py)"); }
+/** Tower's own map (places.ts), read on first use: the ground, what is around a spot, open places to stage a fight. */
+let worldMap: World | null | undefined;
+const theWorld = () => {
+  if (worldMap === undefined) { try { worldMap = World.load(DATA_DIR); } catch (e) { worldMap = null; alert("warn", `world map: ${String(e)}`); } }
+  return worldMap;
+};
 /** Member NPCs' vision (vision.ts): looks described from the stream camera, cached, refreshed on change. */
 const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, shot: (o) => lines.whileHidden(() => takeShot(o)), cameraIsPlayer: () => true, // any camera: the pose is measured (raycasts) for the normal and the free (overhead) camera alike
   // fov: Tower's 75 is the game's 4:3 value; on a 16:9 frame the horizontal field is wider: 2 atan(tan(37.5) * (16/9)/(4/3)) = 91.1
@@ -676,6 +716,7 @@ const tools = buildTools({
   speech,
   lines,
   settle,
+  places: { world: () => theWorld(), goto: (t) => playerGoto(t) },
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
   brief: () => brief(),

@@ -641,3 +641,12 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   `DefaultFollowLinkedClose` = the same two flags, radius 0. So the guard package's leash in combat should be
   max(400 x 1.5, 384) = 600 from its post, if it stays current. Parts B-D didn't run. Same heap crash as 10:42, no
   jump this time. The job now stops when the game goes away instead of logging "not connected" for 16 s.
+- 2026-12-06 15:50 **the bench never deletes a ref out from under a package** (host: "do it"; the 14:54 crash):
+  `clear` removes whatever other roles are linked to last (after the actors whose packages point at it), and any
+  delete first resets the link of every role linked to that ref (`SetLinkedReference` with no ref) and re-evaluates
+  its package. Logged as `unlink` in ref-lifecycle.jsonl.
+- 2026-12-06 15:50 **Tower has its own map** (places.md): the ground, water and what is placed in every exterior
+  cell, read from FalloutNV.esm; tools `map_place`, `map_sites`, `player_goto` (JIP MoveToCell, the engine's own
+  move). Site 2 = -52,224, 136,192 (south-east of Brooks Tumbleweed Ranch), the best open place on the map by its
+  filter. Experiment 2 (`tools/jobs/hold-exp2.ps1`) is set for there: all five troopers on guard packages, each linked
+  to its own post marker; d1-d3 the 512/400 package, d4-d5 the 1024/128 one.

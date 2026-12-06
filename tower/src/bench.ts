@@ -212,7 +212,25 @@ export function createBench(d: BenchDeps) {
     await line(`${id}.MarkForDelete`);
   }
 
+  /** Which roles are linked (SetLinkedReference) to which: role ref -> the ref it is linked to (upper-case hex). */
+  async function linksOf(list: Role[]): Promise<Map<string, string>> {
+    const to = await Promise.all(list.map((x) => evalForm(g, `${refExpr(x.ref)}.GetLinkedRef`).catch(() => null)));
+    return new Map(list.flatMap((x, i) => (to[i] ? [[x.ref.toUpperCase(), to[i]!.id]] : [])));
+  }
+
   async function removeRole(r: Role, how?: string) {
+    if (how !== "disable") {
+      // Nothing may stay linked to a ref we delete: an actor's package (follow / guard / travel to the linked ref) keeps
+      // pointing at it, and the AI thread crashed on such an actor 3 s after its hold marker was deleted
+      // (engine-facts.md 2026-12-06 14:54). Reset the link (SetLinkedReference with no ref = back to the original,
+      // none for our spawns) and let the package re-evaluate before the delete.
+      const links = await linksOf(roles.filter((x) => x !== r)).catch(() => new Map<string, string>());
+      for (const x of roles) if (x !== r && links.get(x.ref.toUpperCase()) === r.ref.toUpperCase()) {
+        await line(`${x.ref}.SetLinkedReference`);
+        await line(`${x.ref}.EvaluatePackage`);
+        d.lifecycle?.add({ op: "unlink", ref: x.ref, addr: null, base: x.base, name: x.name, role: x.role, by: "bench" });
+      }
+    }
     if (await stillOurs(r).catch(() => false)) {
       // Empty the inventory before deleting. An actor with no script of its own that carries a scripted item is put on
       // its cell's scripted-reference list (TESObjectREFR::AddReferenceItem 0x00574b30), but TESObjectCELL::RemoveReference
@@ -367,7 +385,10 @@ export function createBench(d: BenchDeps) {
       }
       case "remove": { const r = role(String(a.role)); await removeRole(r, a.how); row(true, `${r.role} (${r.ref}) ${a.how === "disable" ? "disabled" : "deleted"}`); return; }
       case "clear": {
-        const gone = roles.filter((x) => !a.prefix || x.role.startsWith(String(a.prefix)));
+        const picked = roles.filter((x) => !a.prefix || x.role.startsWith(String(a.prefix)));
+        // Whatever others are linked to (the hold marker) goes last, after the actors whose packages point at it.
+        const targets = new Set((await linksOf(picked).catch(() => new Map<string, string>())).values());
+        const gone = [...picked.filter((x) => !targets.has(x.ref.toUpperCase())), ...picked.filter((x) => targets.has(x.ref.toUpperCase()))];
         for (const r of gone) await removeRole(r, a.how);
         row(true, gone.length ? gone.map((r) => `${r.role} ${r.ref}`).join(", ") : "nothing to clear");
         return;

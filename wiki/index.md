@@ -13,6 +13,7 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`perception.md`](perception.md) — what NPCs perceive: detection, sight, activity, navmesh; proven readers and the gaps.
 - [`detection-formula.md`](detection-formula.md) — the engine's sight/sound detection formula from fnv_decomp, confirmed in game (99% of samples; sneak predicted exactly).
 - [`holding-ground.md`](holding-ground.md) — research: can NPCs guard a fixed point in a fight? Guard + Continue During Combat, combat radius, vanilla Hoover Dam precedent, experiments proposed.
+- [`places.md`](places.md) — Tower's own map of the Mojave: ground, water and residents per cell from FalloutNV.esm, open sites, moving the player (player_goto).
 - [`engine-facts.md`](engine-facts.md) — brief's engine claims checked against `fnv_decomp`, with addresses.
 - [`dead-ends.md`](dead-ends.md) — what we built, measured and stopped, and what still holds (bystander gunfire cues, 2026-12-05).
 - [`stage-protocol.md`](stage-protocol.md) — Tower ↔ VaultStage protocol v3 (draft).

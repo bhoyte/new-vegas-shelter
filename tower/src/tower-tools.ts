@@ -16,6 +16,7 @@ import { type Vision, spend } from "./vision.ts";
 import type { Speech } from "./speech.ts";
 import type { Lines } from "./line.ts";
 import type { Settle } from "./settle.ts";
+import { type World, siteLine } from "./places.ts";
 
 export interface Deps {
   game: Game;
@@ -42,6 +43,8 @@ export interface Deps {
   lines?: Lines;
   /** Has the game settled, has the host pressed the ready key (settle.ts). */
   settle?: Settle;
+  /** Tower's own map of the Mojave (places.ts) and moving the player on it. */
+  places?: { world(): World | null; goto(t: { x: number; y: number; heading?: number }): Promise<{ text: string; data: Record<string, unknown> }> };
   gameUp(): boolean;
   stage(): Record<string, unknown>;
   brief(): string;
@@ -68,6 +71,24 @@ const jpeg = (file: string) => ({ mime: "image/jpeg", base64: fs.readFileSync(fi
 
 export function buildTools(d: Deps): Toolbox {
   const g = d.game;
+  const world = (): World => {
+    const w = d.places?.world();
+    if (!w) throw new ToolError("no world map: run tools/places/world-map.py <FalloutNV.esm> tower/data");
+    return w;
+  };
+  /** A map marker by name, or x/y, or (if allowed) the player's own spot. */
+  const target = async (a: { place?: string; x?: number; y?: number }, w: World, playerOk: boolean) => {
+    if (a.place) {
+      const m = w.find(a.place);
+      if (!m) throw new ToolError(`no map marker called "${a.place}"`);
+      return { x: m.x, y: m.y, label: m.name };
+    }
+    if (a.x !== undefined && a.y !== undefined) return { x: Number(a.x), y: Number(a.y), label: `${Math.round(a.x)}, ${Math.round(a.y)}` };
+    if (!playerOk) throw new ToolError("give place, or x and y");
+    needGame();
+    const [x, y] = await Promise.all(["player.GetPos X", "player.GetPos Y"].map((e) => evalNum(g, e)));
+    return { x, y, label: "the player" };
+  };
   let settingsCache: { at: number; s: Settings } | null = null;
   const needGame = () => { if (!d.gameUp()) throw new ToolError("the game isn't connected (start it with VaultStage, load a save)"); };
   const game = (t: Omit<Tool, "needsGame">): Tool => ({ ...t, needsGame: true, run: async (a, c) => { needGame(); return t.run(a, c); } });
@@ -270,6 +291,42 @@ export function buildTools(d: Deps): Toolbox {
           data: { settled: v.settled, ready, readyAt: ra, streak: v.streak, why: v.why, sample: v.sample } as any };
       },
     },
+    {
+      name: "map_place", title: "What is at a place on the map", scope: "host", readOnly: true,
+      input: { type: "object", properties: { place: { type: "string", description: "A map marker's name (Goodsprings, Brooks Tumbleweed Ranch...)" }, x: { type: "number" }, y: { type: "number" } }, additionalProperties: false },
+      description: "Tower's own map of the Mojave, read from FalloutNV.esm (tools/places/world-map.py): for a map marker by name, a point x/y, or (neither) where the player stands: where it is in words, the ground height, how uneven the ground is within 2,000 and 800, navmesh, height above water, tall statics and trees within 2,500, NPCs, creatures and load doors placed within 5,000, the nearest marker. Reads nothing from the game unless it needs the player's position.",
+      run: async (a) => {
+        const w = world();
+        const p = await target(a, w, true);
+        const r = w.read(p.x, p.y);
+        if (!r) throw new ToolError(`${Math.round(p.x)}, ${Math.round(p.y)} is off the map`);
+        const c = w.cellAt(p.x, p.y);
+        return { text: `${p.label}: ${siteLine(r)}` + (c ? `\ncell ${c.gx},${c.gy}: markers ${c.markers.join(", ") || "none"}; NPCs ${c.actors.join(", ") || "none"}; creatures ${c.creatures.join(", ") || "none"}; load doors ${c.doors.join(", ") || "none"}` : ""), data: { ...r, cell: c } as any };
+      },
+    },
+    {
+      name: "map_sites", title: "Open places to stage a fight", scope: "host", readOnly: true,
+      input: { type: "object", properties: { near: { type: "string", description: "A map marker's name to search around" }, x: { type: "number" }, y: { type: "number" }, within: { type: "number", description: "Only this far from near / x,y (game units)" }, limit: { type: "number" } }, additionalProperties: false },
+      description: "Tower's own map: open, gentle, navmeshed ground away from towns and placed NPCs, creatures and load doors, out of the water, ranked (fewest tall statics, trees, residents and least relief first). Optionally near a marker or a point. Reads nothing from the game.",
+      run: async (a) => {
+        const w = world();
+        const near = a.near || (a.x !== undefined && a.y !== undefined) ? await target({ place: a.near, x: a.x, y: a.y }, w, false) : null;
+        const list = w.sites({ near: near ?? undefined, within: a.within, limit: Math.min(Number(a.limit ?? 8), 30) });
+        return { text: list.length ? list.map((s, i) => `${i + 1}. score ${s.score}${s.from !== undefined ? `, ${s.from} away` : ""}: ${siteLine(s)}`).join("\n") : "no open place matched", data: { sites: list } as any };
+      },
+    },
+    game({
+      name: "player_goto", title: "Move the player to a place on the map", scope: "host", readOnly: false,
+      input: { type: "object", properties: { place: { type: "string", description: "A map marker's name" }, x: { type: "number" }, y: { type: "number" }, heading: { type: "number", description: "Degrees, 0 = north" } }, additionalProperties: false },
+      description: "Moves the player to a map marker or x/y in the Mojave, standing on the ground (Tower's map), with the engine's own move (JIP MoveToCell: a loading screen for a far move), and waits until the player is there. Normal camera only (cam_leap first). The spot becomes the camera's home (cam_overhead / cam_leap come back here).",
+      run: async (a) => {
+        if (!d.places) throw new ToolError("places aren't wired in");
+        const w = world();
+        const p = await target(a, w, false);
+        const r = await d.places.goto({ x: p.x, y: p.y, heading: a.heading });
+        return { text: `${p.label}: ${r.text}`, data: r.data as any };
+      },
+    }),
     {
       name: "npc_speech", title: "When members speak: settings and what happened", scope: "host", readOnly: false,
       input: { type: "object", properties: {
