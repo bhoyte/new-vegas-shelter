@@ -604,5 +604,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   was killed by the gangers; one look, $0.0002. `spikes/subtitles/06-horde-on-the-porch.jpg`.
 - 21:35 **outdoor places named from the nearest map marker** (host: "the cardinal direction from the nearest
   landmark"): `tools/places/map-markers.py` reads the 189 map markers out of FalloutNV.esm (read only, 1.6 s) into
-  `tower/data/map-markers.json` (git-ignored); the packet's "Where:" says "south-west of Goodsprings (outside)"
+  `tower/data/map-markers.json` (git-ignored); the packet's "Where:" says "in Goodsprings (outside)" inside a named
+  town's radius (TOWNS in describe.ts, first guesses: Goodsprings 3000), else "south-west of Goodsprings"
   instead of "Mojave Wasteland", "at X" within 600. Same worldspace only; base game markers only (DLC worlds not yet).

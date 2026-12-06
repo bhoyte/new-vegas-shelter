@@ -36,10 +36,12 @@ test("describe: outside, the place is named from the nearest map marker (compass
   const L = [{ name: "Goodsprings", type: "encampment", x: -70992, y: 2560, z: 0, world: "000DA726" },
     { name: "Goodsprings Cemetery", type: "natural landmark", x: -62219, y: 12673, z: 0, world: "000DA726" },
     { name: "Zion Canyon", type: "natural landmark", x: -73000, y: 1300, z: 0, world: "0000BEEF" }];
-  assert.equal(nearLandmark(L, "000DA726", { x: -73163, y: 1312 }), "south-west of Goodsprings");      // Doc Mitchell's porch
-  assert.equal(nearLandmark(L, "000DA726", { x: -71000, y: 2700 }), "at Goodsprings");
+  assert.equal(nearLandmark(L, "000DA726", { x: -73163, y: 1312 }), "in Goodsprings");                 // Doc Mitchell's porch: a town
+  assert.equal(nearLandmark(L, "000DA726", { x: -73163, y: 1312 }, {}), "south-west of Goodsprings");  // not a town: a direction
+  assert.equal(nearLandmark(L, "000DA726", { x: -71000, y: 2700 }, {}), "at Goodsprings");
+  assert.equal(nearLandmark(L, "000DA726", { x: -66000, y: 2560 }), "east of Goodsprings");            // 5,000 out: outside the town
   assert.equal(nearLandmark(L, "000DA726", { x: -61000, y: 14000 }), "north-east of Goodsprings Cemetery");
   assert.equal(nearLandmark([], "000DA726", { x: 0, y: 0 }), null);
-  assert.equal(placeLine({ cell: "Mojave Wasteland", inside: false, hour: 8, weather: null, light: null, around: [], near: "south-west of Goodsprings" }), "south-west of Goodsprings (outside); 08:00");
+  assert.equal(placeLine({ cell: "Mojave Wasteland", inside: false, hour: 8, weather: null, light: null, around: [], near: "in Goodsprings" }), "in Goodsprings (outside); 08:00");
   assert.equal(placeLine({ cell: "Prospector Saloon", inside: true, hour: 8, weather: null, light: null, around: [], near: null }), "Prospector Saloon (inside); 08:00");
 });

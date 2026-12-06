@@ -80,8 +80,25 @@ let landmarks: Landmark[] = [];
 export function setLandmarks(l: Landmark[]) { landmarks = l; }
 const DIRS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 const AT = 600; // closer than this to a marker: "at" it
-/** "north-east of Goodsprings", "at Goodsprings", or null: the nearest marker in the same worldspace. Pure. */
-export function nearLandmark(list: Landmark[], world: string | null, p: { x: number; y: number }): string | null {
+/** Towns and camps: within this far of their marker it's "in Goodsprings" (host 2026-12-05), not a direction. The
+ *  marker types can't tell a town from a shack (Goodsprings is an "encampment" like Neil's Shack), so they're named.
+ *  Radii are first guesses: Doc Mitchell's porch is 2,500 from the Goodsprings marker. */
+export const TOWNS: Record<string, number> = {
+  "Goodsprings": 3000, "Primm": 3000, "Nipton": 2500, "Novac": 2500, "Sloan": 2000, "Nelson": 2000, "Camp Searchlight": 3000,
+  "Boulder City": 3000, "Bitter Springs": 2500, "Jacobstown": 2500, "Camp Forlorn Hope": 2000, "Mojave Outpost": 2000,
+  "Camp McCarran": 4000, "Camp Golf": 2500, "Hoover Dam": 4000, "Nellis Air Force Base": 5000, "188 Trading Post": 1500,
+  "Cottonwood Cove": 2500, "Red Rock Canyon": 3000, "Gibson Scrap Yard": 1500,
+};
+/** "in Goodsprings", "north-east of Goodsprings", "at Goodsprings Source", or null: inside a town's radius it's the
+ *  town; otherwise the nearest marker in the same worldspace. Pure. */
+export function nearLandmark(list: Landmark[], world: string | null, p: { x: number; y: number }, towns: Record<string, number> = TOWNS): string | null {
+  let town: Landmark | null = null, td = Infinity;
+  for (const m of list) {
+    if (world && m.world && m.world !== world) continue;
+    const r = towns[m.name], d = Math.hypot(m.x - p.x, m.y - p.y);
+    if (r !== undefined && d <= r && d < td) { td = d; town = m; }
+  }
+  if (town) return `in ${town.name}`;
   let best: Landmark | null = null, bd = Infinity;
   for (const m of list) {
     if (world && m.world && m.world !== world) continue;
