@@ -589,3 +589,10 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   one model call per line; the line placed once above the head for 5 s; overhead hides only the vanilla HUD now.
   Two runs on Doc Mitchell's porch: every trigger fired and was logged; lines placed right; the free settler ran out of
   the frame so its fight lines were off screen. Next: open item 2 (the horde side).
+- 20:40 **horde test (open item 2)**, Doc Mitchell's porch, overhead; horde vanilla (no looks, calls or lines). Run 1
+  crashed spawning the horde, run 2 measured the camera before the overhead took (reload) and spawned nothing (now
+  checked), run 3 ran (`B-01-runs/2026-12-05-horde-run3.log`) and crashed at the clean-up (engine-facts.md):
+  member settler + 2 NCR troopers vs 6 Powder Gangers. The game held 60 fps (min 56). The **watcher** did not keep up:
+  3 actors 0.8 s a read (69 commands); 9 actors 4.6 s a read (72 pairs, 271 commands), slowest 11.9 s, 8 reads skipped
+  at a 2 s interval. The troopers won; the member died; it spoke once (stayed quiet) and its later cues went stale in
+  the cooldown. Spend: one look, $0.0001.

@@ -254,3 +254,15 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - crash_check matched `edx` (0x401d306c) to markers deleted an hour earlier (FF00131C/FF00131D): an address reused
   since, so not taken as ours. No runtime ref named in the log.
 - Why updating a compass icon failed isn't known.
+
+## 2026-12-05 20:39: crash on the main thread while the bench cleared a dead ganger's items (recorded)
+- Main thread, calltrace 0x004ab128 <- 0x004ab057 <- 0x004ac4c2 <- 0x00605e14 <- 0x0057119b <- 0x008f6c97 (the logger
+  flags the stack as possibly corrupt). The stack holds the `Character` **FF001320** (a Powder Ganger the bench spawned
+  as horde1 69 s before, dead by then), its `ExtraDataList`, its `TESNPC`, and head parts: a `NiNode` "Hair CowboyHat02
+  (001083E0)", `FaceGenHairHat` and `FaceGenHairNoHat` shapes, `BSFaceGenNiNodeBiped`. Log
+  `spikes/B-01-runs/2026-12-05-crash-clear-removeitems-hat.log`.
+- What was happening: the end of horde test run 3: the bench's `clear` was removing the roles one by one (member,
+  two troopers done); the last command acknowledged was `FF001320.RemoveAllItems`, in the frame of the crash.
+- crash_check's ecx/02 match (0x401940d0) is a spawn-marker address reused all through the run; slots 27/41 are
+  FF001320 itself.
+- Why removing this dead actor's items failed isn't known.
