@@ -290,3 +290,13 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - Why compiling that expression faulted this time isn't known.
 - Diagnostics added after: crash_check now notices when the game kept talking well after the newest crash log and
   reports a hang (VaultStage.log's last lines, the last commands) instead of analysing an old crash.
+
+## 2026-12-06 10:42: crash on the main thread in the memory heap, the first spawn of a test started as the save loaded (recorded)
+- Main thread, calltrace all in 0x00aa2xxx-0x00aaaxxx (0x00aaa60a top); a `MemoryHeap` on the stack, a water node
+  (`WaterP1x4`), a TileText, the PlayerCharacter. No ref of ours named or matched. Log
+  `spikes/B-01-runs/2026-12-06-crash-heap-first-spawn.log`.
+- What was happening: siege test 1's third try, which had been queued to start the moment a new game session reached
+  VAULT. It started as the save finished loading (Tower read 52 fps, not yet 60), moved the player to site 1, then
+  placed the first trooper; the last commands were that trooper's `PlaceAtMe` and its spawn marker's `Disable`.
+- The host's point (2026-12-06): tests that start the instant the game is up don't give it, or the host, a chance to
+  settle (pop-ups not cleared). Not shown to be the cause; it can't help. Jobs no longer start on a new session.

@@ -34,6 +34,7 @@ import { Lifecycle, crashCheck } from "./lifecycle.ts";
 import { Vision } from "./vision.ts";
 import { Lines } from "./line.ts";
 import { Speech } from "./speech.ts";
+import { Settle } from "./settle.ts";
 import { PerceptionLog, diff as plogDiff, enrich as plogEnrich, line as plogLine } from "./perception-log.ts";
 import { readSettings, type Settings } from "./detect.ts";
 
@@ -96,7 +97,7 @@ const desk = new Desk({ vault, say: (p, g, x, k, u) => chat.sayTo(p, g, x, k, u)
 chat = new ChatHub({ dataDir: DATA_DIR, port: PORT, onLine: (m) => desk.onChat(m, Date.now()), alert, feed: pushFeed });
 
 // ---- persisted prefs and autostart ----------------------------------------------------------------
-const PREFS = { openOnStage: true, squadSize: 8, camHotkey: "F10", camMarkKey: "F11" };
+const PREFS = { openOnStage: true, squadSize: 8, camHotkey: "F10", camMarkKey: "F11", readyKey: "F8" };
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 try { Object.assign(PREFS, JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")).prefs ?? {}); } catch { /* first run */ }
 function saveSettings() {
@@ -379,8 +380,10 @@ async function camMark(by: string) {
 // In-game hotkeys: VaultStage watches the keys (only while the game is the front window) and reports input.key.
 const camHotkey = () => String(PREFS.camHotkey || "F10");
 const camMarkKey = () => String(PREFS.camMarkKey || "F11");
+/** The host's "ready" key (settle.ts): pressed in the game once pop-ups are cleared; a waiting test may then start. */
+const readyKey = () => String(PREFS.readyKey || "F8");
 function watchKeys() {
-  link.send("input.watch", { keys: [camHotkey(), camMarkKey()] }, { timeoutMs: 5000 }).then((a) => { if (!a.ok) alert("warn", `input.watch: ${a.err}`); });
+  link.send("input.watch", { keys: [camHotkey(), camMarkKey(), readyKey()] }, { timeoutMs: 5000 }).then((a) => { if (!a.ok) alert("warn", `input.watch: ${a.err}`); });
 }
 
 // ---- stage events -------------------------------------------------------------------------------
@@ -392,6 +395,8 @@ const game: Game = {
 };
 /** What NPCs said, overheard lines, deaths (VaultStage 0.5.0, JohnnyGuitar messages): world-events.ts. */
 const world = new WorldLog(game, path.join(DATA_DIR, "world-events.jsonl"));
+/** Has the game settled, and has the host pressed the ready key (settle.ts)? Jobs wait on it before a test. */
+const settle = new Settle(game, () => ({ alive: link.stageAlive, state: (link.lastHb?.state as string | undefined) ?? null, fps: Number(link.lastHb?.fps ?? 0), stalledMs: Number(link.lastHb?.stalled_ms ?? 0) }));
 /** OpenRouter key and model for npc_mind (mind.ts); the host fills it in, tower/data is gitignored. */
 const MIND_CONFIG = path.join(DATA_DIR, "openrouter.json");
 /** The perception bench (B-01): recipes in tower/bench, runs in data/bench (bench.ts). */
@@ -543,6 +548,11 @@ link.on("event", (e: StageEvent) => {
   if (e.ev === "input.key" && String(e.key) === camHotkey()) {
     camToggle(`hotkey ${e.key}`).catch((err) => alert("warn", `camera: ${(err as Error).message}`));
   }
+  if (e.ev === "input.key" && String(e.key) === readyKey()) {
+    settle.readyAt = Date.now();
+    alert("info", `ready key ${e.key} pressed in the game`);
+    runLine(`MessageEx "Tower: ready. A waiting test starts once the game has settled."`).catch(() => {});
+  }
   if (e.ev === "input.key" && String(e.key) === camMarkKey()) {
     camMark(`hotkey ${e.key}`).catch((err) => alert("warn", `camera mark: ${(err as Error).message}`));
   }
@@ -665,6 +675,7 @@ const tools = buildTools({
   looks,
   speech,
   lines,
+  settle,
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
   brief: () => brief(),

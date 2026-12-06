@@ -15,6 +15,7 @@ import { line as memLine, type LogEntry } from "./perception-log.ts";
 import { type Vision, spend } from "./vision.ts";
 import type { Speech } from "./speech.ts";
 import type { Lines } from "./line.ts";
+import type { Settle } from "./settle.ts";
 
 export interface Deps {
   game: Game;
@@ -39,6 +40,8 @@ export interface Deps {
   /** When members speak (speech.ts) and their lines above their heads (line.ts). */
   speech?: Speech;
   lines?: Lines;
+  /** Has the game settled, has the host pressed the ready key (settle.ts). */
+  settle?: Settle;
   gameUp(): boolean;
   stage(): Record<string, unknown>;
   brief(): string;
@@ -253,6 +256,18 @@ export function buildTools(d: Deps): Toolbox {
         const id = String(a.ref).toUpperCase();
         if (a.on === false) d.vision.members.delete(id); else d.vision.members.add(id);
         return { text: `members: ${[...d.vision.members].join(", ") || "none"}`, data: { members: [...d.vision.members] } as any };
+      },
+    },
+    {
+      name: "game_settled", title: "Has the game settled (and is the host ready)?", scope: "host", readOnly: true,
+      input: { type: "object", properties: { readySince: { type: "number", description: "Epoch ms: count the host's ready key only if pressed after this (a job passes its own start)" } }, additionalProperties: false },
+      description: "One read of the game's state: a save loaded and running, no menu or pop-up open (MenuMode), not crossing a load door, controls not locked, and the frame rate steady at full speed for the last 5 reads in a row (reads close together). Also whether the host pressed the ready key (F8) in the game. A job polls this every couple of seconds and starts its test only when both hold. Reads nothing from the game while it's loading.",
+      run: async (a) => {
+        if (!d.settle) throw new ToolError("settle isn't wired in");
+        const v = await d.settle.read(), since = Number(a.readySince ?? 0), ra = d.settle.readyAt;
+        const ready = ra !== null && ra >= since;
+        return { text: `settled: ${v.settled ? "yes" : "no"}${v.why.length ? ` (${v.why.join("; ")})` : ""}; ready key: ${ready ? `pressed at ${new Date(ra!).toISOString().slice(11, 19)}` : "not pressed yet"}`,
+          data: { settled: v.settled, ready, readyAt: ra, streak: v.streak, why: v.why, sample: v.sample } as any };
       },
     },
     {

@@ -615,3 +615,8 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   ground". The crop is a box around where the camera math puts the target; with others inside it the model describes
   whoever stands out. Retakes after deaths didn't happen before the member died (vision's 5 s gap between looks
   skipped 8). The watcher had slow reads again during vision work (6-11 s).
+- 2026-12-06 11:00 **tests wait for a settled game and the host's ready key** (host: not on a timer, on the game's
+  state). `game_settled` (settle.ts) reads, each time a job asks: a save loaded and the main loop running, no menu or
+  pop-up open (MenuMode), not crossing a load door, controls not locked, and full-speed frames (55+) on 5 reads in a
+  row; plus the ready key (F8, watched by VaultStage like F10/F11; pressing it puts a corner message in the game).
+  A test job polls it and starts only when both hold. Jobs no longer start on a new game session by themselves.

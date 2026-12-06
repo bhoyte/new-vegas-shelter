@@ -1,0 +1,516 @@
+Yvile's Crash Logger: Try using Linux version 5.17 at 2026-12-06 10:40:35
+If this file is empty, then your game didn't crash or something went so wrong even crash logger was useless! :snig:
+Topmost stack module is NOT ALWAYS the crash reason! Exercise caution when speculating!
+
+When asking for help, please send the whole log file!
+
+
+Exception: EXCEPTION_ACCESS_VIOLATION (C0000005)
+
+Thread: [FNV] Main
+
+Calltrace:
+     ebp    |                   Address                 |                 Function                 |  Source
+ 0x001AF880 |                    FalloutNV (0x00AAA60A) |                                          | 
+ 0x001AF8A4 |                    FalloutNV (0x00AA9E73) |                                          | 
+ 0x001AF8C4 |                    FalloutNV (0x00AAA6BD) |                                          | 
+ 0x001AF8F0 |                    FalloutNV (0x00AA9991) |                                          | 
+ 0x001AF914 |                    FalloutNV (0x00AA9C89) |                                          | 
+ 0x001AF92C |                    FalloutNV (0x00AA9953) |                                          | 
+ 0x001AF93C |                    FalloutNV (0x00AA7B5B) |                                          | 
+ 0x001AF960 |                    FalloutNV (0x00AA4136) |                                          | 
+ 0x001AF9BC |                    FalloutNV (0x00AA22E2) |                                          | 
+ 0x001AFAE8 |                    FalloutNV (0x00870552) |                                          | 
+ 0x001AFB40 |                    FalloutNV (0x0086EDED) |                                          | 
+ 0x001AFEC4 |                    FalloutNV (0x0086B3E8) |                                          | 
+ 0x001AFEE4 |            nvse_steam_loader (0x100026D4) | OnHook+0x64                              | C:\Repos\NVSE\nvse\steam_loader\main.cpp:62
+ 0x001AFF74 |                    FalloutNV (0x00ECC470) |                                          | 
+ 0x001AFF84 |                     KERNEL32 (0x10015D49) | BaseThreadInitThunk+0x19                 | 
+ 0x001AFFDC |                        ntdll (0x1006C88B) | RtlInitializeExceptionChain+0x6B         | 
+ 0x001AFFEC |                        ntdll (0x1006C811) | RtlGetAppContainerNamedObjectPath+0x231  | 
+
+Registry:
+ REG |    Value   | DEREFERENCE INFO
+ ebp | 0x001AF880 |
+ ebx | 0x00000001 |
+ eax | 0x00000003 |
+ edx | 0x010B9D28 |
+ ecx | 0x010B9D28 |
+ esi | 0x000000AC |
+ edi | 0xFFFFFFFE |
+ eip | 0x00AAA60A |
+ esp | 0x001AF86C |
+
+Stack:
+  # |    Value   | DEREFERENCE INFO
+ 00 | 0x1983F624 |
+ 01 | 0x1E141A2C |
+ 02 | 0x03BE0FE8 | 0x010A28FC => Class: MemoryHeap
+					Exception occurred while logging
+ 03 | 0x00000003 |
+ 04 | 0x010B9D28 |
+ 05 | 0x001AF8A4 |
+ 06 | 0x00AA9E73 |
+ 08 | 0x000002F6 |
+ 0E | 0x001AF8C4 |
+ 56 | 0x18200810 | 0x01000000
+ 57 | 0x470CE870 | 0x010A8F90 => Class: BSFadeNode
+					Reference Count: 2
+					Name: "WaterP1x4"
+					Flags: SELECTIVE_UPDATE | SELECTIVE_UPDATE_TRANSFORMS | SELECTIVE_UPDATE_CONTROLLER | ORPHANED_BOUND | DONE_INIT_LIGHTS
+					Owner Reference:
+					 Full Name: None
+					 FormID: 001070FE ("NVCleanWater1x402")
+					 Flags: MASTER | INITIALIZED | PERSISTENT
+					 Plugin: "FalloutNV.esm"
+					 BaseForm: Placeable Water
+					Parent: NiNode
+					 Reference Count: 2
+					 Flags: SELECTIVE_UPDATE | SELECTIVE_UPDATE_TRANSFORMS | SELECTIVE_UPDATE_CONTROLLER | ALWAYS_DRAW | FIXED_BOUND | ORPHANED_BOUND
+					 Parent: NiNode -> "(null)"
+					 Children: 128
+					  Child 0: BSFadeNode -> "NVN_RockCanyon13"
+					  Child 1: BSFadeNode -> "NVN_RockCanyon06"
+					  Child 2: BSFadeNode -> "NVN_RockCanyon08"
+					  Child 3: BSFadeNode -> "NVN_RockCanyon01"
+					  Child 4: BSFadeNode -> "NVN_RockCanyon05"
+					  Child 5: BSFadeNode -> "TreeJoshB"
+					  Child 6: BSFadeNode -> "TreeJoshC"
+					  Child 7: BSFadeNode -> "TreeJoshD"
+					  Child 8: BSFadeNode -> "TreeJoshA"
+					  Child 9: BSFadeNode -> "TreeJoshB"
+					  Child 10: BSFadeNode -> "NVN_RockCanyon12"
+					  Child 11: BSFadeNode -> "NVN_RockCanyon12"
+					  Child 12: BSFadeNode -> "NVN_RockCanyon12"
+					  Child 13: BSFadeNode -> "NVN_RockCanyon13"
+					  Child 14: BSFadeNode -> "NVN_RockCanyon13"
+					  Child 15: BSFadeNode -> "NVN_RockCanyon06"
+					  Child 16: BSFadeNode -> "NVN_RockCanyon06"
+					  Child 17: BSFadeNode -> "NVN_RockCanyon06"
+					  Child 18: BSFadeNode -> "NVN_RockCanyon06"
+					  Child 19: BSFadeNode -> "Windmill02"
+					  Child 20: BSFadeNode -> "NVN_RockCanyon12"
+					  Child 21: BSFadeNode -> "PBFence01"
+					  Child 22: BSFadeNode -> "PBFence01"
+					  Child 23: BSFadeNode -> "NVN_RockCanyonRubblePile05"
+					  Child 24: BSFadeNode -> "PBPost01"
+					  Child 25: BSFadeNode -> "NVN_RockCanyon13"
+					  Child 26: BSFadeNode -> "NVN_RockCanyon12"
+					  Child 27: BSFadeNode -> "NVN_RockCanyon12"
+					  Child 28: BSFadeNode -> "NVN_RockCanyonRubblePile05"
+					  Child 29: BSFadeNode -> "NVN_RockCanyonRubblePile05"
+					  Child 30: BSFadeNode -> "NVN_RockCanyonRubblePile05"
+					  Child 31: BSFadeNode -> "NVN_RockCanyonRubblePile05"
+					  Child 32: BSFadeNode -> "NVN_RockCanyonRubblePile05"
+					  Child 33: BSFadeNode -> "NVN_RockCanyon18"
+					  Child 34: BSFadeNode -> "NVN_RockCanyonRubblePile05"
+					  Child 35: BSFadeNode -> "NVN_RockCanyonRubblePile05"
+					  Child 36: BSFadeNode -> "NVN_RockCanyonRubblePile05"
+					  Child 37: BSFadeNode -> "NVN_CliffCanyonL01"
+					  Child 38: BSFadeNode -> "NVN_RockCanyon18"
+					  Child 39: BSFadeNode -> "NVN_RockCanyon07"
+					  Child 40: BSFadeNode -> "NVN_RockCanyon17"
+					  Child 41: BSFadeNode -> "NVN_RockCanyon01"
+					  Child 42: BSFadeNode -> "NVN_RockCanyon03"
+					  Child 43: BSFadeNode -> "NVN_RockCanyonRubblePile02"
+					  Child 44: BSFadeNode -> "NVN_RockCanyon13"
+					  Child 45: BSFadeNode -> "NVN_RockCanyon06"
+					  Child 46: BSFadeNode -> "NVN_RockCanyon06"
+					  Child 47: BSFadeNode -> "NVN_RockCanyon05"
+					  Child 48: BSFadeNode -> "TreeJoshD"
+					  Child 49: BSFadeNode -> "TreeJoshA"
+					  Child 50: BSFadeNode -> "NVN_RockCanyon02"
+					  Child 51: BSFadeNode -> "Box06"
+					  Child 52: BSFadeNode -> "Box06"
+					  Child 53: BSFadeNode -> "Box06"
+					  Child 54: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 55: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 56: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 57: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 58: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 59: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 60: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 61: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 62: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 63: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 64: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 65: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 66: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 67: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 68: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 69: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 70: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 71: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 72: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 73: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 74: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 75: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 76: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 77: BSTreeNode -> "\WastelandShrub01.spt"
+					  Child 78: BSFadeNode -> "HoldingTankTopOnly02"
+					  Child 79: BSFadeNode -> "Pipe2WaySht01"
+					  Child 80: BSFadeNode -> "Pipe2WaySht01"
+					  Child 81: BSFadeNode -> "Pipe1WaySht01"
+					  Child 82: BSFadeNode -> "Pipe1WaySht01"
+					  Child 83: BSFadeNode -> "WaterP1x4"
+					  Child 84: BSFadeNode -> "WaterP1x4"
+					  Child 85: BSFadeNode -> "MegatonPipeStraightSht01"
+					  Child 86: BSFadeNode -> "MegatonPipeJoint45v01"
+					  Child 87: BSFadeNode -> "MegatonPipeJoint90v01"
+					  Child 88: BSFadeNode -> "MegatonPipeJoint90v01"
+					  Child 89: BSFadeNode -> "MegatonPipeJointLrgToLrg"
+					  Child 90: BSFadeNode -> "JerseyBarricade01"
+					  Child 91: BSFadeNode -> "JerseyBarricade01"
+					  Child 92: BSFadeNode -> "JerseyBarricade01"
+					  Child 93: BSFadeNode -> "JerseyBarricade02"
+					  Child 94: BSFadeNode -> "JerseyBarricade02"
+					  Child 95: BSFadeNode -> "JerseyBarricade02"
+					  Child 96: BSFadeNode -> "JerseyBarricade02"
+					  Child 97: BSFadeNode -> "JerseyBarricade02"
+					  Child 98: BSFadeNode -> "JerseyBarricade02"
+					  Child 99: BSFadeNode -> "JerseyBarricade02"
+					  Child 100: BSFadeNode -> "JerseyBarricade02"
+					  Child 101: BSFadeNode -> "JerseyBarricade03"
+					  Child 102: BSFadeNode -> "JerseyBarricade03"
+					  Child 103: BSFadeNode -> "JerseyBarricade03"
+					  Child 104: BSFadeNode -> "JerseyBarricade03"
+					  Child 105: BSFadeNode -> "JerseyBarricade03"
+					  Child 106: BSFadeNode -> "JerseyBarricade03"
+					  Child 107: BSFadeNode -> "JerseyBarricade03"
+					  Child 108: BSFadeNode -> "JerseyBarricade03"
+					  Child 109: BSFadeNode -> "JerseyBarricade03"
+					  Child 110: BSFadeNode -> "JerseyBarricade03"
+					  Child 111: BSFadeNode -> "JerseyBarricade03"
+					  Child 112: BSFadeNode -> "JerseyBarricade03"
+					  Child 113: BSFadeNode -> "JerseyBarricade04"
+					  Child 114: BSFadeNode -> "SWDoubleShade01"
+					  Child 115: BSFadeNode -> "SWDoubleShade01"
+					  Child 116: BSFadeNode -> "SWDoubleShade01"
+					  Child 117: BSFadeNode -> "SWDoubleShade01"
+					  Child 118: BSFadeNode -> "SWDoubleShade01"
+					  Child 119: BSFadeNode -> "SWDoubleShade01"
+					  Child 120: BSFadeNode -> "SWDoubleShade01"
+					  Child 121: BSFadeNode -> "SWDoubleShade01"
+					  Child 122: BSFadeNode -> "SWDoubleShade01"
+					  Child 123: BSFadeNode -> "SWDoubleShade01"
+					  Child 124: BSFadeNode -> "SWSingle1PointShade01"
+					  Child 125: BSFadeNode -> "SWSingle1PointShade01"
+					  Child 126: BSFadeNode -> "WastelandRoadJogWaveRight01"
+					  Child 127: BSFadeNode -> "WaterTowerPipes01"
+					Children: 1
+					 Child 0: BSMultiBoundNode
+					  Reference Count: 1
+ 58 | 0x400D2D68 | 0x0102F55C => Class: TESObjectREFR
+					Full Name: None
+					FormID: 001070FE ("NVCleanWater1x402")
+					Flags: MASTER | INITIALIZED | PERSISTENT
+					Plugin: "FalloutNV.esm"
+					BaseForm: Placeable Water
+					 Full Name: None
+					 FormID: 00174163 ("NVCleanWater1x402")
+					 Flags: MASTER | INITIALIZED | ON_LOCAL_MAP
+					 Plugin: "FalloutNV.esm"
+					Cell:
+					 Full Name: None
+					 FormID: 000E19C5 ("Wilderness")
+					 Flags: MASTER | ALTERED | INITIALIZED
+					 Plugin: "FalloutNV.esm"
+					 Type: Exterior
+					 State: Attached
+					 Worldspace:
+					  Full Name: "Mojave Wasteland"
+					  FormID: 000DA726 ("WastelandNV")
+					  Flags: MASTER | ALTERED | INITIALIZED
+					  Plugin: "FalloutNV.esm"
+					  Last modified by: "LonesomeRoad.esm"
+					  Loaded Cells: 35
+					Model:
+					 Model Path: "Water_Placeable\WaterP1x4.NIF"
+ 5F | 0x3B08E1C8 | 0x01094878 => Class: TileText
+					XML Path: "MenuRoot/HUDMainMenu/QuestReminder/QuestStages/obj_0"
+ 81 | 0x4600BA90 | 0x01067A2C => Class: ActorValueInfo
+ 96 | 0x186D65D4 | 0x0108AA3C => Class: PlayerCharacter
+					Full Name: "Courier"
+					FormID: 00000014 ("PlayerRef")
+					Flags: INITIALIZED | PERSISTENT | TARGETED
+					BaseForm: NPC
+					 Full Name: "Courier"
+					 FormID: 00000007 ("Player")
+					 Flags: MASTER | INITIALIZED | ON_LOCAL_MAP | COMPRESSED
+					 Plugin: "FalloutNV.esm"
+					Cell:
+					 Full Name: None
+					 FormID: 000E1AAF ("Wilderness")
+					 Flags: MASTER | ALTERED | INITIALIZED
+					 Plugin: "FalloutNV.esm"
+					 Type: Exterior
+					 State: Attached
+					 Worldspace:
+					  Full Name: "Mojave Wasteland"
+					  FormID: 000DA726 ("WastelandNV")
+					  Flags: MASTER | ALTERED | INITIALIZED
+					  Plugin: "FalloutNV.esm"
+					  Last modified by: "LonesomeRoad.esm"
+					  Loaded Cells: 35
+					Model:
+					 Model Path: "Characters\_Male\Skeleton.NIF"
+					Process: High
+ 99 | 0x011C4E54 | 0x01012114 => RTTI: SettingT<class GameSettingCollection>
+ 9E | 0x1820321C | 0x010EE4BC => Class: NiDX9Renderer
+					Reference Count: 2
+ A6 | 0x4A002240 | 0x0109CB9C => Class: NiCamera
+					Reference Count: 3
+					Name: "WorldRoot Camera"
+					Flags: SELECTIVE_UPDATE | SELECTIVE_UPDATE_TRANSFORMS | SELECTIVE_UPDATE_CONTROLLER | ORPHANED_BOUND
+					Parent: NiNode
+					 Reference Count: 1
+					 Name: "WorldRoot CameraNode"
+					 Flags: SELECTIVE_UPDATE | SELECTIVE_UPDATE_TRANSFORMS | SELECTIVE_UPDATE_CONTROLLER | ORPHANED_BOUND
+					 Parent: SceneGraph -> "WorldRoot Node"
+					 Children: 2
+					  Child 0: NiCamera -> "WorldRoot Camera"
+					  Child 1: NiNode -> "JG_CameraOverlaySceneRoot"
+ AE | 0x011F71A8 | 0x010A42B4 => Class: BSSystemUtility
+ C1 | 0x0D0007D0 | 0x010472D0 => RTTI: BSSimpleArray<char const *,1024>
+
+--------------------------------------------------------------------------------
+
+Device:
+ OS:  "Windows 11 Home - 26300 (26H2)"
+ CPU: "AMD Ryzen 5 5600 6-Core Processor              "
+ GPU: "NVIDIA GeForce RTX 3060 Ti"
+ RAM: "16.00 GB"
+
+--------------------------------------------------------------------------------
+
+Process' Memory:
+ Physical Usage: 810.82 MiB /  15.91 GiB (4.98%)
+ Virtual  Usage:   1.84 GiB /   4.00 GiB (45.88%)
+
+Graphics Memory:
+ GPU 0 - NVIDIA GeForce RTX 3060 Ti
+  Local Memory:       1.36 GiB /   7.09 GiB (19.13%)
+  Non-Local Memory:   9.16 MiB /   7.31 GiB (0.12%) 
+
+--------------------------------------------------------------------------------
+
+Game's Heaps:
+ Failed to get stats for heap 0
+ Static Heap      638.16 KiB /   1.51 MiB (41.17%)  (06702020 - 06885820)
+ File Heap        812.41 KiB /  64.00 MiB (1.24%)  (06990000 - 0A990000)
+
+Game's Total Memory:
+ Total Heap Memory:     1.42 MiB /  65.51 MiB (2.16%)
+ Total Pool Memory:    77.65 MiB / 132.00 MiB (58.83%)
+ Total Memory:         79.07 MiB / 197.51 MiB (40.03%)
+ Malloc Memory:        16.55 KiB
+
+INFO: NVTF.ini has bModifyDirectXBehavior=1 but bUseDefaultPoolForTextures=0
+
+
+--------------------------------------------------------------------------------
+
+Playtime: 00:01:49
+
+Player Data:
+ Cell:       000E1AAF ("Wilderness")
+ World:      000DA726 ("WastelandNV")
+ Position:   X: -72500.00 Y: -5000.00 Z: 8311.11
+ Rotation:   X: 0.00 Y: -0.00 Z: 0.00
+
+Currently running script:
+  None
+
+Loaded assets:
+ Textures:       852
+   <= 128:  143
+   <= 256:  390
+   <= 512:  237
+   <= 1024: 77
+   <= 2048: 2
+   <= 4096: 3
+   <= 8192: 0
+ Models:         909
+ FaceGen Models: 24
+ Animations:     1517
+
+Process Lists:
+ High:        10
+ Middle High: 2
+ Middle Low:  6
+ Low:         2042
+Total: 2060
+
+--------------------------------------------------------------------------------
+
+Mods:
+  # |                                        Mod                                       |                            Author                           
+ 00 | FalloutNV.esm                                                                    | ipely                                                       
+ 01 | DeadMoney.esm                                                                    | jfader                                                      
+ 02 | HonestHearts.esm                                                                 | jfader                                                      
+ 03 | OldWorldBlues.esm                                                                | jfader                                                      
+ 04 | LonesomeRoad.esm                                                                 | jfader                                                      
+ 05 | TribalPack.esm                                                                   | jfader                                                      
+ 06 | MercenaryPack.esm                                                                | jfader                                                      
+ 07 | ClassicPack.esm                                                                  | jfader                                                      
+ 08 | CaravanPack.esm                                                                  | jfader                                                      
+ 09 | GunRunnersArsenal.esm                                                            | jfader                                                      
+
+--------------------------------------------------------------------------------
+
+Module bases:
+      Address Range      |    Size    |                  Module                  |        Version       |                                 Filepath
+ 0x715B0000 - 0x715D1000 | 132.00 KiB | CSERHelper                               | 4.50.0.0             | C:/Program Files (x86)/Steam/CSERHelper.dll
+ 0x71120000 - 0x712B0000 |   1.56 MiB | GameOverlayRenderer                      | 11.23.65.88          | C:/Program Files (x86)/Steam/GameOverlayRenderer.dll
+ 0x71620000 - 0x71729000 |   1.04 MiB | steam                                    | Unknown              | C:/Program Files (x86)/Steam/steam.dll
+ 0x037D0000 - 0x03800000 | 192.00 KiB | CrashLogger                              | 517                  | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/Data/NVSE/Plugins/CrashLogger.dll
+ 0x03A40000 - 0x03A4A000 |  40.00 KiB | NVTF                                     | 1061                 | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/Data/NVSE/Plugins/NVTF.dll
+ 0x73EC0000 - 0x73EF7000 | 220.00 KiB | OneTweak                                 | 1                    | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/Data/NVSE/Plugins/OneTweak.dll
+ 0x0B9E0000 - 0x0BAF0000 |   1.06 MiB | ShowOffNVSE Plugin                       | 184                  | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/Data/NVSE/Plugins/ShowOffNVSE.dll
+ 0x73DA0000 - 0x73DE5000 | 276.00 KiB | VaultStage                               | 7                    | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/Data/NVSE/Plugins/VaultStage.dll
+ 0x0BCF0000 - 0x0BEF2000 |   2.01 MiB | ZeGaryHax                                | 0                    | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/Data/NVSE/Plugins/ZeGaryHax.dll
+ 0x0B960000 - 0x0B9E0000 | 512.00 KiB | JIP LN NVSE                              | 5730                 | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/Data/NVSE/Plugins/jip_nvse.dll
+ 0x0AF90000 - 0x0AFDC000 | 304.00 KiB | JohnnyGuitarNVSE                         | 528                  | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/Data/NVSE/Plugins/johnnyguitar.dll
+ 0x065E0000 - 0x066F1000 |   1.07 MiB | lStewieAl's Tweaks                       | 1005                 | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/Data/NVSE/Plugins/nvse_stewie_tweaks.dll
+ 0x00400000 - 0x0147B000 |  16.48 MiB | FalloutNV                                | 1.4.0.525            | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/FalloutNV.exe
+ 0x18000000 - 0x18068000 | 416.00 KiB | binkw32                                  | 1.7.3.0              | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/binkw32.dll
+ 0x03550000 - 0x03683000 |   1.20 MiB | libvorbis                                | 1.2.0.0              | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/libvorbis.dll
+ 0x10000000 - 0x1001E000 | 120.00 KiB | libvorbisfile                            | 1.2.0.0              | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/libvorbisfile.dll
+ 0x0B800000 - 0x0B95F000 |   1.37 MiB | nvse_1_4                                 | 0.6.4.9              | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/nvse_1_4.dll
+ 0x700E0000 - 0x700F0000 |  64.00 KiB | nvse_steam_loader                        | 0.6.4.9              | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/nvse_steam_loader.dll
+ 0x3B400000 - 0x3B41D000 | 116.00 KiB | steam_api                                | 7.9.87.40            | C:/Program Files (x86)/Steam/steamapps/common/Fallout New Vegas/steam_api.dll
+ 0x71840000 - 0x72D5D000 |  21.11 MiB | steamclient                              | 11.23.65.88          | C:/Program Files (x86)/Steam/steamclient.dll
+ 0x71730000 - 0x717CF000 | 636.00 KiB | tier0_s                                  | 11.23.65.88          | C:/Program Files (x86)/Steam/tier0_s.dll
+ 0x717D0000 - 0x71838000 | 416.00 KiB | vstdlib_s                                | 11.23.65.88          | C:/Program Files (x86)/Steam/vstdlib_s.dll
+ 0x663A0000 - 0x66588000 |   1.91 MiB | nvse_dbghelp                             | 10.0.26100.9818      | C:/Users/*****/AppData/Local/Temp/nvse_dbghelp.dll
+ 0x70940000 - 0x70AAF000 |   1.43 MiB | AUDIOSES                                 | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/AUDIOSES.DLL
+ 0x73FA0000 - 0x74232000 |   2.57 MiB | AcLayers                                 | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/AcLayers.DLL
+ 0x712B0000 - 0x712BA000 |  40.00 KiB | CRYPTBASE                                | 6.2.26100.9711       | C:/WINDOWS/SYSTEM32/CRYPTBASE.DLL
+ 0x73E90000 - 0x73EA4000 |  80.00 KiB | CRYPTSP                                  | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/CRYPTSP.dll
+ 0x71420000 - 0x71501000 | 900.00 KiB | CoreMessaging                            | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/CoreMessaging.dll
+ 0x70AD0000 - 0x70D65000 |   2.58 MiB | CoreUIComponents                         | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/CoreUIComponents.dll
+ 0x70D70000 - 0x70DD8000 | 416.00 KiB | D3DREF9                                  | 10.0.26100.9457      | C:/WINDOWS/SYSTEM32/D3DREF9.DLL
+ 0x713F0000 - 0x71415000 | 148.00 KiB | DEVOBJ                                   | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/DEVOBJ.dll
+ 0x70270000 - 0x702A8000 | 224.00 KiB | DINPUT8                                  | 6.2.26100.8521       | C:/WINDOWS/SYSTEM32/DINPUT8.dll
+ 0x73F20000 - 0x73F96000 | 472.00 KiB | DSOUND                                   | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/DSOUND.dll
+ 0x73D50000 - 0x73D5B000 |  44.00 KiB | HID                                      | 6.2.26100.1          | C:/WINDOWS/SYSTEM32/HID.DLL
+ 0x74900000 - 0x74926000 | 152.00 KiB | IPHLPAPI                                 | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/IPHLPAPI.DLL
+ 0x70EC0000 - 0x70EDA000 | 104.00 KiB | MSACM32                                  | 6.2.26100.7019       | C:/WINDOWS/SYSTEM32/MSACM32.DLL
+ 0x70040000 - 0x700D6000 | 600.00 KiB | MSVCP140                                 | 14.51.36231.0        | C:/WINDOWS/SYSTEM32/MSVCP140.dll
+ 0x73F00000 - 0x73F15000 |  84.00 KiB | MSVCP140_ATOMIC_WAIT                     | 14.51.36231.0        | C:/WINDOWS/SYSTEM32/MSVCP140_ATOMIC_WAIT.dll
+ 0x74A50000 - 0x74AA4000 | 336.00 KiB | MSWSOCK                                  | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/MSWSOCK.dll
+ 0x668D0000 - 0x668FF000 | 188.00 KiB | RTWorkQ                                  | 6.2.26100.8972       | C:/WINDOWS/SYSTEM32/RTWorkQ.DLL
+ 0x73C90000 - 0x73D2E000 | 632.00 KiB | ResampleDmo                              | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/ResampleDmo.DLL
+ 0x73EB0000 - 0x73EBA000 |  40.00 KiB | Secur32                                  | 6.2.26100.7705       | C:/WINDOWS/SYSTEM32/Secur32.dll
+ 0x73D60000 - 0x73D8C000 | 176.00 KiB | SspiCli                                  | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/SspiCli.dll
+ 0x73BD0000 - 0x73BDF000 |  60.00 KiB | UMPDC                                    | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/UMPDC.dll
+ 0x74EE0000 - 0x74F09000 | 164.00 KiB | USERENV                                  | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/USERENV.dll
+ 0x734A0000 - 0x73521000 | 516.00 KiB | UxTheme                                  | 6.2.26100.9974       | C:/WINDOWS/SYSTEM32/UxTheme.dll
+ 0x70020000 - 0x7003D000 | 116.00 KiB | VCRUNTIME140                             | 14.51.36231.0        | C:/WINDOWS/SYSTEM32/VCRUNTIME140.dll
+ 0x74E10000 - 0x74E18000 |  32.00 KiB | VERSION                                  | 6.2.26100.1          | C:/WINDOWS/SYSTEM32/VERSION.dll
+ 0x75110000 - 0x75143000 | 204.00 KiB | WINMM                                    | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/WINMM.dll
+ 0x70AC0000 - 0x70AC8000 |  32.00 KiB | WSOCK32                                  | 6.2.26100.1          | C:/WINDOWS/SYSTEM32/WSOCK32.dll
+ 0x70DE0000 - 0x70E06000 | 152.00 KiB | XINPUT1_3                                | 10.0.26200.1         | C:/WINDOWS/SYSTEM32/XINPUT1_3.dll
+ 0x74240000 - 0x742EF000 | 700.00 KiB | apphelp                                  | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/apphelp.dll
+ 0x70830000 - 0x70839000 |  36.00 KiB | avrt                                     | 6.2.26100.4202       | C:/WINDOWS/SYSTEM32/avrt.dll
+ 0x74DC0000 - 0x74DDC000 | 112.00 KiB | bcrypt                                   | 6.2.26100.9974       | C:/WINDOWS/SYSTEM32/bcrypt.dll
+ 0x74340000 - 0x7437F000 | 252.00 KiB | cfgmgr32                                 | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/cfgmgr32.dll
+ 0x71580000 - 0x715AB000 | 172.00 KiB | cryptnet                                 | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/cryptnet.dll
+ 0x706B0000 - 0x70829000 |   1.47 MiB | d3d9                                     | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/d3d9.dll
+ 0x702B0000 - 0x70678000 |   3.78 MiB | d3dx9_38                                 | 9.23.949.2378        | C:/WINDOWS/SYSTEM32/d3dx9_38.dll
+ 0x73530000 - 0x7372F000 |   2.00 MiB | d3dx9_43                                 | 9.29.952.3111        | C:/WINDOWS/SYSTEM32/d3dx9_43.dll
+ 0x715E0000 - 0x71610000 | 192.00 KiB | dbgcore                                  | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/dbgcore.DLL
+ 0x739E0000 - 0x73BC8000 |   1.91 MiB | dbghelp                                  | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/dbghelp.dll
+ 0x70E60000 - 0x70EAE000 | 312.00 KiB | directxdatabasehelper                    | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/directxdatabasehelper.dll
+ 0x6FE70000 - 0x6FF9C000 |   1.17 MiB | drvstore                                 | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/drvstore.dll
+ 0x70680000 - 0x706A5000 | 148.00 KiB | dwmapi                                   | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/dwmapi.dll
+ 0x74300000 - 0x7433B000 | 236.00 KiB | dxcore                                   | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/dxcore.dll
+ 0x738C0000 - 0x739CE000 |   1.05 MiB | dxgi                                     | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/dxgi.dll
+ 0x712D0000 - 0x712EF000 | 124.00 KiB | gpapi                                    | 6.2.26100.8972       | C:/WINDOWS/SYSTEM32/gpapi.dll
+ 0x73D40000 - 0x73D4B000 |  44.00 KiB | imaadp32                                 | 6.2.26100.1          | C:/WINDOWS/SYSTEM32/imaadp32.acm
+ 0x700F0000 - 0x70264000 |   1.45 MiB | inputhost                                | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/inputhost.dll
+ 0x75170000 - 0x75185000 |  84.00 KiB | kernel.appcore                           | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/kernel.appcore.dll
+ 0x66910000 - 0x66AC2000 |   1.70 MiB | mfplat                                   | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/mfplat.DLL
+ 0x66590000 - 0x66598000 |  32.00 KiB | midimap                                  | 6.2.26100.1882       | C:/WINDOWS/SYSTEM32/midimap.dll
+ 0x665A0000 - 0x665AB000 |  44.00 KiB | msacm32                                  | 6.2.26100.1882       | C:/WINDOWS/SYSTEM32/msacm32.drv
+ 0x71510000 - 0x7151A000 |  40.00 KiB | msadp32                                  | 6.2.26100.1          | C:/WINDOWS/SYSTEM32/msadp32.acm
+ 0x751C0000 - 0x751CE000 |  56.00 KiB | msasn1                                   | 6.2.26100.9711       | C:/WINDOWS/SYSTEM32/msasn1.dll
+ 0x73BF0000 - 0x73BF9000 |  36.00 KiB | msdmo                                    | 6.2.26100.1          | C:/WINDOWS/SYSTEM32/msdmo.dll
+ 0x712C0000 - 0x712C8000 |  32.00 KiB | msg711                                   | 6.2.26100.1          | C:/WINDOWS/SYSTEM32/msg711.acm
+ 0x70E10000 - 0x70E1C000 |  48.00 KiB | msgsm32                                  | 6.2.26100.1882       | C:/WINDOWS/SYSTEM32/msgsm32.acm
+ 0x77750000 - 0x77914000 |   1.77 MiB | ntdll                                    | 6.2.26100.9974       | C:/WINDOWS/SYSTEM32/ntdll.dll
+ 0x75190000 - 0x751B9000 | 164.00 KiB | ntmarta                                  | 6.2.26100.7019       | C:/WINDOWS/SYSTEM32/ntmarta.dll
+ 0x674D0000 - 0x67538000 | 416.00 KiB | nvapi                                    | 32.0.16.2101         | C:/WINDOWS/SYSTEM32/nvapi.dll
+ 0x73C30000 - 0x73C85000 | 340.00 KiB | powrprof                                 | 6.2.26100.3912       | C:/WINDOWS/SYSTEM32/powrprof.dll
+ 0x74EB0000 - 0x74ECE000 | 120.00 KiB | profapi                                  | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/profapi.dll
+ 0x71340000 - 0x71350000 |  64.00 KiB | resourcepolicyclient                     | 6.2.26100.9974       | C:/WINDOWS/SYSTEM32/resourcepolicyclient.dll
+ 0x71010000 - 0x71112000 |   1.01 MiB | textinputframework                       | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/textinputframework.dll
+ 0x665E0000 - 0x6661D000 | 244.00 KiB | wdmaud                                   | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/wdmaud.drv
+ 0x665B0000 - 0x665CC000 | 112.00 KiB | wdmaud2                                  | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/wdmaud2.drv
+ 0x72D60000 - 0x7348E000 |   7.18 MiB | windows.storage                          | 6.2.26100.9974       | C:/WINDOWS/SYSTEM32/windows.storage.dll
+ 0x73C00000 - 0x73C21000 | 132.00 KiB | winmmbase                                | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/winmmbase.dll
+ 0x70F10000 - 0x71009000 | 996.00 KiB | wintypes                                 | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/wintypes.dll
+ 0x6FFB0000 - 0x70011000 | 388.00 KiB | wldp                                     | 6.2.26100.9818       | C:/WINDOWS/SYSTEM32/wldp.dll
+ 0x768E0000 - 0x76966000 | 536.00 KiB | ADVAPI32                                 | 6.2.26100.9974       | C:/WINDOWS/System32/ADVAPI32.dll
+ 0x75940000 - 0x759FA000 | 744.00 KiB | COMDLG32                                 | 6.2.26100.9974       | C:/WINDOWS/System32/COMDLG32.dll
+ 0x76180000 - 0x7628F000 |   1.06 MiB | CRYPT32                                  | 6.2.26100.9818       | C:/WINDOWS/System32/CRYPT32.dll
+ 0x6A480000 - 0x6A594000 |   1.08 MiB | NvMemMapStorage                          | Unknown              | C:/WINDOWS/System32/DriverStore/FileRepository/nv_dispi.inf_amd64_20f49c6eb5c9b39b/NvMemMapStorage.dll
+ 0x677D0000 - 0x6A478000 |  44.66 MiB | nvd3dum                                  | 32.0.16.2101         | C:/WINDOWS/System32/DriverStore/FileRepository/nv_dispi.inf_amd64_20f49c6eb5c9b39b/nvd3dum.dll
+ 0x6A5A0000 - 0x6FE62000 |  88.76 MiB | nvgpucomp32                              | 32.0.16.2101         | C:/WINDOWS/System32/DriverStore/FileRepository/nv_dispi.inf_amd64_20f49c6eb5c9b39b/nvgpucomp32.dll
+ 0x70890000 - 0x70934000 | 656.00 KiB | nvldumd                                  | 32.0.16.2101         | C:/WINDOWS/System32/DriverStore/FileRepository/nv_dispi.inf_amd64_20f49c6eb5c9b39b/nvldumd.dll
+ 0x67540000 - 0x67685000 |   1.27 MiB | nvppe                                    | 32.0.16.2101         | C:/WINDOWS/System32/DriverStore/FileRepository/nv_dispi.inf_amd64_20f49c6eb5c9b39b/nvppe.dll
+ 0x77450000 - 0x77472000 | 136.00 KiB | GDI32                                    | 6.2.26100.8521       | C:/WINDOWS/System32/GDI32.dll
+ 0x77480000 - 0x774A5000 | 148.00 KiB | IMM32                                    | 6.2.26100.9818       | C:/WINDOWS/System32/IMM32.DLL
+ 0x76620000 - 0x76710000 | 960.00 KiB | KERNEL32                                 | 6.2.26100.9974       | C:/WINDOWS/System32/KERNEL32.DLL
+ 0x76970000 - 0x76C4E000 |   2.87 MiB | KERNELBASE                               | 6.2.26100.9974       | C:/WINDOWS/System32/KERNELBASE.dll
+ 0x71360000 - 0x713DF000 | 508.00 KiB | MMDevApi                                 | 6.2.26100.9974       | C:/WINDOWS/System32/MMDevApi.dll
+ 0x76730000 - 0x76848000 |   1.09 MiB | MSCTF                                    | 6.2.26100.9974       | C:/WINDOWS/System32/MSCTF.dll
+ 0x75250000 - 0x752F0000 | 640.00 KiB | OLEAUT32                                 | 6.2.26100.9974       | C:/WINDOWS/System32/OLEAUT32.dll
+ 0x772E0000 - 0x7739C000 | 752.00 KiB | RPCRT4                                   | 6.2.26100.9974       | C:/WINDOWS/System32/RPCRT4.dll
+ 0x75480000 - 0x758D1000 |   4.32 MiB | SETUPAPI                                 | 6.2.26100.9818       | C:/WINDOWS/System32/SETUPAPI.dll
+ 0x76C60000 - 0x772D4000 |   6.45 MiB | SHELL32                                  | 6.2.26100.9974       | C:/WINDOWS/System32/SHELL32.dll
+ 0x76090000 - 0x760E3000 | 332.00 KiB | SHLWAPI                                  | 6.2.26100.9818       | C:/WINDOWS/System32/SHLWAPI.dll
+ 0x774B0000 - 0x776A3000 |   1.95 MiB | USER32                                   | 6.2.26100.9818       | C:/WINDOWS/System32/USER32.dll
+ 0x760F0000 - 0x7615A000 | 424.00 KiB | WS2_32                                   | 6.2.26100.9818       | C:/WINDOWS/System32/WS2_32.dll
+ 0x75C30000 - 0x75CAA000 | 488.00 KiB | bcryptPrimitives                         | 6.2.26100.9974       | C:/WINDOWS/System32/bcryptPrimitives.dll
+ 0x75300000 - 0x75389000 | 548.00 KiB | clbcatq                                  | 2001.12.10941.16384  | C:/WINDOWS/System32/clbcatq.dll
+ 0x76370000 - 0x76608000 |   2.59 MiB | combase                                  | 6.2.26100.9818       | C:/WINDOWS/System32/combase.dll
+ 0x75390000 - 0x7547B000 | 940.00 KiB | gdi32full                                | 6.2.26100.9974       | C:/WINDOWS/System32/gdi32full.dll
+ 0x76160000 - 0x7617B000 | 108.00 KiB | imagehlp                                 | 6.2.26100.4202       | C:/WINDOWS/System32/imagehlp.dll
+ 0x776B0000 - 0x77735000 | 532.00 KiB | msvcp_win                                | 6.2.26100.9711       | C:/WINDOWS/System32/msvcp_win.dll
+ 0x762A0000 - 0x76367000 | 796.00 KiB | msvcrt                                   | 7.0.26100.9711       | C:/WINDOWS/System32/msvcrt.dll
+ 0x75E40000 - 0x75F95000 |   1.33 MiB | ole32                                    | 6.2.26100.9974       | C:/WINDOWS/System32/ole32.dll
+ 0x76720000 - 0x76726000 |  24.00 KiB | psapi                                    | 6.2.26100.8521       | C:/WINDOWS/System32/psapi.dll
+ 0x76850000 - 0x768D5000 | 532.00 KiB | sechost                                  | 6.2.26100.9818       | C:/WINDOWS/System32/sechost.dll
+ 0x75FA0000 - 0x76074000 | 848.00 KiB | shcore                                   | 6.2.26100.9818       | C:/WINDOWS/System32/shcore.dll
+ 0x75D20000 - 0x75E30000 |   1.06 MiB | ucrtbase                                 | 6.2.26100.9711       | C:/WINDOWS/System32/ucrtbase.dll
+ 0x75C00000 - 0x75C1C000 | 112.00 KiB | win32u                                   | 6.2.26100.9818       | C:/WINDOWS/System32/win32u.dll
+ 0x751E0000 - 0x75248000 | 416.00 KiB | wintrust                                 | 6.2.26100.9818       | C:/WINDOWS/System32/wintrust.dll
+ 0x73DF0000 - 0x73E81000 | 580.00 KiB | COMCTL32                                 | 5.82.26100.8521      | C:/WINDOWS/WinSxS/x86_microsoft.windows.common-controls_6595b64144ccf1df_5.82.26100.8521_none_cf9e08b68ea73d80/COMCTL32.dll
+ 0x73730000 - 0x738AE000 |   1.49 MiB | gdiplus                                  | 6.2.26100.9974       | C:/WINDOWS/WinSxS/x86_microsoft.windows.gdiplus_6595b64144ccf1df_1.1.26100.9974_none_b6a59f89523e7088/gdiplus.dll
+ 0x66FB0000 - 0x674CC000 |   5.11 MiB | nvapi_impl                               | 32.0.16.2101         | C:/WINDOWS/system32/DriverStore/FileRepository/nv_dispi.inf_amd64_20f49c6eb5c9b39b/nvapi_impl.dll
+ 0x71520000 - 0x71579000 | 356.00 KiB | Oleacc                                   | 7.2.26100.9818       | C:/WINDOWS/system32/Oleacc.dll
+ 0x67690000 - 0x677C9000 |   1.22 MiB | nvspcap                                  | 11.0.9.565           | C:/WINDOWS/system32/nvspcap.dll
+ 0x71300000 - 0x71332000 | 200.00 KiB | rsaenh                                   | 6.2.26100.7705       | C:/WINDOWS/system32/rsaenh.dll
+ 0x70840000 - 0x70881000 | 260.00 KiB | WMASF                                    | 12.0.26100.8737      | C:/Windows/System32/WMASF.DLL
+ 0x66B00000 - 0x66CD3000 |   1.82 MiB | WMVCore                                  | 12.0.26100.9818      | C:/Windows/System32/WMVCore.DLL
+ 0x66E90000 - 0x66FA1000 |   1.07 MiB | Windows.UI                               | 6.2.26100.9818       | C:/Windows/System32/Windows.UI.dll
+ 0x70EE0000 - 0x70EFC000 | 112.00 KiB | devenum                                  | 6.2.26100.8115       | C:/Windows/System32/devenum.dll
+ 0x668B0000 - 0x668C6000 |  88.00 KiB | l3codeca                                 | 1.9.0.401            | C:/Windows/System32/l3codeca.acm
+ 0x66710000 - 0x66818000 |   1.03 MiB | mfperfhelper                             | 6.2.26100.1          | C:/Windows/System32/mfperfhelper.dll
+ 0x66AD0000 - 0x66AEC000 | 112.00 KiB | mp3dmod                                  | 6.2.26100.9818       | C:/Windows/System32/mp3dmod.dll
+ 0x66630000 - 0x666FC000 | 816.00 KiB | msmpeg2ac3dec                            | 6.2.26100.9818       | C:/Windows/System32/msmpeg2ac3dec.dll
+ 0x66820000 - 0x668A2000 | 520.00 KiB | msmpeg2adec                              | 6.2.26100.9818       | C:/Windows/System32/msmpeg2adec.dll
+ 0x70E30000 - 0x70E55000 | 148.00 KiB | qasf                                     | 12.0.26100.8115      | C:/Windows/System32/qasf.dll
+ 0x66CE0000 - 0x66E8B000 |   1.67 MiB | quartz                                   | 6.2.26100.9818       | C:/Windows/System32/quartz.dll
+
+Total memory allocated to all modules:  280.49 MiB
+Total memory allocated to NVSE plugins:   5.64 MiB
+
+--------------------------------------------------------------------------------
+
+Install: C:\Program Files (x86)\Steam\steamapps\common\Fallout New Vegas
+
+--------------------------------------------------------------------------------
+
+Processed in 457 ms
