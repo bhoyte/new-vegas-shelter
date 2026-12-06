@@ -654,3 +654,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   file with the wrong name). One F8 now starts one job (`game_settled {claim}`). The first 60 s of the second copy
   are usable data only up to 3 s (the posts were then replaced). Next: rerun experiment 2 once, from the host's save
   after the "leave Goodsprings" prompt, `player_goto` to site 2 first.
+- 2026-12-06 16:24 **experiment 2 ran clean at site 2** (holding-ground.md): own posts, guard packages, every trooper
+  within ~470 of its post in the fight (their style's combat radius is 10,000; the package's leash wins); the 128
+  package about twice as tight at rest. The fight lasted 5 s. No crash, clean-up clean. First test at site 2 after a
+  `player_goto` with the re-seat.

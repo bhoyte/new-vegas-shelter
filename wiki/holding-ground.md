@@ -137,6 +137,28 @@ with the engine rather than against it.
 - **Crash at clean-up** (engine-facts.md 14:54): the bench deleted the hold marker first, while d1's follow package (and
   the gangers' travel package) still pointed at it; the AI thread crashed on d1 3 s later. The run's data was already in.
 
+### Experiment 2, 2026-12-06 16:24 (site 2, south-east of Brooks Tumbleweed Ranch, after `player_goto`; host at the keyboard; log `spikes/B-01-runs/2026-12-06-hold-exp2.log`)
+- Every trooper on a vanilla guard package, each linked to its own post marker (posts 250 from the hold): d1-d3
+  `DefaultGuardLinkedRef512StayAtEdLoc400`, d4-d5 `DefaultGuardLinkedRef1024StayAtEdLoc128`. Ran clean start to
+  finish, clean-up included (the new order: actors, then the markers they were linked to). No crash.
+- The troopers' own combat style, `DefaultCombatRangedstyle`: combat radius **10,000**, take-cover 100.
+- Distance from each trooper's own post (median / furthest), every 2-3 s:
+  | trooper | package | quiet 60 s | in combat | after |
+  |---|---|---|---|---|
+  | d1 | 400 | 291 / 683 | 359 / 393 | 333 / 585 |
+  | d2 | 400 | 295 / 500 | 138 | 263 / 381 |
+  | d3 | 400 | 302 / 771 | 420 / 464 | 233 / 353 |
+  | d4 | 128 | 123 / 338 | 322 / 413 | 136 / 221 |
+  | d5 | 128 | 163 / 585 | 301 | 188 / 603 |
+- **Both guard packages kept every trooper within ~470 of its own post in the fight**, the ~600 leash again, with a
+  combat radius of 10,000 on their style: the package's leash wins over the style's radius. The 128 package keeps them
+  about twice as close when nothing is happening (medians 123-163 vs 291-302). Both packages were current again right
+  after the fight.
+- **The fight lasted 5 s**: 6 gangers running in from 2,500 north died almost on arrival. Too short to say how the
+  posts hold under pressure, and too short for a show. That is experiment 4's question (attackers that push).
+- With no enemy the 400 troopers wander up to 770 from their post; they walk about, which reads as patrolling on
+  camera (host: "doing their guard rotations or patrols").
+
 ## Sources
 - Combat Package Flags (per package type, guard/follow radius formulas): https://geck.uesp.net/wiki/Combat_Package_Flags
 - Package flags (Continue During Combat, Defensive Combat, ...): https://geckwiki.com/index.php/Category:Packages
