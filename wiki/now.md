@@ -632,3 +632,12 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   to the hold marker (their own package follows the linked ref) they still ended waves 430-1,220 (wave 1) and
   780-2,900 (wave 2) from it: they chase. **Waves are too easy and too fast for a show**: 4-6 gangers vs 5 troopers die
   in 6-20 s. Contact always ~3 s after the run starts (they notice each other from ~2,500).
+- 2026-12-06 14:24 **holding-ground experiment 1 crashed placing the third trooper** (engine-facts.md 14:23). Part A
+  (read only) finished, the first numbers from the running game: fCombatGuardRadiusMult 1.5, fCombatGuardRadiusMin
+  384, fGuardPackageAttackRadiusMult 0.5, fCombatGuardFollowBufferDistance 384, fCombatFollowRadiusMult 3 / Min 512,
+  fCombatRadiusMinMult 0.9, fCombatTargetLostRemoveDistance 4096, fCombatSearchExteriorMaxRadius 2048,
+  iAINumberActorsComplexScene 20, iNumberActorsInCombatPlayer 20; CSNCRTrooper combat radius 2000, take-cover 100;
+  `DefaultGuardLinkedRef512StayAtEdLoc400` = defensive combat + continue during combat, radius 400;
+  `DefaultFollowLinkedClose` = the same two flags, radius 0. So the guard package's leash in combat should be
+  max(400 x 1.5, 384) = 600 from its post, if it stays current. Parts B-D didn't run. Same heap crash as 10:42, no
+  jump this time. The job now stops when the game goes away instead of logging "not connected" for 16 s.

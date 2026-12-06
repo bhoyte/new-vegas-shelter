@@ -356,3 +356,27 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   fought and died (all 5 troopers alive); wave 3 (9 gangers) was 25 s into its fight, 24 actors placed so far
   (5 troopers, the hold marker, 10 bodies, 9 gangers). fps 58-60 throughout.
 - Why the bighorner's sandbox package failed isn't known.
+
+## 2026-12-06 14:23: the heap again, placing the third trooper, no teleport, 11 s after the save loaded (recorded)
+- Main thread, **the same frames as 10:42, top to bottom** (0x00aaa60a <- 0x00aa9e73 <- 0x00aaa6bd <- 0x00aa9991 <-
+  0x00aa9c89 <- 0x00aa9953 <- 0x00aa7b5b <- 0x00aa4136 <- 0x00aa22e2 <- 0x00870552 <- 0x0086eded <- 0x0086b3e8, the
+  main loop). A `MemoryHeap` on the stack, nothing else named. Heap 0: "Failed to get stats" (the logger couldn't read
+  the main heap). Virtual 1.82 of 4 GiB, pools 60 %, 25 loaded cells. No ref of ours on the stack.
+  Log `spikes/B-01-runs/2026-12-06-crash-heap-garrison-d3.log`.
+- What was happening: holding-ground experiment 1, loaded from the site 1 save (player checked within 400 of site 1:
+  **no teleport**), F8. The settings read went through (twelve GMSTs, a combat style, two packages); the hold marker,
+  d1 and d2 were placed, d3 (FF00131C) came into high process, then its spawn marker's `Disable` was the last command
+  (with the F8 notice tile being hidden and the tower's position reads of d1/d2/hold in the same frame). Main loop
+  stalled; crash 3 s later. The host saw one trooper appear.
+- Timeline from the events file: the game process started 19:23:15 UTC, the save finished loading at 19:23:31, F8 at
+  19:23:38, crash 19:23:42: **the process was 26 s old and the save had been loaded 11 s.**
+- **What this changes:** the long `SetPos` jump is no longer needed to explain this crash; it happened with no jump.
+  The frames say where the damage was *found* (the main heap's allocator walking its own bookkeeping) not where it was
+  *done*; heap 0 unreadable in 4 of the 5 fits a heap whose bookkeeping was already damaged. What the five share:
+  site 1 (by jump or by save), the main game heap, and something new being loaded or placed (cells, troopers, their
+  gear). Time since load doesn't line up (7, 1337, 929, 268, 11 s), nor does time since F8 (-, 7, 42, 1, 4 s).
+- Diagnostics added: crash age is now worked out from the events file (process age, time since the last load, F8);
+  the table for every crash since 12-05 is in `spikes/B-01-runs/2026-12-06-crash-heap-garrison-d3.log`'s notes below.
+- Gap: every spawn test today that crashed in its first seconds was at site 1; the hundreds that didn't were on the
+  porch. We have not run the same job anywhere else but site 1 since. A control at another open slope would tell site
+  1 apart from the job.
