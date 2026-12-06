@@ -380,3 +380,16 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - Gap: every spawn test today that crashed in its first seconds was at site 1; the hundreds that didn't were on the
   porch. We have not run the same job anywhere else but site 1 since. A control at another open slope would tell site
   1 apart from the job.
+
+## 2026-12-06 14:54: AI thread crash 3 s after the bench deleted a marker that actors' packages pointed at (recorded)
+- `[FNV] AI Linear Task Thread 1`, top 0x00678f57 <- 0x0090aa4c <- 0x008da7fc <- 0x008efc5c <- 0x00886799 <- 0x0096bea1
+  <- 0x008c7e74. On the stack: the `HighProcess` and `Character` of **FF00131A (d1, NCR Trooper) running
+  `DefaultFollowLinkedClose`**, whose linked ref was the hold marker; also FF00132D (ganger g5, dead, linked to the
+  hold with a travel-to-linked package). Virtual 1.90 of 4 GiB, pools 67 %, heap 0 readable.
+  Log `spikes/B-01-runs/2026-12-06-crash-clear-hold-marker.log`.
+- What was happening: holding-ground experiment 1 had finished (all of B, C, D logged). The bench's `clear` went
+  through its roles in order: the hold marker first (`RemoveAllItems`, `Disable`, `MarkForDelete`, the last three
+  commands), before any of the actors linked to it. Main loop stalled; crash 3 s later.
+- **This one has a mechanism we can see**: an AI package whose target (the linked ref) was deleted out from under it,
+  on the thread that runs packages, with that actor on the stack. Fix to the bench's own path, not a redesign: clear
+  removes actors before markers, and a ref is unlinked from anything linked to it before it is deleted.

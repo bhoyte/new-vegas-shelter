@@ -110,6 +110,33 @@ with the engine rather than against it.
    in they get, wave length.
 5. **Turret mode** for two "sandbag" troopers via SetExcludedCombatActions. Metric: they stay put and still fight.
 
+## Results
+
+### Experiment 1, 2026-12-06 14:52 (site 1, from the save, host at the keyboard; log `spikes/B-01-runs/2026-12-06-hold-exp1.log`)
+- **The guard package held.** d1 and d2 got `DefaultGuardLinkedRef512StayAtEdLoc400` by `AddScriptPackage`. It stayed
+  their current package through 60 s with no enemy (one blank read in 20), went to the combat state during the fight,
+  and **came back as their package after the fight**, so it wasn't dropped by combat.
+- **Distances in the fight (6 gangers, all dead in 26 s, no trooper lost):**
+  | trooper | package | furthest from its spawn post | furthest from the hold |
+  |---|---|---|---|
+  | d1 | guard | 457 | 299 |
+  | d2 | guard | 207 | 223 |
+  | d3 | follow linked | 2,032 | 2,336 |
+  | d4 | follow linked | 3,030 | 2,954 |
+  | d5 | follow linked | 2,490 | 2,727 |
+  The guard troopers stayed within the ~600 leash the settings predict (400 x fCombatGuardRadiusMult 1.5); the follow
+  troopers chased 2-3k, like siege test 3.
+- **The guard package's place is the linked ref (the hold), not the trooper's spawn post.** With no enemy, d1 and d2
+  wandered around the hold (66-743 from it) rather than standing still; both guard the same spot.
+- **Follow-linked troopers stand where combat leaves them.** With the linked ref a marker, `DefaultFollowLinkedClose`
+  never moved them before the fight (0 from the post for 60 s) and never brought them back after it (d4 still 2,950
+  out 20 s later). That package is no way to hold ground.
+- **The troopers' combat style isn't CSNCRTrooper.** All five (NCRTrooperAM/CF/HM/AF/CM) run
+  `DefaultCombatRangedstyle`. The 2000 radius read in part A is not theirs; read DefaultCombatRangedstyle next time.
+- The engine settings read from the running game: see now.md 14:24 (they match the defaults in this page).
+- **Crash at clean-up** (engine-facts.md 14:54): the bench deleted the hold marker first, while d1's follow package (and
+  the gangers' travel package) still pointed at it; the AI thread crashed on d1 3 s later. The run's data was already in.
+
 ## Sources
 - Combat Package Flags (per package type, guard/follow radius formulas): https://geck.uesp.net/wiki/Combat_Package_Flags
 - Package flags (Continue During Combat, Defensive Combat, ...): https://geckwiki.com/index.php/Category:Packages
