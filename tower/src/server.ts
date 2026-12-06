@@ -28,6 +28,7 @@ import { packet, think } from "./mind.ts";
 import type { Game } from "./tools.ts";
 import { handleMcp } from "./mcp.ts";
 import { awareness, forgetName } from "./awareness.ts";
+import { setLandmarks } from "./describe.ts";
 import { Witness } from "./witness.ts";
 import { Lifecycle, crashCheck } from "./lifecycle.ts";
 import { Vision } from "./vision.ts";
@@ -458,6 +459,8 @@ function plogSet(o: { on?: boolean; scope?: string; radius?: number; every?: num
 }
 /** Every reference the bench makes or removes, with its address in game memory (lifecycle.ts). */
 const lifecycle = new Lifecycle(DATA_DIR);
+// Outdoor places are named from the nearest map marker (describe.ts); tools/places/map-markers.py writes the file.
+try { setLandmarks(JSON.parse(fs.readFileSync(path.join(DATA_DIR, "map-markers.json"), "utf8"))); } catch { alert("warn", "no data/map-markers.json: outdoor places stay \"Mojave Wasteland\" (run tools/places/map-markers.py)"); }
 /** Member NPCs' vision (vision.ts): looks described from the stream camera, cached, refreshed on change. */
 const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, shot: (o) => lines.whileHidden(() => takeShot(o)), cameraIsPlayer: () => true, // any camera: the pose is measured (raycasts) for the normal and the free (overhead) camera alike
   // fov: Tower's 75 is the game's 4:3 value; on a 16:9 frame the horizontal field is wider: 2 atan(tan(37.5) * (16/9)/(4/3)) = 91.1

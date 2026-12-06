@@ -69,7 +69,30 @@ export async function relation(g: Game, observer: string, other: string): Promis
   return v === 1 ? "an enemy" : v === 2 ? "an ally" : v === 3 ? "a friend" : null;
 }
 
-export interface PlaceFacts { cell: string | null; inside: boolean | null; hour: number | null; weather: string | null; light: number | null; around: string[] }
+export interface PlaceFacts { cell: string | null; inside: boolean | null; hour: number | null; weather: string | null; light: number | null; around: string[];
+  /** Outside: where it is from the nearest map marker, "north-east of Goodsprings" (null inside or with no markers). */
+  near?: string | null }
+
+// ---- landmarks (host 2026-12-05: "the cardinal direction from the nearest landmark") ------------------------------
+// The game's map markers, read from FalloutNV.esm once by tools/places/map-markers.py into tower/data/map-markers.json.
+export interface Landmark { name: string; type: string; x: number; y: number; z: number; world: string | null }
+let landmarks: Landmark[] = [];
+export function setLandmarks(l: Landmark[]) { landmarks = l; }
+const DIRS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+const AT = 600; // closer than this to a marker: "at" it
+/** "north-east of Goodsprings", "at Goodsprings", or null: the nearest marker in the same worldspace. Pure. */
+export function nearLandmark(list: Landmark[], world: string | null, p: { x: number; y: number }): string | null {
+  let best: Landmark | null = null, bd = Infinity;
+  for (const m of list) {
+    if (world && m.world && m.world !== world) continue;
+    const d = Math.hypot(m.x - p.x, m.y - p.y);
+    if (d < bd) { bd = d; best = m; }
+  }
+  if (!best) return null;
+  if (bd < AT) return `at ${best.name}`;
+  const a = ((Math.atan2(p.x - best.x, p.y - best.y) * 180) / Math.PI + 360) % 360; // headings: 0 = north (+y), clockwise
+  return `${DIRS[Math.round(a / 45) % 8]} of ${best.name}`;
+}
 
 /** The place around an actor: cell, time, weather, light, and the named things within `radius` (no actors). */
 export async function placeFacts(g: Game, id: string, radius = 800): Promise<PlaceFacts> {
@@ -89,13 +112,19 @@ export async function placeFacts(g: Game, id: string, radius = 800): Promise<Pla
   const counts = new Map<string, number>();
   for (const nm of names) counts.set(nm, (counts.get(nm) ?? 0) + 1);
   const around = [...counts].map(([nm, c]) => (c > 1 ? `${c} x ${nm}` : nm));
-  return { cell, inside: inside === null ? null : inside === 1, hour, weather, light, around };
+  let near: string | null = null;
+  if (inside === 0 && landmarks.length) {
+    const [x, y, w] = await Promise.all([num(g, `${r}.GetPos X`), num(g, `${r}.GetPos Y`), evalForm(g, `${r}.GetParentWorldspace`).catch(() => null)]);
+    if (x !== null && y !== null) near = nearLandmark(landmarks, w?.id ? w.id.toUpperCase() : null, { x, y });
+  }
+  return { cell, inside: inside === null ? null : inside === 1, hour, weather, light, around, near };
 }
 
 /** The place as plain words. Pure. */
 export function placeLine(p: PlaceFacts): string {
   const clock = p.hour === null ? null : `${String(Math.floor(p.hour)).padStart(2, "0")}:${String(Math.floor((p.hour % 1) * 60)).padStart(2, "0")}`;
   const dark = p.light === null ? null : p.light < 20 ? "dark" : p.light < 50 ? "dim" : null;
-  return [`${p.cell || "somewhere"}${p.inside === true ? " (inside)" : p.inside === false ? " (outside)" : ""}`, clock && `${clock}`,
+  const name = p.inside === false && p.near ? p.near : p.cell || "somewhere"; // outside, the cell is usually just "Mojave Wasteland"
+  return [`${name}${p.inside === true ? " (inside)" : p.inside === false ? " (outside)" : ""}`, clock && `${clock}`,
     p.weather && `weather ${p.weather}`, dark, p.around.length ? `around you: ${p.around.slice(0, 12).join(", ")}` : null].filter(Boolean).join("; ");
 }

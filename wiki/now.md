@@ -602,3 +602,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   every 25 ms (was 100). 9 actors: **0.35 s a read** (42 pairs, 149 commands; was 4.6 s, 72 pairs, 271), one 6.2 s
   outlier, 3 reads skipped in 60 s. Game 60 fps (min 51). The member said "Gunfire! Stay back!" above its head, then
   was killed by the gangers; one look, $0.0002. `spikes/subtitles/06-horde-on-the-porch.jpg`.
+- 21:35 **outdoor places named from the nearest map marker** (host: "the cardinal direction from the nearest
+  landmark"): `tools/places/map-markers.py` reads the 189 map markers out of FalloutNV.esm (read only, 1.6 s) into
+  `tower/data/map-markers.json` (git-ignored); the packet's "Where:" says "south-west of Goodsprings (outside)"
+  instead of "Mojave Wasteland", "at X" within 600. Same worldspace only; base game markers only (DLC worlds not yet).

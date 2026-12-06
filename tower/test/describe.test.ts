@@ -30,3 +30,16 @@ test("describe: a place in plain words", () => {
   assert.equal(placeLine({ cell: "Goodsprings", inside: false, hour: 21.5, weather: "NVWastelandClear", light: 15, around: ["2 x Barrel", "Prospector Saloon"] }),
     "Goodsprings (outside); 21:30; weather NVWastelandClear; dark; around you: 2 x Barrel, Prospector Saloon");
 });
+
+test("describe: outside, the place is named from the nearest map marker (compass direction from it)", async () => {
+  const { nearLandmark, placeLine } = await import("../src/describe.ts");
+  const L = [{ name: "Goodsprings", type: "encampment", x: -70992, y: 2560, z: 0, world: "000DA726" },
+    { name: "Goodsprings Cemetery", type: "natural landmark", x: -62219, y: 12673, z: 0, world: "000DA726" },
+    { name: "Zion Canyon", type: "natural landmark", x: -73000, y: 1300, z: 0, world: "0000BEEF" }];
+  assert.equal(nearLandmark(L, "000DA726", { x: -73163, y: 1312 }), "south-west of Goodsprings");      // Doc Mitchell's porch
+  assert.equal(nearLandmark(L, "000DA726", { x: -71000, y: 2700 }), "at Goodsprings");
+  assert.equal(nearLandmark(L, "000DA726", { x: -61000, y: 14000 }), "north-east of Goodsprings Cemetery");
+  assert.equal(nearLandmark([], "000DA726", { x: 0, y: 0 }), null);
+  assert.equal(placeLine({ cell: "Mojave Wasteland", inside: false, hour: 8, weather: null, light: null, around: [], near: "south-west of Goodsprings" }), "south-west of Goodsprings (outside); 08:00");
+  assert.equal(placeLine({ cell: "Prospector Saloon", inside: true, hour: 8, weather: null, light: null, around: [], near: null }), "Prospector Saloon (inside); 08:00");
+});
