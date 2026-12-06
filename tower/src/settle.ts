@@ -6,7 +6,9 @@
 //     (GetPlayerControlsDisabled, if the game knows it);
 //   - the frame rate has steadied: full speed (>= 55) on every one of the last few reads in a row, not the stutter
 //     right after a load.
-// Plus the host's ready key (F8 by default): the host clears pop-ups and presses it in the game.
+// The host's ready key (F8 by default) is a go: the host has judged the game settled, so a waiting test starts at
+// once (host 2026-12-06: "if I'm pressing F8, that means the game is settled"). The settled check is for a test
+// Tower starts on its own, without the key.
 import { type Game, evalNum } from "./tools.ts";
 
 export interface SettleSample { at: number; state: string | null; fps: number; stalledMs: number; menuMode: number | null; moving: number | null; controlsOff: number | null }
@@ -45,10 +47,14 @@ export function verdict(samples: SettleSample[], need = SETTLE_READS): { settled
 export class Settle {
   samples: SettleSample[] = [];
   readyAt: number | null = null;
+  /** When a job last asked (a test is waiting if it asked in the last few seconds). */
+  askedAt = 0;
+  waiting() { return Date.now() - this.askedAt < 10_000; }
   private g: Game; private hb: () => { state: string | null; fps: number; stalledMs: number; alive: boolean };
   constructor(g: Game, hb: () => { state: string | null; fps: number; stalledMs: number; alive: boolean }) { this.g = g; this.hb = hb; }
   /** One read of the game, then the verdict. Reads nothing from the game unless a save is loaded and it's running. */
   async read(): Promise<ReturnType<typeof verdict> & { sample: SettleSample }> {
+    this.askedAt = Date.now();
     const h = this.hb();
     const live = h.alive && h.state === "VAULT" && !h.stalledMs;
     const n = (e: string) => (live ? evalNum(this.g, e).catch(() => null) : Promise.resolve(null));

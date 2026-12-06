@@ -261,7 +261,7 @@ export function buildTools(d: Deps): Toolbox {
     {
       name: "game_settled", title: "Has the game settled (and is the host ready)?", scope: "host", readOnly: true,
       input: { type: "object", properties: { readySince: { type: "number", description: "Epoch ms: count the host's ready key only if pressed after this (a job passes its own start)" } }, additionalProperties: false },
-      description: "One read of the game's state: a save loaded and running, no menu or pop-up open (MenuMode), not crossing a load door, controls not locked, and the frame rate steady at full speed for the last 5 reads in a row (reads close together). Also whether the host pressed the ready key (F8) in the game. A job polls this every couple of seconds and starts its test only when both hold. Reads nothing from the game while it's loading.",
+      description: "One read of the game's state: a save loaded and running, no menu or pop-up open (MenuMode), not crossing a load door, controls not locked, and the frame rate steady at full speed for the last 5 reads in a row (reads close together). Also whether the host pressed the ready key (F8) in the game. A waiting job polls this every couple of seconds: F8 starts its test at once (the host has judged the game settled); a test Tower starts on its own waits for settled instead. Reads nothing from the game while it's loading.",
       run: async (a) => {
         if (!d.settle) throw new ToolError("settle isn't wired in");
         const v = await d.settle.read(), since = Number(a.readySince ?? 0), ra = d.settle.readyAt;
