@@ -88,3 +88,17 @@ cleans up in the safe order (actors, then markers).
   the package's radius, and the actor stays put afterwards until given something else. Timing a beat: walk ~100/s,
   run ~400/s.
 - Not tested yet: around obstacles or buildings, through doors, a walker who meets an enemy on the way.
+
+### Probe 2, 2026-12-06 21:56: walk a route (site 2; log `spikes/B-01-runs/2026-12-06-direct-p2.log`)
+- One trooper, three markers ~1,450-1,600 apart (M1 north-east, M2 south-east, M3 south-west), chained by linked refs
+  (walker -> M1 -> M2 -> M3), `DefaultPatrolCasual`. Started on the settled read; frame trace clean.
+- **It walks the route without stopping, at walking pace (~90/s), no pause at the points** (our XMarkers carry no
+  patrol idle data).
+- **It joined the route at the nearest point, not at M1**: from the middle it went to M2 first (631 away), then M3.
+- **Open chain: it turns back at the ends**: M2 8 s, M3 26 s, M2 43 s, M1 61 s, M2 78 s, M3 97 s. A beat between
+  neighbouring points takes ~17 s.
+- **Closing the loop (M3 -> M1) and starting the patrol again didn't make it go round**: M2 14 s, M1 31 s, M2 49 s,
+  M3 68 s, M2 85 s, the same back and forth. Either FNV patrols always reverse, or a loop needs something our markers
+  lack (patrol data on the refs). [open]
+- So for "walk this way, then that way", a chain works and keeps the actor busy indefinitely. To end somewhere, the
+  travel package (probe 1) is the tool; a route that ends = several travel legs one after another.

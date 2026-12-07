@@ -687,3 +687,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - 2026-12-06 21:52 **NPC direction probe 1: walk / run to a point works** (npc-direction.md): walk ~97/s, run
   ~400/s, straight line on open ground, stops at the package's radius (64 / 0) and stays. First test Tower started on
   its own from the settled read. No crash, trace clean.
+- 2026-12-06 22:00 **NPC direction probe 2: routes** (npc-direction.md): a chain of linked markers + DefaultPatrolCasual
+  walks it non-stop at ~90/s, joins at the nearest point, and goes back and forth; closing the loop didn't make it go
+  round. To end at a place, chain travel legs (probe 1). No crash, trace clean.
