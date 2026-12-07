@@ -675,3 +675,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   from the hold and the garrison was dead at ~38 s, 2 gangers lost. The fight is now long enough to watch; ganger
   Health is the dial (40 = gone in 5 s, 300 = they win). Under pressure two troopers left their posts (1,190, 840).
   Frame-only mem.trace: 13,827 checks clean at 60 fps median, no crash. Wave B (1000) not run.
+- 2026-12-06 20:42 **experiment 6: the fight turns between ganger Health 150 and 200** (holding-ground.md): 100 and
+  150 the garrison wins in 22-27 s losing one trooper; 200 the gangers win in 38 s with 2 left; 300 the gangers win
+  with 4 left. No crash in either run; the frame trace clean throughout (no failed check). The game was still up at
+  60 fps afterwards.

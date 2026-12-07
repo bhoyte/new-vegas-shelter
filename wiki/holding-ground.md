@@ -184,6 +184,25 @@ with the engine rather than against it.
   gangers die in 4-5 s far out; 300 = the garrison dies in ~38 s. A fight that lasts and can go either way is
   somewhere between, or both sides tougher.
 
+### Experiment 6, 2026-12-06 20:07 and 20:39 (site 2; frame trace; logs `spikes/B-01-runs/2026-12-06-hold-exp6*.log`)
+- Same garrison and wave as exp 5, fresh each round, gangers placed 4,000 north. Round 100 ran alone (the job then
+  stopped on a script bug); 150 and 200 ran together. With exp 5 (300):
+  | ganger Health | winner | length | troopers left | gangers left | closest to the hold |
+  |---|---|---|---|---|---|
+  | 40 (exp 4) | garrison | 4 s | 5/5 | 0/6 | 1,170 |
+  | 100 | garrison | 27 s | 4/5 | 0/6 | 349 |
+  | 150 | garrison | 22 s | 4/5 | 0/6 | 619 |
+  | 200 | gangers | 38 s | 0/5 | 2/6 | 211 |
+  | 300 (exp 5) | gangers | ~38 s | 0/5 | 4/6 | ~190 |
+- **The fight turns between 150 and 200** for 6 gangers against 5 troopers. At 200 it was close (2 gangers left, the
+  last trooper fell at ~36 s). One run per setting: Powder Ganger loadouts are leveled (rifles, dynamite, pool cues),
+  so a round can go either way near the line.
+- Fights with stakes run 20-40 s from contact, with contact at ~3,000 as soon as both sides are placed.
+- Troopers still leave their posts under pressure (up to ~1,000 in rounds 150 and 200), more as the fight goes against
+  them. Not yet known whether that is flight.
+- After round 200 one surviving ganger was still in combat 30 s after the last trooper died (with no enemy left); the
+  field was cleared with it in that state, and nothing went wrong.
+
 ## Sources
 - Combat Package Flags (per package type, guard/follow radius formulas): https://geck.uesp.net/wiki/Combat_Package_Flags
 - Package flags (Continue During Combat, Defensive Combat, ...): https://geckwiki.com/index.php/Category:Packages
