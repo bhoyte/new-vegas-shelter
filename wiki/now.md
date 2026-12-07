@@ -679,3 +679,8 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   150 the garrison wins in 22-27 s losing one trooper; 200 the gangers win in 38 s with 2 left; 300 the gangers win
   with 4 left. No crash in either run; the frame trace clean throughout (no failed check). The game was still up at
   60 fps afterwards.
+- 2026-12-06 21:40 **research: NPC direction** (npc-direction.md; host: narrative first). The marker + linked ref +
+  script package pattern we already use covers go / run / patrol / hang around / hold / follow / ambush / sleep /
+  use furniture: 209 vanilla packages read their target from the linked ref. Script verbs cover the rest: UseWeapon
+  (shots at a target, AlwaysHit / DoNoDamage), Activate, EquipItem, SetAlert, Look, PlayIdle (1,597 idles, 260
+  "Loose" gestures), ForceFlee, StartCombat, SetUnconscious. Seven one-verb probes proposed; nothing built.
