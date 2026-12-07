@@ -169,6 +169,21 @@ with the engine rather than against it.
 - For a show-length fight the levers are elsewhere: more or tougher attackers, a closer or hidden start, cover on
   the way in, weaker or fewer defenders. Not tested yet.
 
+### Experiment 5, 2026-12-06 19:56 (site 2; mem.trace once a frame; log `spikes/B-01-runs/2026-12-06-hold-exp5.log`)
+- The garrison as before; 6 gangers placed 4,000 north (their own Health 40, unhurt this time), set to **Health 300**,
+  on the patrol-during-combat package linked to the hold. (The first try placed them at 2,500 and they were shot
+  while being placed; that run crashed, engine-facts.md 19:50.)
+- **The gangers won.** Both sides were already in combat at the first sample with the gangers ~3,000 out (they see
+  each other further than 2,500 here). The gangers pushed in this time: 3,000 -> ~1,300 at 5 s -> 250-300 from the
+  hold at 16 s. Troopers died at ~21 s (2), 26 s, 34 s, 38 s; 2 gangers died. **Fight length ~38 s.** The surviving
+  gangers then stood ~300 from the hold on their package. Wave B (Health 1000) was not run (no garrison left).
+- **Under pressure the leash broke for some troopers**: d4 (128 package) went 1,190 from its post and d5 (128) 840,
+  where every trooper had stayed under ~630 in exps 2 and 4. Fleeing (low health, morale) is the likely reason; not
+  checked.
+- So the attackers' package works once they live long enough to arrive. Ganger Health is a usable dial: 40 = the
+  gangers die in 4-5 s far out; 300 = the garrison dies in ~38 s. A fight that lasts and can go either way is
+  somewhere between, or both sides tougher.
+
 ## Sources
 - Combat Package Flags (per package type, guard/follow radius formulas): https://geck.uesp.net/wiki/Combat_Package_Flags
 - Package flags (Continue During Combat, Defensive Combat, ...): https://geckwiki.com/index.php/Category:Packages

@@ -671,3 +671,7 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - 2026-12-06 19:39 **experiment 4 ran clean under mem.trace** (9,192 heap checks, all good; the game chugged to 6 fps
   in busy moments). The gangers didn't push: all dead in 4 s, closest 1,170 from the hold (holding-ground.md). The
   heap wasn't damaged this time: the damage doesn't follow the steps every time (engine-facts.md 19:37).
+- 2026-12-06 19:59 **experiment 5: the gangers won** (Health 300 each, placed 4,000 out): they pushed in to ~300
+  from the hold and the garrison was dead at ~38 s, 2 gangers lost. The fight is now long enough to watch; ganger
+  Health is the dial (40 = gone in 5 s, 300 = they win). Under pressure two troopers left their posts (1,190, 840).
+  Frame-only mem.trace: 13,827 checks clean at 60 fps median, no crash. Wave B (1000) not run.

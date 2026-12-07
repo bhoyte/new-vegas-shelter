@@ -471,3 +471,9 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   first was already dying and was set back to 253). The crash came ~3 s later, in the fight. FF001330 was the third
   (13.8). Whether raising a dying actor's Health matters here isn't known; the next try avoids it (placed 4,000 north,
   out of sight, Health set before they move).
+
+## 2026-12-06 19:56: experiment 5 under the frame-only trace: no crash, heap clean, full speed (recorded)
+- mem.trace once a frame (commands off) for the whole run: **13,827 checks, all good; fps median 60, lowest 53.9.**
+  The frame-only trace is cheap enough to leave on for test runs.
+- Two clean runs in a row under a trace (19:37 every command, 19:56 every frame), against crashes in most untraced
+  runs today. Still too few runs to say the trace hides the damage.
