@@ -73,3 +73,18 @@ From the game's own command list (mod.gib.me/fonv/functions.html) and the GECK w
 7. **Look**: `Look` at the player / another actor, with and without turning.
 Each probe answers one question, logs what the game reports (current package, position, IsIdlePlaying, health), and
 cleans up in the safe order (actors, then markers).
+
+## Results
+
+### Probe 1, 2026-12-06 21:50: walk to a point, then run to another (site 2; log `spikes/B-01-runs/2026-12-06-direct-p1.log`)
+- Started by Tower on its own once the game read settled (host: "You can start the test yourself"). One NCR trooper,
+  two markers placed by the bench (navmesh-snapped: A 1,365 east, B 1,451 west), frame trace on (no failure).
+- **Walk** (`DefaultTravelToLinkedPackage64`): set off within a second, a steady ~97 units/s (walking pace), straight
+  line, 1,269 in **19 s**; stopped **63 from the marker** (the package's 64 radius) and stood there for the 20 s
+  watched, the package still current (Must Complete: it doesn't let go).
+- **Run** (`DefaultTravelToLinkedPackage`, Always Run): ~375-425 units/s, 2,767 in **13 s**; stopped **14 from the
+  marker** (radius 0) and stood.
+- So "go there" is reliable and predictable on open ground: speed is the actor's own walk or run, the stop point is
+  the package's radius, and the actor stays put afterwards until given something else. Timing a beat: walk ~100/s,
+  run ~400/s.
+- Not tested yet: around obstacles or buildings, through doors, a walker who meets an enemy on the way.

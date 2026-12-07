@@ -684,3 +684,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   use furniture: 209 vanilla packages read their target from the linked ref. Script verbs cover the rest: UseWeapon
   (shots at a target, AlwaysHit / DoNoDamage), Activate, EquipItem, SetAlert, Look, PlayIdle (1,597 idles, 260
   "Loose" gestures), ForceFlee, StartCombat, SetUnconscious. Seven one-verb probes proposed; nothing built.
+- 2026-12-06 21:52 **NPC direction probe 1: walk / run to a point works** (npc-direction.md): walk ~97/s, run
+  ~400/s, straight line on open ground, stops at the package's radius (64 / 0) and stays. First test Tower started on
+  its own from the settled read. No crash, trace clean.
