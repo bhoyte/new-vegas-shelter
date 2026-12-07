@@ -149,7 +149,9 @@ std::vector<std::string> Stage::onCommand(const std::string& line) {
     if (!on || on->type != json::Value::Bool) { out.push_back(ack(sid, seq, cmd, false, "args.on (true/false) required")); return out; }
     memTrace = on->b;
     memTraceFrames = !fr || fr->type != json::Value::Bool || fr->b;
-    out.push_back(ack(sid, seq, cmd, true, "", std::string("{\"on\":") + (memTrace ? "true" : "false") + ",\"frames\":" + (memTraceFrames ? "true" : "false") + "}"));
+    const json::Value* cm = args ? args->get("commands") : nullptr;
+    memTraceCommands = !cm || cm->type != json::Value::Bool || cm->b;
+    out.push_back(ack(sid, seq, cmd, true, "", std::string("{\"on\":") + (memTrace ? "true" : "false") + ",\"frames\":" + (memTraceFrames ? "true" : "false") + ",\"commands\":" + (memTraceCommands ? "true" : "false") + "}"));
     return out;
   }
   if (cmd == "script.run" || cmd == "script.eval") {

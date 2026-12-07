@@ -452,11 +452,14 @@ void OnMainGameLoop() {
   if (g_stage->memTrace && !tracing) { g_traceRing.clear(); g_traceFailed = false; g_bridge.log("mem.trace on"); }
   if (!g_stage->memTrace && tracing) g_bridge.log("mem.trace off");
   tracing = g_stage->memTrace;
-  if (tracing && g_stage->memTraceFrames) TraceCheck("frame start (the game's own work since the last check)");
+  static std::string lastFrameCmds;
+  if (tracing && g_stage->memTraceFrames) TraceCheck("frame start (the game's own work since the last check; the commands run last frame: " + (lastFrameCmds.empty() ? std::string("none") : lastFrameCmds) + ")");
+  lastFrameCmds.clear();
   std::string line;
   for (int k = 0; k < kMaxCommandsPerFrame && g_bridge.popCommand(line); k++) {
     for (auto& e : g_stage->onCommand(line)) g_bridge.pushEvent(std::move(e));
-    if (g_stage->memTrace) TraceCheck(line.size() > 300 ? line.substr(0, 300) : line);
+    if (g_stage->memTrace && g_stage->memTraceCommands) TraceCheck(line.size() > 300 ? line.substr(0, 300) : line);
+    if (g_stage->memTrace && lastFrameCmds.size() < 4000) lastFrameCmds += (lastFrameCmds.empty() ? "" : " | ") + (line.size() > 160 ? line.substr(0, 160) : line);
   }
   ScanNoises();
   DrainWorld();

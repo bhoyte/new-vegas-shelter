@@ -157,8 +157,10 @@ int main() {
     auto a = ms.onCommand(R"({"sid":"m","seq":1,"cmd":"mem.trace","args":{"on":true,"frames":false}})");
     CHECK(a.size() == 1 && a[0].find("\"ok\":true") != std::string::npos && ms.memTrace && !ms.memTraceFrames);
     auto b = ms.onCommand(R"({"sid":"m","seq":2,"cmd":"mem.trace","args":{"on":false}})");
-    CHECK(b.size() == 1 && !ms.memTrace && ms.memTraceFrames);
-    auto c = ms.onCommand(R"({"sid":"m","seq":3,"cmd":"mem.trace","args":{}})");
+    CHECK(b.size() == 1 && !ms.memTrace && ms.memTraceFrames && ms.memTraceCommands);
+    ms.onCommand(R"({"sid":"m","seq":3,"cmd":"mem.trace","args":{"on":true,"commands":false}})");
+    CHECK(ms.memTrace && ms.memTraceFrames && !ms.memTraceCommands);
+    auto c = ms.onCommand(R"({"sid":"m","seq":4,"cmd":"mem.trace","args":{}})");
     CHECK(c.size() == 1 && c[0].find("\"ok\":false") != std::string::npos);
   }
   // input.watch: key names validated, stored; replaced by the next call

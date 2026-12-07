@@ -739,7 +739,7 @@ const tools = buildTools({
   lines,
   settle,
   places: { world: () => theWorld(), goto: (t) => playerGoto(t) },
-  memTrace: async (on, frames) => { const a = await link.send("mem.trace", { on, frames }, { timeoutMs: 5000 }); return { ok: a.ok, err: a.err, data: a.data }; },
+  memTrace: async (on, frames, commands) => { const a = await link.send("mem.trace", { on, frames, commands }, { timeoutMs: 5000 }); return { ok: a.ok, err: a.err, data: a.data }; },
   gameUp: () => link.stageAlive,
   stage: () => ({ installed: link.installed, alive: link.stageAlive, stalled: link.stageStalled, state: stageState(), hb: link.lastHb, hello: stageHello }),
   brief: () => brief(),

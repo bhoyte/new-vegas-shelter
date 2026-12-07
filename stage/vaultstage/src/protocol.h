@@ -90,7 +90,7 @@ class Stage {
   std::vector<std::string> watchKeys;  // input.watch: names to report as input.key while the game has focus
   // 0.6.2 mem.trace: check heap 0 after every command (and at each frame's start if memTraceFrames), to find the
   // command or frame after which it first fails. Costly (~5 ms a check): diagnostic runs only.
-  bool memTrace = false, memTraceFrames = true;
+  bool memTrace = false, memTraceFrames = true, memTraceCommands = true;  // commands:false = once a frame only (near normal speed)
   std::string state = "BOOT";  // BOOT (main menu) -> LOADING (save loading) -> VAULT (a save is loaded) in S-01
   std::vector<std::string> plugins;  // reported in stage.hello
   std::string lastError;
