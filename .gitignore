@@ -14,3 +14,6 @@ ref/
 
 # VaultStage build output
 stage/vaultstage/build/
+
+# Python bytecode
+__pycache__/

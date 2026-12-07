@@ -7,7 +7,7 @@ function RefX($hex) { "(BuildRef 255 $([Convert]::ToInt32($hex.Substring(2),16))
 # The site (2026-12-06: moved from site 1 to Tower's best open place, south-east of Brooks Tumbleweed Ranch)
 $SX = -52224; $SY = 136192
 function Roles { (Tool 'bench_roster' @{}).data.roles }
-"Holding ground, experiment 5 (wiki/holding-ground.md), at the site ${SX}, ${SY}: longer fights from tougher attackers (host: do what you need with their stats or HP). The garrison as in exp 2 and 4. Two waves of 6 Powder Gangers placed 4,000 north (out of sight: at 2,500 the first try's gangers were shot while still being placed, one already dying when its Health was set) on the patrol-during-combat package (as exp 4): wave A with Health 300, wave B with Health 1000 (the gangers' own Health is read first). Every 2 s: troopers, then gangers (package, distance from the hold), wave length, closest approach, troopers lost. The 5 s heap watch is on (no trace: normal speed)."
+"Holding ground, experiment 5 (wiki/holding-ground.md), at the site ${SX}, ${SY}: longer fights from tougher attackers (host: do what you need with their stats or HP). The garrison as in exp 2 and 4. Two waves of 6 Powder Gangers placed 4,000 north (out of sight: at 2,500 the first try's gangers were shot while still being placed, one already dying when its Health was set) on the patrol-during-combat package (as exp 4): wave A with Health 300, wave B with Health 1000 (the gangers' own Health is read first). Every 2 s: troopers, then gangers (package, distance from the hold), wave length, closest approach, troopers lost. mem.trace once a frame (commands off: near normal speed) for the whole run."
 "waiting for F8 in the game (the host's go)"
 $since = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 for ($i = 0; $i -lt 1800; $i++) { $r = Tool 'game_settled' @{ readySince = $since; claim = $true }; if ($r.data.ready) { break }; Start-Sleep 2 }
@@ -16,6 +16,7 @@ if (-not $r.data.ready) { "no F8 within an hour: not starting"; exit 0 }
 $px = Num 'player.GetPos X'; $py = Num 'player.GetPos Y'
 $off = [math]::Sqrt(($px - $SX) * ($px - $SX) + ($py - $SY) * ($py - $SY))
 if ($off -gt 400) { "the player is {0:N0} from the site ($SX, $SY): not starting (player_goto x=$SX y=$SY)" -f $off; exit 0 }
+(Tool 'mem_trace' @{ on = $true; frames = $true; commands = $false }).text.Split("`n")[0]
 "--- A. the engine's settings (read only)"
 foreach ($g in 'iAINumberActorsComplexScene','iNumberActorsInCombatPlayer','fCombatGuardRadiusMult','fCombatGuardRadiusMin','fGuardPackageAttackRadiusMult','fCombatGuardFollowBufferDistance','fCombatRadiusMinMult','fCombatFollowRadiusMult','fCombatFollowRadiusMin','fCombatLocationTargetRadiusMin','fCombatTargetLostRemoveDistance','fCombatSearchExteriorMaxRadius') { "  {0} = {1}" -f $g, (Ev "GetNumericGameSetting $g") }
 "  CSNCRTrooper combat radius (trait 12) = " + (Ev 'GetCombatStyleTraitNumeric CSNCRTrooper 12')
@@ -87,4 +88,5 @@ foreach ($w in $waves) {
 "--- E. clean-up"
 BenchRun 'hold5-clear' @( @{ do='clear' } ) 600 | Out-Null
 (Tool 'cam_leap' @{}).text.Split("`n")[0]
+(Tool 'mem_trace' @{ on = $false }).text.Split("`n")[0]
 "done"
