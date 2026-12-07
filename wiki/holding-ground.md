@@ -159,6 +159,16 @@ with the engine rather than against it.
 - With no enemy the 400 troopers wander up to 770 from their post; they walk about, which reads as patrolling on
   camera (host: "doing their guard rotations or patrols").
 
+### Experiment 4, 2026-12-06 19:37 (site 2, mem.trace on; log `spikes/B-01-runs/2026-12-06-hold-exp4-traced.log`)
+- The garrison as in exp 2; 6 gangers from 2,500 north on `DefaultPatrolDuringCombatWeaponDrawnRun` (Continue During
+  Combat, always run, weapon drawn) linked to the hold. (The two earlier tries crashed while placing; engine-facts.)
+- **It didn't make them push**: 5 of 6 were dead at the first sample, all 6 in 4 s; the closest any got was 1,170
+  from the hold. They die at range before the package matters. Wave length is set by the firepower and the open
+  ground between them, not by the attackers' package.
+- The garrison held its posts again (furthest in the fight ~630, all back within ~400 after).
+- For a show-length fight the levers are elsewhere: more or tougher attackers, a closer or hidden start, cover on
+  the way in, weaker or fewer defenders. Not tested yet.
+
 ## Sources
 - Combat Package Flags (per package type, guard/follow radius formulas): https://geck.uesp.net/wiki/Combat_Package_Flags
 - Package flags (Continue During Combat, Defensive Combat, ...): https://geckwiki.com/index.php/Category:Packages

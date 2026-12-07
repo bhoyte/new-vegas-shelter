@@ -446,3 +446,14 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - So the damage is done in the placing, not in fights or teleports. Which call (the trooper's placement and gear, a
   marker's delete, the navmesh array evals) is the next question: VaultStage 0.6.2's `mem.trace` checks the heap after
   every command and every frame and logs the first failure with what passed before it.
+
+## 2026-12-06 19:37: the same run under mem.trace: no damage (recorded)
+- Experiment 4 again, same site, same steps, with VaultStage's mem.trace on from F8 to the end: heap 0 checked after
+  every command and at every frame start. **9,192 checks, every one good** (4.8 ms median, 9.9 ms worst); heap 0
+  ended at 129 MiB, ~98k blocks. No crash.
+- The checks slowed the game: frames ran down to 6 fps when the bench sent many commands at once (up to 64 commands a
+  frame x ~5 ms), median 54.
+- So the same sequence that damaged the heap at 18:25 (within 150 ms of the first trooper's placement) didn't damage
+  it this time. One run proves little, but it fits damage that depends on timing (something racing the main thread,
+  e.g. a model or texture load in the background) rather than on one bad call; slowing the main thread with checks
+  could hide it. Not shown.

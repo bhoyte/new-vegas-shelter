@@ -668,3 +668,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   experiment 4's garrison was placed, ~150 ms after the first trooper's PlaceAtMe; crash 6 s later (engine-facts.md
   18:25). Added `mem.trace` (VaultStage 0.6.2 rebuilt, installed; tool `mem_trace`): heap 0 checked after every
   command and each frame, first failure logged with the checks before it. hold-exp4.ps1 turns it on for its run.
+- 2026-12-06 19:39 **experiment 4 ran clean under mem.trace** (9,192 heap checks, all good; the game chugged to 6 fps
+  in busy moments). The gangers didn't push: all dead in 4 s, closest 1,170 from the hold (holding-ground.md). The
+  heap wasn't damaged this time: the damage doesn't follow the steps every time (engine-facts.md 19:37).
