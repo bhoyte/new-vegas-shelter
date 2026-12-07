@@ -690,3 +690,6 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - 2026-12-06 22:00 **NPC direction probe 2: routes** (npc-direction.md): a chain of linked markers + DefaultPatrolCasual
   walks it non-stop at ~90/s, joins at the nearest point, and goes back and forth; closing the loop didn't make it go
   round. To end at a place, chain travel legs (probe 1). No crash, trace clean.
+- 2026-12-06 22:31 **crash on the move to probe 3's spot** (north-east of Nellis, 13k from site 2): 4 s after
+  MoveToCell, in an animated static's controller at the destination; heap fine. Probe 3 didn't start
+  (engine-facts.md 22:31). crash_check no longer blames our old markers for an address the game has reused.

@@ -118,6 +118,12 @@ export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
   const top = /\|\s+FalloutNV \((0x[0-9A-F]+)\)/.exec(log)?.[1] ?? "?";
   const events = lc.all();
   const hits = matchCrash(crashValues(log), events);
+  // A freed ref's address gets reused. If the logger names a game form (not FF) living at that address now, say so:
+  // the match is then only an old address (2026-12-06 22:31: our old marker addresses, now a vanilla overpass pillar).
+  const nowHolds = (value: string) => {
+    const m = new RegExp(`\\| 0x${value} \\|[^\\n]*Class: (\\w+)[^\\n]*\\n(?:[^\\n]*\\n){0,2}?\\s*FormID: ([0-9A-F]{8})(?: \\("([^"]*)"\\))?`).exec(log);
+    return m && !m[2]!.startsWith("FF") ? ` (the address now holds a game ${m[1]}, ${m[2]}${m[3] ? ` "${m[3]}"` : ""}: an old address of ours, reused)` : "";
+  };
   // An FF id under "Current Package:" is a package the engine made at run time (the combat package), not a reference:
   // the game hands out FF ids to both from one counter, so a freed marker's id can come back as a package
   // (2026-12-06 16:34: FF00132A was a bench spawn marker and then d4's combat package).
@@ -131,7 +137,7 @@ export function crashCheck(gameDir: string, lc: Lifecycle, which?: string) {
     /Loaded Cells: (\d+)/.exec(log)?.[1] && `loaded cells ${/Loaded Cells: (\d+)/.exec(log)![1]}`].filter(Boolean).join("; ");
   const lines = [`${f}: thread ${thread}, top frame ${top}`, ...(mem ? [`memory: ${mem}`] : []),
     hits.length ? `points into ${hits.length} of our references:` : `no register or stack value points into a reference we made or removed (${events.length} recorded)`,
-    ...hits.map((h) => `  ${h.where} = ${h.value}: ${h.ref} +0x${h.offset.toString(16)}; ${h.history.map((e) => `${e.op} ${e.at.slice(11, 19)}`).join(", ")}`),
+    ...hits.map((h) => `  ${h.where} = ${h.value}: ${h.ref} +0x${h.offset.toString(16)}; ${h.history.slice(-6).map((e) => `${e.op} ${e.at.slice(11, 19)}`).join(", ")}${nowHolds(h.value)}`),
     ours.length ? `runtime refs (FF...) named in the log: ${[...new Set(ours)].join(", ")}` : "no runtime refs (FF...) named in the log",
     ...(pkgs.size ? [`run-time packages (an actor's current package, e.g. combat): ${[...pkgs].join(", ")}`] : []),
     // a named ref is often reached through its 3D node or process, not the reference itself: give its story by id

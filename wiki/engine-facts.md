@@ -477,3 +477,19 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   The frame-only trace is cheap enough to leave on for test runs.
 - Two clean runs in a row under a trace (19:37 every command, 19:56 every frame), against crashes in most untraced
   runs today. Still too few runs to say the trace hides the damage.
+
+## 2026-12-06 22:31: crash 4 s after a far `player_goto` (site 2 -> north-east of Nellis), in a game object's animation; heap healthy (recorded)
+- Main thread, access violation, top 0x00a308b3 <- 0x00418d2f <- 0x0086894c <- 0x0086eae4 <- 0x0086b3e8 (main loop).
+  On the stack: an `NiControllerManager` and a vanilla reference **0017363D "EMTOverpassPillar"** (its base 00161FC1
+  also names a `TESSound`: an animated, sounding static), in a Wilderness cell of the destination; and a **Mister
+  Gutsy (CrMisterGutsyNellis)** sandboxing nearby (the creature our map listed there). Heap 0: the last check 4 s
+  before was good and CrashLogger read the heaps fine. Log `spikes/B-01-runs/2026-12-06-crash-goto-nellis.log`.
+- What was happening: probe 3 (npc-direction.md). The job's first step: `player.MoveToCell` 13,000 units from site 2
+  (78,700 x, the far north-east) to a spot with chairs; the game was settled before it. Nothing else of ours ran: no
+  spawns yet. The crash came while the destination's cells were being attached.
+- So, like 12:35 (crash 1 s after a jump, nothing spawned), a far move alone can bring the game down; this time not
+  the heap. Two such crashes in ~15 far moves today (both long jumps into areas loaded for the first time in the
+  session).
+- crash_check claimed the bad pointer was one of our old spawn markers: the same address had held our markers before
+  and now held the overpass pillar. It now says when the logger names a game form living at that address ("an old
+  address of ours, reused").

@@ -112,7 +112,7 @@ def main():
             cells[g] = {"gx": g[0], "gy": g[1], "land": hs is not None, "navm": navm.get(g, 0),
                         "hmin": min(hs) * 4 if hs else None, "hmax": max(hs) * 4 if hs else None,
                         "water": (cell_water[g] if cell_water[g] is not None and cell_water[g] < 1e6 else world_water) if g in cell_water else None,
-                        "tall": 0, "small": 0, "trees": 0, "cover": 0, "doors": [], "actors": [], "creatures": [], "markers": []}
+                        "tall": 0, "small": 0, "trees": 0, "cover": 0, "doors": [], "actors": [], "creatures": [], "markers": [], "furniture": [], "idles": 0}
         return cells[g]
     for g in land: c(g)
     for g in navm: c(g)
@@ -124,6 +124,8 @@ def main():
         if kind == "ACRE": cc["creatures"].append(edid or f"{b:08X}"); continue
         if bt == "DOOR" and tel: cc["doors"].append(name or edid); continue
         if bt == "TREE": cc["trees"] += 1; continue
+        if bt == "FURN": cc["furniture"].append([edid, round(x), round(y), round(z)])  # chairs, benches, beds, workbenches: what a sandbox uses
+        if bt == "IDLM": cc["idles"] += 1; continue  # idle markers: spots where a sandboxing actor leans, smokes, sits on the ground
         if bt in ("STAT", "SCOL", "MSTT", "ACTI", "FURN", "CONT", "TACT", "TERM"):
             hh = h * s; aa = area * s * s
             if hh >= 150 or aa >= 200 * 200: cc["tall"] += 1; cc["cover"] += int(aa)
