@@ -7,7 +7,7 @@ function RefX($hex) { "(BuildRef 255 $([Convert]::ToInt32($hex.Substring(2),16))
 # The site (2026-12-06: moved from site 1 to Tower's best open place, south-east of Brooks Tumbleweed Ranch)
 $SX = -52224; $SY = 136192
 function Roles { (Tool 'bench_roster' @{}).data.roles }
-"Holding ground, experiment 5 (wiki/holding-ground.md), at the site ${SX}, ${SY}: longer fights from tougher attackers (host: do what you need with their stats or HP). The garrison as in exp 2 and 4. Two waves of 6 Powder Gangers from 2,500 north on the patrol-during-combat package (as exp 4): wave A with Health 300, wave B with Health 1000 (the gangers' own Health is read first). Every 2 s: troopers, then gangers (package, distance from the hold), wave length, closest approach, troopers lost. The 5 s heap watch is on (no trace: normal speed)."
+"Holding ground, experiment 5 (wiki/holding-ground.md), at the site ${SX}, ${SY}: longer fights from tougher attackers (host: do what you need with their stats or HP). The garrison as in exp 2 and 4. Two waves of 6 Powder Gangers placed 4,000 north (out of sight: at 2,500 the first try's gangers were shot while still being placed, one already dying when its Health was set) on the patrol-during-combat package (as exp 4): wave A with Health 300, wave B with Health 1000 (the gangers' own Health is read first). Every 2 s: troopers, then gangers (package, distance from the hold), wave length, closest approach, troopers lost. The 5 s heap watch is on (no trace: normal speed)."
 "waiting for F8 in the game (the host's go)"
 $since = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 for ($i = 0; $i -lt 1800; $i++) { $r = Tool 'game_settled' @{ readySince = $since; claim = $true }; if ($r.data.ready) { break }; Start-Sleep 2 }
@@ -64,9 +64,9 @@ function Sample($tag) {
 $t0 = Get-Date; while (((Get-Date) - $t0).TotalSeconds -lt 20) { Sample ("{0:N0}s" -f ((Get-Date) - $t0).TotalSeconds); Start-Sleep 2 }
 $waves = @(@{ tag = 'A'; prefix = 'g'; health = 300 }, @{ tag = 'B'; prefix = 'h'; health = 1000 })
 foreach ($w in $waves) {
-  "--- D{0}. 6 Powder Gangers from the north, Health {1}, patrolling to the hold (second row: gangers)" -f $w.tag, $w.health
+  "--- D{0}. 6 Powder Gangers from 4,000 north, Health {1}, patrolling to the hold (second row: gangers)" -f $w.tag, $w.health
   $script:gs = $null; $script:closest = 1e9
-  $steps = @(); for ($i = 1; $i -le 6; $i++) { $steps += @{ do='spawn'; role="$($w.prefix)$i"; base='VarPowderGangerAll'; at=@{ x=($SX + ($i - 3.5) * 120); y=($SY + 2500); heading=180 } } }
+  $steps = @(); for ($i = 1; $i -le 6; $i++) { $steps += @{ do='spawn'; role="$($w.prefix)$i"; base='VarPowderGangerAll'; at=@{ x=($SX + ($i - 3.5) * 120); y=($SY + 4000); heading=180 } } }
   BenchRun "hold5-wave$($w.tag)" $steps | Out-Null
   $gs = @(Roles | Where-Object { $_.role -like "$($w.prefix)*" -and $_.role -ne 'hold' })
   $own = @(); foreach ($g in $gs) { $own += (Num "$(RefX $g.ref).GetAV Health") }

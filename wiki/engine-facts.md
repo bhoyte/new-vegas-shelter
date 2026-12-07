@@ -457,3 +457,17 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   it this time. One run proves little, but it fits damage that depends on timing (something racing the main thread,
   e.g. a model or texture load in the background) rather than on one bad call; slowing the main thread with checks
   could hide it. Not shown.
+
+## 2026-12-06 19:50: a different crash: illegal instruction in a melee ganger's throw animation; the heap was healthy (recorded)
+- Main thread, `EXCEPTION_ILLEGAL_INSTRUCTION`, top 0x00a32cf4 <- 0x00537be2 <- 0x008b0b91 <- 0x004ab99b <- 0x008c7ac6
+  ... (actor update). On the stack: a `BSAnimGroupSequence` "Characters\_Male\1gtattackthrow3.kf" (a throw attack),
+  `NiMultiTargetTransformController`, and **FF001330, a Powder Ganger (PowderGangerMeleeAAMTEMPLATE) with a Pool Cue**,
+  placed 5.5 s before, in combat (run-time package FF001331). Log `spikes/B-01-runs/2026-12-06-crash-exp5-waveA.log`.
+- **The heap watch tells this one apart**: the last check 3 s before was good, and CrashLogger read the Default Heap
+  fine this time (150.8 of 500 MiB). So not the heap family: an illegal instruction is a jump into something that
+  isn't code (a stale or bad pointer), here in the animation of a ganger throwing (dynamite) while holding a pool cue.
+- What was happening: experiment 5, wave A. The 6 gangers were placed 2,500 north and **were shot while still being
+  placed**: by the time the job set their Health to 300, three had taken damage (Health -6.6, 31.8, 13.8 of 40; the
+  first was already dying and was set back to 253). The crash came ~3 s later, in the fight. FF001330 was the third
+  (13.8). Whether raising a dying actor's Health matters here isn't known; the next try avoids it (placed 4,000 north,
+  out of sight, Health set before they move).
