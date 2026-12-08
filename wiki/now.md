@@ -693,3 +693,44 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
 - 2026-12-06 22:31 **crash on the move to probe 3's spot** (north-east of Nellis, 13k from site 2): 4 s after
   MoveToCell, in an animated static's controller at the destination; heap fine. Probe 3 didn't start
   (engine-facts.md 22:31). crash_check no longer blames our old markers for an address the game has reused.
+
+## 2026-12-07 (evening): AI Studio evaluation grounded against the local repo; perception & direction review
+- Archived the host's AI Studio evaluation/brainstorm thread from Google Drive into `raw/2026-12-07-aistudio-eval.md`.
+- Wrote [`review-2026-12-07-aistudio.md`](review-2026-12-07-aistudio.md) comparing the AI Studio pitch ("Living Mojave"
+  multi-activity TV network: saloon downtime, tribunals, shakedowns, Thorn rookie combines, night watch horror,
+  two-track free economy) against what is actually built and measured locally:
+  - AI Studio only saw `README.md` and missed that `fnv_decomp`, background-thread VaultStage I/O, the full perception
+    + vision + mind + above-head subtitle loop, interior cutaway cameras, guard packages, and the full 16,386-cell
+    Mojave map are already built and proven.
+  - Conversely, AI Studio assumed NVHR + DXVK were installed; `host-stack.md` shows vanilla heaps (no NVHR), which
+    lines up directly with the 6 heap-0 corruption crashes on Dec 5-6.
+  - Small-cast interior/arena activities (Saloon Downtime, Tribunal, Faction Shakedowns, Thorn Combine, Night Watch)
+    are actually *more* engine-stable and closer to ready than large exterior sieges or multi-cell caravan escorts.
+- Updated [`perception.md`](perception.md) with the real Dec 2-6 stack and the 7 remaining gaps to make NPCs "as aware
+  as possible" (overheard Tower speech for NPC-to-NPC dialogue, `world.hit` / friendly fire + activity/limb/corpse
+  awareness, wall/room hearing occlusion, crowd-crop vision fixes, SQLite two-tier character memory, VaultStage
+  `scene.snapshot` bulk read, and closing perception into `npc-direction.md` Probes 3-7).
+- Updated [`tools.md`](tools.md) to reflect all 49 registered MCP tools (was 21 from Nov 27).
+- **ADR-006 finalized and accepted (2026-12-07 22:57, host):** [`decisions/ADR-006-living-mojave.md`](decisions/ADR-006-living-mojave.md)
+  evolves ADR-005 into the **Living Mojave** show spine (persistent hub + rotating activities: Saloon Downtime,
+  Tribunals, Faction Shakedowns, Thorn Combine / Grudge Duels, Night Watch Horror, and Exterior Sieges). Key calls:
+  1. Living Mojave hub spine (small-cast interior/arena formats first, multi-cell heists/caravans deferred).
+  2. **Death rules locked:** paying members always return with debuffs, nemesis style; **any non-payer's death** is a
+     **Roman vote** (no coin flip; >= 10 votes to live, else permanent death; multiple deaths = one group vote for
+     everyone's fate).
+  3. Stream-expiring Caps, no betting at launch (layered with free Crisis Votes, `!back`, `!tip`, dynamic scaling,
+     Quorum).
+  4. Above-head subtitles (goal: 60 Hz per-frame head-following inside `VaultStage.dll`, willing to settle if brittle)
+     + simple AI Radio DJ; **no in-engine lip-sync**.
+  5. **Host priority order locked:** **NVHR first** (stability is key; verify against the Dec 5-6 vanilla heap-0 crash
+     family), **then VaultStage upgrades** (`scene.snapshot` + head-following subtitles), **then Perception gaps &
+     the rest**.
+- **Applied unfocused-pause INI fix (2026-12-07 23:07, host OK; backup `.agent/out/s00-backup-14-before-alttab-fix/`,
+  manifests `14 -> 15`, only 2 files changed):** `nvse_stewie_tweaks.ini` (`bNoAltTabPause = 1`,
+  `bNoPipboyOnAltTab = 1`, `[No Alt-Tab Pause]` `bMuteSounds = 0`) and `OneTweak.ini` (`Background=2`, alongside
+  existing `BorderlessWindow=true` and `Active=true`). Untested until next game boot; `tools/cam-shot.ps1` still
+  checks foreground window unless `-AllowBackground` is passed.
+- **Updated `HANDOFF.md`** for Claude Code (or continuing locally once the Alt+Tab fix is verified on next boot).
+- **Next physical step:** (a) verify the Alt+Tab unfocused-run fix on next boot; (b) **install & benchmark NVHR**
+  (with manifest backup, disabling `mem.trace` vanilla heap walk while NVHR is active); (c) **VaultStage 0.7.0**
+  (`scene.snapshot` + 60 Hz head-following subtitles); (d) close Perception Gaps 1-7 (`perception.md`).

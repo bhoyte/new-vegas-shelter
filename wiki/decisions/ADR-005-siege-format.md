@@ -1,6 +1,8 @@
 # ADR-005: The siege (chat attacks, NPCs defend)
 
-- **Status:** ACCEPTED 2026-12-01 (host). Proposed and revised the same day in a phone session.
+- **Status:** EVOLVED 2026-12-07 by [`ADR-006`](ADR-006-living-mojave.md) (originally ACCEPTED 2026-12-01). Sieges
+  remain an activity inside the Living Mojave show, and expiring Caps / no betting / named threats carry forward; the
+  show spine is now a persistent character-driven hub with rotating activities.
 - **Replaces:** [`ADR-001`](ADR-001-show-format-and-core-loop.md) (missions are the show, the Vault is the lobby).
 - **Detail lives in:** [`sieges.md`](../sieges.md) (the format) and [`audience.md`](../audience.md) (levels, caps,
   named threats, protagonists). This page keeps the decision and the reasons.

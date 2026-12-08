@@ -113,7 +113,15 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
   Manifest `12 -> 13`: exactly 2 files added, `Data\NVSE\plugins\OneTweak.dll` (204,288 B, `19146AA482CCAAA0...`)
   and `OneTweak.ini` (an 81-byte placeholder; filled on first run). `FalloutPrefs.ini` (OneDrive copy): `bFull Screen=0`,
   `iLocation X=1920`, `iLocation Y=0`. Script: `tools/fnv-install-onetweak.ps1` (backup `s00-backup-12-before-onetweak`).
-  Undo: delete the two files, `bFull Screen=1`. Not yet booted with it.
+  Undo: delete the two files, `bFull Screen=1`. Booted and confirmed borderless on 2026-11-28 (`now.md`).
+- **Unfocused / Alt-Tab run-in-background INI tweak (2026-12-07, host OK):** backed up originals to
+  `.agent/out/s00-backup-14-before-alttab-fix/` (manifests `14 -> 15`: only these 2 INI files changed):
+  - `Data\NVSE\Plugins\nvse_stewie_tweaks.ini`: `bNoAltTabPause = 1` (was `0`), `bNoPipboyOnAltTab = 1` (was `0`),
+    `bMuteSounds = 0` under `[No Alt-Tab Pause]` (was `1`, so audio keeps playing unfocused). SHA-256 `2814532A...379E24` (was `BBFE8503...775A16`).
+  - `Data\NVSE\Plugins\OneTweak.ini`: `Background=2` (was `1`, normal priority when unfocused; `BorderlessWindow=true`
+    and `Active=true` were already set). SHA-256 `A0B52052...E4A47` (was `52F49F93...5416D`).
+  - Undo: copy both files back from `.agent/out/s00-backup-14-before-alttab-fix/`. Not yet booted with it; test on
+    next launch (also note `tools/cam-shot.ps1` needs `-AllowBackground` when capturing while another window has focus).
 - **Autosaves:** the in-game options turned off rest/wait/travel, but `bSaveOnInteriorExteriorSwitch=1` stayed on (it
   wrote an `autosave.fos.bak` at the first door). Set to 0 in `FalloutPrefs.ini` (only that line; original kept in
   `.agent/out/s00-broadcast-save/`). The stage moves the player between cells, so this one matters.

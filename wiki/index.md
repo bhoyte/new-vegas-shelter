@@ -19,6 +19,7 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`dead-ends.md`](dead-ends.md) — what we built, measured and stopped, and what still holds (bystander gunfire cues, 2026-12-05).
 - [`stage-protocol.md`](stage-protocol.md) — Tower ↔ VaultStage protocol v3 (draft).
 - [`host-stack.md`](host-stack.md) — install facts and the stack to pin.
+- [`review-2026-12-07-aistudio.md`](review-2026-12-07-aistudio.md) — local-grounded review of the 2026-12-07 AI Studio evaluation & "Living Mojave" show direction, perception completion gaps, and open forks vs ADR-005.
 - [`review-2026-11-21-brief.md`](review-2026-11-21-brief.md) — review of the original brief (history; the design has moved on).
 - Superseded (history stubs): [`vault-rep.md`](vault-rep.md), [`missions.md`](missions.md), [`vault-rooms.md`](vault-rooms.md), [`dialogue.md`](dialogue.md).
 - [`glossary.md`](glossary.md) — terms.
@@ -28,7 +29,8 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`ADR-002`](decisions/ADR-002-models-and-viewer-text.md) — ACCEPTED (revised): `jev` classifies, LLM writes templates offline, code measures.
 - [`ADR-003`](decisions/ADR-003-control-plane-and-state.md) — ACCEPTED (flexible): reuse Tower; SQLite source of truth; broadcast save + hydrate.
 - [`ADR-004`](decisions/ADR-004-engine-ladder.md) — ACCEPTED (gives way to discovered truths): data first, hooks last.
-- [`ADR-005`](decisions/ADR-005-siege-format.md) — ACCEPTED 2026-12-01: chat is the siege, NPCs defend; everyone attacks or aids; paying members are protagonists.
+- [`ADR-005`](decisions/ADR-005-siege-format.md) — EVOLVED 2026-12-07 by ADR-006: chat is the siege, NPCs defend; everyone attacks or aids; paying members are protagonists.
+- [`ADR-006`](decisions/ADR-006-living-mojave.md) — ACCEPTED 2026-12-07: Living Mojave hub + rotating activities (saloon downtime, tribunals, shakedowns, Thorn combine, night watch, sieges); paying members return with debuffs/nemesis, non-payer deaths decided by Roman vote (10+ to live, group vote for multiple, no coin flip); stream-expiring caps, no betting; head-following subtitles + Radio DJ, no lip-sync; build order: NVHR -> VaultStage upgrades -> Perception -> Living Mojave slice.
 
 ## Spikes (`spikes/`)
 - [`T-01`](spikes/T-01-tower-copy.md) — Tower copied to `tower/` on port 7078. PASSED 2026-11-22.

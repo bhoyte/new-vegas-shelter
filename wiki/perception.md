@@ -193,16 +193,27 @@ logger recorded the player and the three nearest NPCs. The log is in `.agent/out
 - **Screenshots failed on every event:** Print Screen no longer reached the game. Fixed the same day: the screenshot
   is now a copy of the game window from the screen (`tools/cam-shot.ps1`, `now.md`).
 
-## Toward SkyrimNet-level awareness (gaps the tour showed, not decided)
-1. **Looks:** outfit names are exact, colours are missing. One vision description per outfit, cached by editor ID
-   ("blue vault jumpsuit, yellow 21 on the back"). Same for NPCs' own outfits.
-2. **What it saw you do:** we have the facts (weapon drawn, sneaking, entered a building, talked to Chet). We still
-   need to tie each one to the NPCs that detected the player at that moment, and keep them as that NPC's memories.
-3. **What was said:** proven with VaultStage 0.5.0: the NPC's lines, word for word, with the speaker (events spike below). The player's side isn't captured yet.
-4. **Hearing:** the schoolhouse gunfight. Did anyone outside hear it? That needs the plugin (detection events),
-   above.
-5. **Memory that lasts:** each NPC keeps facts by itself: "last saw the Courier at 10:20, by the store, gun out".
-   This is MOSS-ZETA's slow loop: update only when something changes, and treat "nothing new" as a normal answer.
+## Toward SkyrimNet-level awareness — current state & remaining gaps (updated 2026-12-07)
+
+Much of the original Nov 29 list is now built and proven live (Dec 2–6; details in [`detection-formula.md`](detection-formula.md) and [`now.md`](now.md)):
+- **Proven sight/sound/notice formula:** `detect.ts`, `awareness.ts`, `npc_why`, `npc_awareness` (99% sample match, 12/12 sneak prediction, notice radius by Perception, creatures pass 1-2b).
+- **Engine descriptions & landmarks:** `describe.ts` (sex, outfit, hat, weapon drawn/holstered, health band, crouched, combat target, faction relation, compass bearing, indoor/outdoor, 189 map markers from `FalloutNV.esm`, nearby named refs).
+- **Witness & sensory memory:** `perception-log.ts` (`saw`, `noticed`, `lost_sight`, `lost_track`, `saw_change`) + `witness.ts` (`heard_shot`, `saw_death`, `heard_door` from VaultStage 0.6.0 `world.noise` / `world.death` / `world.open`), scoped to `bornAt` so reused `FF` IDs don't leak history.
+- **Vision layer (member NPCs):** `vision.ts` projects targets into Tower's free camera, crops them (~$0.0002/look on GPT-6 Luna), caches by actor signature and place/dayPart, and attaches looks only to actors the NPC currently sees (honesty rule).
+- **Mind & speech:** `mind.ts` + `speech.ts` + `line.ts` (above-head HUD subtitles triggered by `death > addressed > shot > new_face`, with `said` history).
+
+### Remaining gaps to make NPCs "as aware as possible"
+1. **Overheard Tower speech (NPC-to-NPC):** `mind.ts` reads JohnnyGuitar vanilla lines (`world_events`) and the NPC's *own* `said` lines, not lines other member NPCs spoke via `speech.ts`. Broadcasting Tower-spoken lines to nearby actors' `heard` logs + adding a `heard_speech` cue unlocks real NPC-to-NPC dialogue.
+2. **Hits, friendly fire, activity state, crippled limbs, and corpses:**
+   - VaultStage 0.6.0 already emits `world.hit` (victim, attacker), but `witness.ts` does not record it yet (key for knowing who shot whom / friendly fire).
+   - `describe.ts` does not yet include current package/procedure (already proven in `perception.ts`), furniture/idle state, or crippled limbs (`LeftMobilityCondition`, `RightAttackCondition`, `PerceptionCondition`).
+   - Arriving at an existing corpse: `GetLOS` to a body reads `0` (2026-12-05); probe whether an NPC detects corpses at all, or surface visible corpses via radius + `GetP2PRayCastRange`.
+3. **Wall/room occlusion for hearing & richer scenery:** `witness.ts` uses raw 3D distance without raycast/room checks (can't tell "same room" from "outside behind the wall"); `placeFacts` misses `<no name>` statics (fences, cover) and doesn't categorize doors vs usable furniture.
+4. **Vision fixes (seen Dec 6):** crowd crops mis-attribute living targets to nearby corpses (add an off-screen target marker + engine posture anchor); decouple vision from watcher ticks (prevent 6-11 s stalls) and let deaths bypass `minGapS`; cache base-outfit descriptions by editor ID.
+5. **Two-tier memory (SQLite):** promote beyond the 15-line in-memory `FF`-scoped buffer to persistent character-ID episodic + relationship memory that survives reloads and respawns.
+6. **Bulk VaultStage snapshot (`scene.snapshot`):** replace ~150 script evals per watcher tick (0.35 s for 9 actors) with one main-thread C++ read (< 2 ms).
+7. **Perception → engine-native acting:** finish `npc-direction.md` Probes 3-7 (sandbox, Activate, Loose gestures, UseWeapon, Look) so an aware NPC can choose natural actions alongside speech, without robotic `SetRestrained`/`SetAngle` cues (`dead-ends.md`).
+8. **Still unread from engine (lower priority unless tactical cover callouts need it):** `NavMeshTriangle` cover bits (`0x0FBE0000`), `CombatCoverMap`, side-effect-free `PathingRequest`, and player dialogue choices (`SetOnDialogTopicEventHandler`).
 
 ## Events spike: what was said (VaultStage 0.5.0, built 2026-11-29, proven 20:41)
 The question: can Tower get each dialogue line, who said it and how, without an ESP or a hook of our own?
