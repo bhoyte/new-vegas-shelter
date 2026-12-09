@@ -17,6 +17,8 @@ import type { Speech } from "./speech.ts";
 import type { Lines } from "./line.ts";
 import type { Settle } from "./settle.ts";
 import { type World, siteLine } from "./places.ts";
+import type { CharacterMemory } from "./memory-db.ts";
+import { executeAction, GESTURES } from "./direct.ts";
 
 export interface Deps {
   game: Game;
@@ -41,6 +43,8 @@ export interface Deps {
   /** When members speak (speech.ts) and their lines above their heads (line.ts). */
   speech?: Speech;
   lines?: Lines;
+  /** Persistent SQLite character memory & relationships (memory-db.ts). */
+  charMem?: CharacterMemory;
   /** Has the game settled, has the host pressed the ready key (settle.ts). */
   settle?: Settle;
   /** VaultStage 0.6.2 mem.trace: heap 0 checked after every command (and each frame), to find what breaks it. */
@@ -295,6 +299,23 @@ export function buildTools(d: Deps): Toolbox {
       },
     },
     game({
+      name: "scene_snapshot", title: "Bulk high-process actor snapshot", scope: "host", readOnly: true,
+      input: { type: "object", properties: { detect: { type: "boolean", default: true, description: "Include each actor's detection records (default true)" } }, additionalProperties: false },
+      description: "VaultStage 0.7.0: one main-thread C++ read of every high-process actor (position, heading, hp, limbs, combat target, weapon drawn, sit/sleep, sneaking, package id, dead_seen corpses, and detection records) in < 2 ms.",
+      run: async (a) => {
+        if (!d.game.snapshot) throw new ToolError("scene.snapshot isn't wired in");
+        const r = await d.game.snapshot(a.detect !== false);
+        if (!r.ok || !r.data) throw new ToolError(`scene.snapshot: ${r.err ?? "failed"}`);
+        const lines = r.data.actors.map((x) => {
+          const fl = [x.dead ? "DEAD" : `hp ${Math.round(x.hp ?? 0)}/${Math.round(x.hp_max ?? 0)}`, x.in_combat ? `fighting ${x.combat_target ?? "?"}` : null,
+            x.weapon_drawn ? "weapon-out" : null, x.sneaking ? "sneak" : null, x.dead_seen.length ? `bodies:${x.dead_seen.length}` : null,
+            `det:${x.detected.length}`].filter(Boolean).join(", ");
+          return `${x.form_id} (${x.form_type === 60 ? "creature" : "npc"}, base ${x.base_id ?? "?"}): ${fl}`;
+        });
+        return { text: `${r.data.count} high-process actors in ${r.data.us} us\n${lines.join("\n")}`, data: r.data as any };
+      },
+    }),
+    game({
       name: "mem_trace", title: "Trace the game's main heap", scope: "host", readOnly: false,
       input: { type: "object", properties: { on: { type: "boolean" }, frames: { type: "boolean", description: "Check at the start of every frame (default true)" }, commands: { type: "boolean", description: "Check after every command (default true; false = once a frame only, near normal speed)" } }, required: ["on"], additionalProperties: false },
       description: "VaultStage 0.6.2: while on, heap 0 (the game's default heap) is checked after every command Tower sends and, with frames, at the start of every frame (~5 ms a check: slow, for diagnostic runs). The first failure is logged in VaultStage.log with the checks that passed just before it, and every check is a mem.heap event (with `after`). Off by default; a game restart turns it off.",
@@ -372,12 +393,74 @@ export function buildTools(d: Deps): Toolbox {
     game({
       name: "npc_line", title: "Show a line above an NPC's head", scope: "host", readOnly: false,
       input: { type: "object", properties: { ref: { type: "string" }, text: { type: "string" }, secs: { type: "number", default: 5 } }, required: ["ref", "text"], additionalProperties: false },
-      description: "Puts a line of text above an NPC's head in the game, placed once from the camera where it stands now, for a few seconds (the HUD text tile members speak with). For testing the display.",
+      description: "Puts a line of text above an NPC's head in the game (60 Hz in-engine head-following on VaultStage 0.7.0+, static fallback on older plugins), for a few seconds.",
       run: async (a) => {
         if (!d.lines) throw new ToolError("lines aren't wired in");
         return { text: await d.lines.show(String(a.ref), String(a.text), Math.max(500, Number(a.secs ?? 5) * 1000)) };
       },
     }),
+    game({
+      name: "npc_direct", title: "Direct an NPC to perform a physical action", scope: "host", readOnly: false,
+      input: { type: "object", properties: { ref: { type: "string" }, action: { type: "string", description: `Allowlisted verb: draw | holster | look <id> [head] | stop_look | gesture <${Object.keys(GESTURES).join("|")}> | walk_to <id> | run_to <id> | follow <id> | sandbox [id] | combat <id> | stop_combat | flee` } }, required: ["ref", "action"], additionalProperties: false },
+      description: "Executes a safe, live-proven physical NPC action (draw/holster weapon, look/turn to face, play a Loose* gesture, walk/run/follow/sandbox, combat/flee).",
+      run: async (a) => {
+        const res = await executeAction(d.game, String(a.ref), String(a.action));
+        if (!res) throw new ToolError(`rejected action "${a.action}" for ${a.ref}`);
+        return { text: res };
+      },
+    }),
+    {
+      name: "npc_character", title: "Inspect or update persistent SQLite character memory", scope: "host", readOnly: false,
+      input: {
+        type: "object",
+        properties: {
+          op: { type: "string", enum: ["recall", "bind", "remember", "relate", "death"], default: "recall" },
+          ref: { type: "string", description: "Runtime FormID (hex)" },
+          charId: { type: "string", description: "Durable character ID (survives save reloads/respawns)" },
+          name: { type: "string" },
+          role: { type: "string" },
+          text: { type: "string" },
+          importance: { type: "integer", minimum: 1, maximum: 3, default: 2 },
+          otherId: { type: "string" },
+          otherName: { type: "string" },
+          delta: { type: "integer", minimum: -100, maximum: 100 },
+          note: { type: "string" },
+          killer: { type: "string" },
+          scar: { type: "string" },
+          revived: { type: "boolean" },
+        },
+        additionalProperties: false,
+      },
+      description: "Persistent two-tier character memory in SQLite (survives save reloads & FFxxxxxx respawns): bind runtime ref to durable charId, record memories/relationships/nemesis scars, or recall lasting memory lines.",
+      run: async (a) => {
+        if (!d.charMem) throw new ToolError("character memory isn't wired in");
+        const op = String(a.op ?? "recall");
+        const ref = a.ref ? String(a.ref).toUpperCase() : undefined;
+        const cid = a.charId ? String(a.charId) : (ref ? (d.charMem.charOf(ref) ?? ref) : "");
+        if (!cid) throw new ToolError("give ref or charId");
+        if (op === "bind") {
+          if (!ref) throw new ToolError("bind requires ref and charId");
+          d.charMem.bind(ref, cid, a.name ? String(a.name) : undefined, a.role ? String(a.role) : null);
+          return { text: `bound ${ref} -> ${cid}`, data: d.charMem.getCharacter(cid) as any };
+        }
+        if (op === "remember") {
+          if (!a.text) throw new ToolError("remember requires text");
+          d.charMem.remember(cid, String(a.text), { importance: Number(a.importance ?? 2) });
+          return { text: `remembered for ${cid}: ${a.text}` };
+        }
+        if (op === "relate") {
+          if (!a.otherId) throw new ToolError("relate requires otherId");
+          d.charMem.relate(cid, String(a.otherId), { otherName: a.otherName ? String(a.otherName) : undefined, delta: a.delta !== undefined ? Number(a.delta) : undefined, note: a.note !== undefined ? String(a.note) : undefined });
+          return { text: `updated relationship ${cid} -> ${a.otherId}`, data: { relationships: d.charMem.relationships(cid) } as any };
+        }
+        if (op === "death") {
+          d.charMem.recordDeath(cid, { killer: a.killer ? String(a.killer) : null, scar: a.scar ? String(a.scar) : null, revived: !!a.revived });
+          return { text: `recorded death for ${cid}`, data: d.charMem.getCharacter(cid) as any };
+        }
+        const lines = d.charMem.recallLines(ref ?? cid);
+        return { text: lines.length ? lines.join("\n") : `no lasting memories for ${cid}`, data: { charId: cid, character: d.charMem.getCharacter(cid), lines } as any };
+      },
+    },
     {
       name: "vision_status", title: "What the vision layer has seen and spent", scope: "host", readOnly: true, input: NO_ARGS,
       description: "Members, every cached look (who or which place, when, tokens), calls made, skips (off camera / not visible), the spend at GPT-6 Luna prices, and the last error.",

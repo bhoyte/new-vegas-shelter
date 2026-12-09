@@ -82,3 +82,30 @@ test("memory lines: explosives are heard where they go off; changes read plainly
   assert.equal(whatChanged("alive|Knife|Powder Gang Simple Outfit|-|healthy", "dead|Knife|Powder Gang Simple Outfit|-|badly hurt"), "they died");
   assert.equal(whatChanged("alive|-|NCR Trooper Armor|-|healthy", "alive|Service Rifle|NCR Trooper Armor|-|hurt"), "they took out a Service Rifle; they look hurt");
 });
+
+test("speech: NPC-to-NPC overheard speech fires onSaid and enforces maxSpeechChain anti-loop guard", async () => {
+  let now = 2_000_000;
+  const saidLog: [string, string][] = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "speech-chain-"));
+  const sp = new Speech({
+    members: () => new Set(["A", "B"]),
+    now: () => now,
+    speak: async (ref) => ({ says: `Reply from ${ref}`, thought: "Banter.", ms: 5 }),
+    show: async () => "following 60Hz",
+    onSaid: (ref, text) => {
+      saidLog.push([ref, text]);
+      const other = ref === "A" ? "B" : "A";
+      sp.feed([{ at: new Date(now).toISOString(), observer: other, observerName: other, target: ref, targetName: ref, kind: "heard_speech", dist: 200, bearing: "east", pos: { x: 0, y: 0, z: 0 }, what: { text } }]);
+    },
+  }, dir);
+  sp.s.maxSpeechChain = 2;
+  // External cue starts the conversation: A speaks (chain=0), B hears & replies (chain=1), A hears & replies (chain=2), B's next heard_speech is blocked!
+  sp.address("A", "Viewer", "Hey A!");
+  for (let i = 0; i < 6; i++) {
+    now += 2500;
+    await sp.tick();
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  assert.equal(saidLog.length, 3); // 1 initial addressed + 2 chained overheard replies, then stopped cleanly!
+  assert.deepEqual(saidLog.map((x) => x[0]), ["A", "B", "A"]);
+});

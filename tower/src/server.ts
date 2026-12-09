@@ -36,7 +36,9 @@ import { Lines } from "./line.ts";
 import { Speech } from "./speech.ts";
 import { Settle } from "./settle.ts";
 import { World, siteLine } from "./places.ts";
-import { PerceptionLog, diff as plogDiff, enrich as plogEnrich, line as plogLine } from "./perception-log.ts";
+import { PerceptionLog, diff as plogDiff, diffCorpses, enrich as plogEnrich, line as plogLine } from "./perception-log.ts";
+import { CharacterMemory } from "./memory-db.ts";
+import { executeAction } from "./direct.ts";
 import { readSettings, type Settings } from "./detect.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -90,6 +92,7 @@ const ops = new Ops(REPO);
 ops.onChange = () => broadcast("ops", opsSummary());
 const obs = new ObsLink(DATA_DIR, (lvl, t) => alert(lvl, t));
 const vault = new Vault(path.join(DATA_DIR, "vault.db"));
+const charMem = new CharacterMemory(path.join(DATA_DIR, "character-memory.db"));
 const vaultFeed = (e: Record<string, unknown>) => { pushFeed(e); rec.onEvent(e); };
 // chat is assigned right below; the desk only speaks after a chat line or a mission, by which time it exists
 // eslint-disable-next-line prefer-const
@@ -443,11 +446,14 @@ function watchKeys() {
 }
 
 // ---- stage events -------------------------------------------------------------------------------
-/** The game, through VaultStage: script.eval / script.run (S-02a), npc.detection (0.4.0). */
+/** The game, through VaultStage: script.eval / script.run (S-02a), npc.detection (0.4.0), scene.snapshot / line.follow (0.7.0). */
 const game: Game = {
   eval: (expr) => link.send("script.eval", { expr }, { timeoutMs: 5000 }) as any,
   run: (line) => link.send("script.run", { line }, { timeoutMs: 5000 }),
   detection: (expr) => link.send("npc.detection", { expr }, { timeoutMs: 5000 }) as any, // VaultStage 0.4.0+
+  snapshot: (detect = true) => link.send("scene.snapshot", { detect }, { timeoutMs: 5000 }) as any, // VaultStage 0.7.0+
+  lineFollow: (args) => link.send("line.follow", args as unknown as Record<string, unknown>, { timeoutMs: 5000 }) as any,
+  lineClear: (args = {}) => link.send("line.clear", args as unknown as Record<string, unknown>, { timeoutMs: 5000 }),
 };
 /** What NPCs said, overheard lines, deaths (VaultStage 0.5.0, JohnnyGuitar messages): world-events.ts. */
 const world = new WorldLog(game, path.join(DATA_DIR, "world-events.jsonl"));
@@ -467,6 +473,24 @@ const plogWatch = { on: false, scope: "auto" as "auto" | "roles" | "scene", radi
    *  game commands sent, reads skipped because the previous one was still running. */
   cost: { lastMs: 0, maxMs: 0, sumMs: 0, actors: 0, pairs: 0, cmds: 0, skipped: 0 } };
 let plogCmds = 0;
+const seenCorpses = new Set<string>();
+let visionDraining = false;
+const visionQueue: { observer: string; target: string; urgent?: boolean }[] = [];
+function enqueueLook(observer: string, target: string, urgent = false) {
+  if (visionQueue.some((q) => q.observer === observer && q.target === target)) return;
+  if (urgent) visionQueue.unshift({ observer, target, urgent });
+  else visionQueue.push({ observer, target });
+  if (!visionDraining) void drainVision();
+}
+async function drainVision() {
+  visionDraining = true;
+  try {
+    while (visionQueue.length) {
+      const next = visionQueue.shift()!;
+      await lookAgain(next.observer, next.target, next.urgent).catch(() => {});
+    }
+  } finally { visionDraining = false; }
+}
 async function plogTick() {
   if (plogWatch.on && plogWatch.busy) plogWatch.cost.skipped++;
   if (!plogWatch.on || plogWatch.busy || !link.stageAlive) return;
@@ -474,36 +498,46 @@ async function plogTick() {
   const t0 = Date.now(), c0 = plogCmds;
   try {
     const boot = String(link.lastHb?.boot ?? "");
-    if (boot && plogWatch.boot !== boot) { plog.resetStates(); plogWatch.boot = boot; } // new game session: new baseline
+    if (boot && plogWatch.boot !== boot) { plog.resetStates(); seenCorpses.clear(); plogWatch.boot = boot; } // new game session: new baseline
     if (!awareSettings || Date.now() - awareSettings.at > 300_000) awareSettings = { at: Date.now(), s: await readSettings(game) };
     const scope = plogWatch.scope === "auto" ? (bench.roles().length >= 2 ? "roles" : "scene") : plogWatch.scope;
-    const counted: Game = { eval: (e) => { plogCmds++; return game.eval(e); }, run: (l) => { plogCmds++; return game.run(l); }, detection: (e) => { plogCmds++; return game.detection!(e); } };
+    const counted: Game = {
+      eval: (e) => { plogCmds++; return game.eval(e); },
+      run: (l) => { plogCmds++; return game.run(l); },
+      detection: (e) => { plogCmds++; return game.detection!(e); },
+      snapshot: game.snapshot ? (d) => { plogCmds++; return game.snapshot!(d); } : undefined,
+    };
     // Members get the full read, everyone else the basic one (engine detection only); the horde doesn't read itself.
     const roleOf = new Map(bench.roles().map((r) => [r.ref.toUpperCase(), r.role] as const));
     const w = await awareness(counted, { refs: scope === "roles" ? bench.roles().map((r) => r.ref) : undefined, radius: plogWatch.radius, limit: plogWatch.limit, settings: awareSettings.s,
       tier: (r) => vision.members.has(r.toUpperCase()) ? "full" : "basic", group: (r) => /^horde/i.test(roleOf.get(r.toUpperCase()) ?? "") ? "horde" : null });
     plogWatch.cost.actors = w.actors.length; plogWatch.cost.pairs = w.pairs.length;
     const es = plogDiff(plog.mem, w);
+    const corpseMap = new Map((w.corpses ?? []).map((c) => [c.ref, c.pos] as const));
+    const corpseEs = diffCorpses(seenCorpses, w, (bid) => ({ name: null, pos: corpseMap.get(bid) ?? null }));
+    for (const ce of corpseEs) {
+      const r = ce.target === "00000014" ? "player" : `(BuildRef ${parseInt(ce.target.slice(0, 2), 16)} ${parseInt(ce.target.slice(2), 16)})`;
+      const nm = await game.eval(`GetName ${r}`).catch(() => null);
+      if (nm?.ok && nm.data?.str) ce.targetName = nm.data.str;
+    }
+    const allEs = [...es, ...corpseEs];
     const byRef = new Map(w.actors.map((a) => [a.ref, a] as const));
     for (const e of es.filter((x) => x.kind === "saw").slice(0, 8)) await plogEnrich(game, e, byRef.get(e.target)).catch(() => {});
-    plog.add(es);
-    // members: a first sighting (or a changed one) gets a look from the stream camera, one call at a time
-    for (const e of es) if (e.kind === "saw" && vision.members.has(e.observer)) await lookAgain(e.observer, e.target);
-    // ...and anyone a member still sees but has no look for yet (they were off camera or the camera was busy when first
-    // seen): try one per read, so a high-Perception member's sightings get their looks once the camera catches them
-    if (vision.members.size) {
-      let tried = false;
+    plog.add(allEs);
+    // Vision is decoupled from the watcher tick (Gap 4): enqueue looks asynchronously so perception never stalls on OpenRouter.
+    for (const e of es) if (e.kind === "saw" && vision.members.has(e.observer)) enqueueLook(e.observer, e.target);
+    if (vision.members.size && !visionDraining) {
+      let queued = false;
       for (const [k, m] of plog.mem) {
         const [o, t] = k.split(">");
         if (!vision.members.has(o!) || m.state !== "seen" || vision.lookOf(t!)) continue;
-        tried = true;
-        if (await lookAgain(o!, t!)) break;
+        enqueueLook(o!, t!);
+        queued = true;
+        break;
       }
-      // Keep looks up to date (host 2026-12-06): one person a member has seen, in turn, each read: if the engine says
-      // they changed (died, swapped weapons, changed clothes, got hurt), their look is retaken and the member notes it.
-      if (!tried) {
+      if (!queued) {
         const pairs = [...plog.mem].filter(([k, m]) => vision.members.has(k.split(">")[0]!) && m.lastSeen && vision.lookOf(k.split(">")[1]!));
-        if (pairs.length) { const [k] = pairs[changeCursor++ % pairs.length]!; const [o, t] = k.split(">"); await lookAgain(o!, t!); }
+        if (pairs.length) { const [k] = pairs[changeCursor++ % pairs.length]!; const [o, t] = k.split(">"); enqueueLook(o!, t!); }
       }
     }
     plogWatch.ticks++; plogWatch.last = w.at; plogWatch.err = null;
@@ -552,8 +586,8 @@ const vision = new Vision({ game, dataDir: DATA_DIR, configFile: MIND_CONFIG, sh
 lifecycle.onAdd = (e) => { if (e.op === "spawn" || e.op === "adopt") { vision.forget(e.ref); speech.forget(e.ref); forgetName(e.ref); } };
 const looks = { actor: (r: string, sig?: string) => vision.lookLine(r, sig), place: (k: string) => vision.placeLook(k)?.text ?? null };
 /** A member's look of someone, retaken when the engine says they changed; the change goes into that member's memory. */
-async function lookAgain(observer: string, target: string): Promise<boolean> {
-  const r = await vision.onSaw(observer, target).catch(() => null);
+async function lookAgain(observer: string, target: string, urgent = false): Promise<boolean> {
+  const r = await vision.onSaw(observer, target, urgent).catch(() => null);
   if (!r || r === "cached" || r === "skipped") return false;
   if (r.prev) {
     const m = plog.mem.get(`${observer}>${target}`), w = m?.lastSeen ?? m?.lastKnown;
@@ -569,16 +603,19 @@ const lines: Lines = new Lines(game, () => vision.pose(), () => (link.lastHb?.bo
 const speech = new Speech({
   members: () => vision.members,
   speak: async (ref, now, said) => {
-    const pk = await packet(game, ref, { world, memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined), looks, said: () => said });
+    const pk = await packet(game, ref, { world, memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined), looks, said: () => said, longTerm: charMem.recallLines(ref) });
     const t = await think(pk, { configFile: MIND_CONFIG, now });
-    return { says: t.says, thought: t.thought, ms: t.ms };
+    return { says: t.says, thought: t.thought, ms: t.ms, action: t.action ?? null };
   },
   show: (ref, text, ms) => lines.show(ref, text, ms),
+  onSaid: (ref, text) => witness.onTowerSpeech(ref, text).then(() => {}),
+  onAction: (ref, action) => executeAction(game, ref, action).then(() => {}),
 }, DATA_DIR);
 plog.onAdd = (es) => {
+  charMem.distillFromLog(es);
   speech.feed(es);
-  // a member who saw someone die: their look is retaken now (a corpse never shows up as a new sighting)
-  for (const e of es) if (e.kind === "saw_death" && vision.members.has(e.observer)) lookAgain(e.observer, e.target).catch(() => {});
+  // a member who saw someone die: their look is retaken immediately (bypass minGapS; a corpse never shows up as a new sighting)
+  for (const e of es) if (e.kind === "saw_death" && vision.members.has(e.observer)) enqueueLook(e.observer, e.target, true);
 };
 setInterval(() => { if (link.stageAlive) speech.tick().catch(() => {}); }, 500);
 const bench = createBench({
@@ -588,7 +625,7 @@ const bench = createBench({
   shot: (out) => takeShot(out),
   cam: { pose: (p) => camPose(p), leap: () => camLeap() },
   boot: () => (link.lastHb?.boot as string | undefined) ?? null,
-  think: async (ref, model) => think(await packet(game, ref, { world, memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined), looks }), { configFile: MIND_CONFIG, model }),
+  think: async (ref, model) => think(await packet(game, ref, { world, memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined), looks, longTerm: charMem.recallLines(ref) }), { configFile: MIND_CONFIG, model }),
   lifecycle,
   dataDir: path.join(DATA_DIR, "bench"),
   recipeDir: path.join(ROOT, "bench"),
@@ -599,7 +636,7 @@ link.on("event", (e: StageEvent) => {
   pushFeed(e);
   rec.onEvent(e);
   if (isWorldEvent(e.ev)) world.onEvent(e).catch(() => {});
-  if (e.ev === "world.noise" || e.ev === "world.death" || e.ev === "world.open" || e.ev === "world.close") witness.onStage(e as Record<string, unknown>).catch(() => {});
+  if (e.ev === "world.noise" || e.ev === "world.death" || e.ev === "world.hit" || e.ev === "world.open" || e.ev === "world.close") witness.onStage(e as Record<string, unknown>).catch(() => {});
   if (e.ev === "mission.end") {
     try {
       desk.applyEnd(e as unknown as MissionEnd, Date.now());
@@ -737,6 +774,7 @@ const tools = buildTools({
   looks,
   speech,
   lines,
+  charMem,
   settle,
   places: { world: () => theWorld(), goto: (t) => playerGoto(t) },
   memTrace: async (on, frames, commands) => { const a = await link.send("mem.trace", { on, frames, commands }, { timeoutMs: 5000 }); return { ok: a.ok, err: a.err, data: a.data }; },

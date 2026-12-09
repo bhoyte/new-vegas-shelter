@@ -37,3 +37,40 @@ test("awareness: the basic kit reads no line of sight and fewer actor values; a 
   assert.equal(w.actors.find((a) => a.ref === "FF000002")!.basic, true);
   void spy;
 });
+
+test("awareness: VaultStage 0.7.0+ scene.snapshot fast path reads basic actors and pairs with zero script evals once named", async () => {
+  const sent: string[] = [];
+  const gSnap: any = {
+    async eval(e: string) {
+      sent.push(e);
+      if (e.startsWith("GetName ")) return { ok: true, data: { type: "string", str: e.includes(" 1)") ? "Guard" : "Raider" } };
+      return { ok: true, data: { type: "number", num: 1 } };
+    },
+    async run() { return { ok: true }; },
+    async snapshot() {
+      return {
+        ok: true,
+        data: {
+          us: 95,
+          count: 3,
+          actors: [
+            { form_id: "00000014", form_type: 0x3b, base_id: "00000007", cell_id: "00001000", pos: [0, 0, 0], heading: 0, life_state: 0, dead: false, in_combat: false, combat_target: null, killer: null, weapon_drawn: false, sit_sleep: 0, package_id: null, sneaking: false, hp: 100, hp_max: 100, perception: 5, sneak: 15, limbs: [100, 100, 100, 100, 100, 100], dead_seen: [], detected: [] },
+            { form_id: "FF000101", form_type: 0x3b, base_id: "0001", cell_id: "00001000", pos: [0, 0, 0], heading: 0, life_state: 0, dead: false, in_combat: false, combat_target: null, killer: null, weapon_drawn: true, sit_sleep: 0, package_id: "00074FE6", sneaking: false, hp: 50, hp_max: 50, perception: 6, sneak: 10, limbs: [100, 100, 100, 100, 40, 100], dead_seen: ["FF000199"], detected: [{ form_id: "FF000102", level: 3, value: 42, pos: [0, 200, 0], time: 1, los: true }] },
+            { form_id: "FF000102", form_type: 0x3b, base_id: "0002", cell_id: "00001000", pos: [0, 200, 0], heading: 180, life_state: 0, dead: false, in_combat: false, combat_target: null, killer: null, weapon_drawn: false, sit_sleep: 3, package_id: null, sneaking: true, hp: 30, hp_max: 40, perception: 4, sneak: 25, limbs: [100, 100, 100, 100, 100, 100], dead_seen: [], detected: [{ form_id: "FF000101", level: 2, value: -10, pos: [0, 0, 0], time: 1, los: false }] },
+          ],
+        },
+      };
+    },
+  };
+  const w1 = await awareness(gSnap, { tier: () => "basic" });
+  assert.equal(w1.fromSnapshot, true);
+  assert.equal(w1.actors.length, 2);
+  assert.deepEqual(w1.actors[0]!.deadSeen, ["FF000199"]);
+  assert.equal(w1.pairs.find((p) => p.from === "FF000101" && p.to === "FF000102")!.engine, 42);
+  assert.equal(w1.pairs.find((p) => p.from === "FF000102" && p.to === "FF000101")!.engine, -10);
+  sent.length = 0;
+  // Second tick: names are cached -> 0 script evals!
+  const w2 = await awareness(gSnap, { tier: () => "basic" });
+  assert.equal(w2.actors.length, 2);
+  assert.equal(sent.length, 0);
+});

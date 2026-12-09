@@ -115,27 +115,41 @@ export class Vision {
   /** Forget every look (ids are reused after a delete: a new actor must not wear an old one's description). */
   forget(ref: string) { this.looks.delete(`actor:${ref.toUpperCase()}`); }
 
-  /** A member saw someone (perception log "saw"): describe them if we have no look or the engine says they changed. */
-  async onSaw(observer: string, target: string): Promise<Look | "cached" | "skipped" | null> {
+  /** A member saw someone (perception log "saw"): describe them if we have no look or the engine says they changed.
+   *  `urgent` bypasses `minGapS` (e.g. a death just happened). Reuses an archetype look for identical healthy mobs. */
+  async onSaw(observer: string, target: string, urgent = false): Promise<Look | "cached" | "skipped" | null> {
     if (!this.members.has(observer.toUpperCase())) return "skipped";
-    const f = await actorFacts(this.g, target);
-    const have = this.lookOf(target);
-    if (have && have.sig === signature(f)) return "cached";
-    return this.describeActor(target);
+    const id = target.toUpperCase();
+    const f = await actorFacts(this.g, id);
+    const sigNow = signature(f);
+    const have = this.lookOf(id);
+    if (have && have.sig === sigNow) return "cached";
+    // Reuse a cached base-outfit archetype look for identical healthy spawned mobs (saves N-1 vision calls on squads/hordes)
+    if (!have && !f.dead && f.baseId && id.startsWith("FF")) {
+      const arch = this.looks.get(`arch:${f.baseId}|${sigNow}`);
+      if (arch) {
+        const cloned: Look = { ...arch, key: `actor:${id}`, ref: id, at: new Date().toISOString(), tokensIn: 0, tokensOut: 0, ms: 0 };
+        this.looks.set(cloned.key, cloned);
+        return "cached";
+      }
+    }
+    return this.describeActor(id, urgent);
   }
 
   /** Describe one actor from the stream camera, if it is in view now: the frame is cut down to the box where the
    *  camera's real pose puts them (first run, 2026-12-05: from the whole frame the model described the wrong person). */
-  async describeActor(ref: string): Promise<Look | null> {
+  async describeActor(ref: string, urgent = false): Promise<Look | null> {
     const id = ref.toUpperCase();
     if (!this.cameraIsPlayer()) { this.stats.skippedOffCamera++; return null; }
     const f = await actorFacts(this.g, id);
     if (!f.pos) return null;
+    const posture = f.dead ? "lying dead on the ground" : f.sitSleep ? f.sitSleep : f.sneaking ? "crouched" : "standing";
     const prompt: string[] = [
       "This is part of a frame from the game Fallout: New Vegas, cut around one person or creature.",
-      `The game engine says it is: ${actorLine(f)}.`,
+      `The game engine says it is: ${actorLine(f)} (engine posture: ${posture}).`,
+      "The target is centered in this crop. If several people appear, describe ONLY the one at the center matching the engine's posture and gear.",
       "In one or two sentences, describe how they look: build, clothes and their condition, posture, what they carry.",
-      "Only what you can see; don't restate the engine's facts. If there's nobody in the middle of the picture, answer exactly NOT VISIBLE.",
+      "Only what you can see; don't restate the engine's facts. If there's nobody matching near the center, answer exactly NOT VISIBLE.",
     ];
     // Retaken because they changed: give the earlier look so the new one says what's different (host 2026-12-06:
     // "observers should notice differences from previous encounters").
@@ -143,7 +157,7 @@ export class Vision {
     const prev = before && before.sig !== sigNow ? { text: before.text, sig: before.sig, at: before.at } : undefined;
     if (prev) prompt.push(`Earlier they looked like this: "${prev.text}" The engine says since then: ${whatChanged(prev.sig, sigNow)}.`,
       "After the description, add one line starting \"Changed:\" saying what looks different now, in a few words.");
-    return this.ask(`actor:${id}`, "actor", sigNow, prompt.join(" "), id, async () => {
+    const look = await this.ask(`actor:${id}`, "actor", sigNow, prompt.join(" "), id, async () => {
       const c = this.midCam;
       if (!c) { this.stats.lastSkip = `${id}: couldn't measure the camera`; return null; }
       const b = actorBox(c, f.pos!, 16 / 9, f.dead);
@@ -151,7 +165,11 @@ export class Vision {
       if (!b) this.stats.lastSkip = `${id}: outside the frame (camera at ${c.pos.x.toFixed(0)},${c.pos.y.toFixed(0)},${c.pos.z.toFixed(0)} heading ${c.heading.toFixed(0)} pitch ${c.pitch.toFixed(0)}; actor at ${f.pos!.x.toFixed(0)},${f.pos!.y.toFixed(0)},${f.pos!.z.toFixed(0)})`;
       else this.lastBox = b;
       return b;
-    });
+    }, urgent);
+    if (look && !f.dead && f.baseId && id.startsWith("FF")) {
+      this.looks.set(`arch:${f.baseId}|${sigNow}`, look);
+    }
+    return look;
   }
 
   /** Describe the place around an actor from the stream camera (the camera must be near it). */
@@ -175,9 +193,9 @@ export class Vision {
     return [x, y, z, h].every(Number.isFinite) ? { pos: { x, y, z: z + 118 }, heading: h } : null; // eye 118 above the feet
   }
 
-  private async ask(key: string, kind: Look["kind"], sig: string, prompt: string, ref?: string, box?: () => Promise<{ x: number; y: number; w: number; h: number } | null>): Promise<Look | null> {
+  private async ask(key: string, kind: Look["kind"], sig: string, prompt: string, ref?: string, box?: () => Promise<{ x: number; y: number; w: number; h: number } | null>, urgent = false): Promise<Look | null> {
     if (this.busy) { this.stats.lastSkip = "another look was being taken"; return null; }
-    if (Date.now() - this.last < this.s.minGapS * 1000) { this.stats.lastSkip = `less than ${this.s.minGapS} s since the last look`; return null; }
+    if (!urgent && Date.now() - this.last < this.s.minGapS * 1000) { this.stats.lastSkip = `less than ${this.s.minGapS} s since the last look`; return null; }
     this.busy = true; this.last = Date.now();
     try {
       let cfg: { key?: string; model?: string } = {};

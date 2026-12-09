@@ -731,6 +731,54 @@ how many protagonist seats a siege has. VR awards and the MVP formula went with 
   existing `BorderlessWindow=true` and `Active=true`). Untested until next game boot; `tools/cam-shot.ps1` still
   checks foreground window unless `-AllowBackground` is passed.
 - **Updated `HANDOFF.md`** for Claude Code (or continuing locally once the Alt+Tab fix is verified on next boot).
-- **Next physical step:** (a) verify the Alt+Tab unfocused-run fix on next boot; (b) **install & benchmark NVHR**
-  (with manifest backup, disabling `mem.trace` vanilla heap walk while NVHR is active); (c) **VaultStage 0.7.0**
-  (`scene.snapshot` + 60 Hz head-following subtitles); (d) close Perception Gaps 1-7 (`perception.md`).
+- **2026-12-08 17:38: Alt-Tab unfocused-run fix proven live; NVHR installer + soak test staged.**
+  - Confirmed live: `FalloutNV.exe` stays at 60.2 fps in `VAULT` while unfocused, Tower MCP (`game_player`) responds
+    immediately while chatting in Antigravity.
+  - Checked VaultStage 0.6.2 (`stage/vaultstage/src/plugin.cpp`): `CheckHeap` is already SEH-guarded (`__try`) and
+    handles `HeapAt(0) == nullptr` safely ("a heap replacer?"), so it is safe for a clean single-variable NVHR A/B test
+    before we upgrade VaultStage to 0.7.0.
+  - Staged and parse-checked (0 errors):
+    - `tools/fnv-install-nvhr.ps1`: manifest-backed (`16 -> 17`) installer + `-Undo` for NVHR (auto-finds archive in
+      `Downloads`, picks `AVX2` on Ryzen 5 5600 or single `d3dx9_38.dll`, installs to game root).
+    - `tools/jobs/nvhr-soak.ps1`: 5-round garrison + wave + combat + clear soak at site 2 logging VAS/WS/Private memory
+      and FPS (the exact workload that triggered vanilla heap-0 corruption on Dec 6).
+  - **NVHR built from source and installed (2026-12-08 17:52, host OK):** cloned `iranrmrf/Heap-Replacer` (`4e1ec8b`,
+    `ref/Heap-Replacer`), compiled 32-bit x86 `d3dx9_38.dll` + AVX2 `nvhr_avx2.dll` (+ `.pdb`s) with MSVC v143, and
+    installed via `tools/fnv-install-nvhr.ps1 -FromBuild` (manifests `16 -> 17`: exactly 4 files added, backup
+    `s00-backup-16-before-nvhr`, `-Undo` supported). Verified in NVHR source (`heap_replacer.h`) that it patches `ret`
+    over vanilla heap init so VaultStage 0.6.2's `CheckHeap` cleanly sees `HeapAt(0) == nullptr`.
+  - **NVHR GitHub build test (2026-12-08 18:12-18:18) — rolled back (`-Undo`, manifest `17-undo-nvhr` matches `15` on
+    all binaries/INIs):**
+    - Host reported FNV didn't launch after install; neither `hr.log` nor `nvse_steam_loader.log` had been written on
+      the Steam launch attempt.
+    - Direct `Start-Process FalloutNV.exe` tests from the agent shell loaded NVHR (`hr.log` showed all 30 mheap pools
+      + dheap block 0) and xNVSE/VaultStage 0.6.2 (`PostLoad` / `Hook_DirectInput8Create_Execute`), then stalled
+      before `MainGameLoop` on `master` (`4e1ec8b`), `v4.1` (`ec85dc9`), AND even after `-Undo` (with `RendererInfo.txt`
+      0 bytes), suggesting direct shell launches hang during D3D9/Steam init.
+    - Rolled back NVHR cleanly (`d3dx9_38.dll`, `d3dx9_38.pdb`, `Data\NVHR\` removed). **Confirmed 18:41:** clean
+      Steam boot to `VAULT` in 4.4 s, 60.1 fps, Tower connected. Host reported a black overlay/Steam window had popped
+      up earlier and closing it wedged Steam's launch state (likely NVHR's `AllocConsole()` startup window — passing
+      `-Quiet` creates `d3dx9_38.tmp` to suppress it completely).
+  - **NVHR `v4.1 -Quiet` booted cleanly via Steam (2026-12-08 18:53):** `hr.log` showed all 30 mheap pools, dheap
+    blocks 0-7, and per-thread sheaps active; `vaultstage.log` cleanly saw `"no heap 0 (a heap replacer?)"`; 60.1 fps.
+  - **NVHR `v4.1` REJECTED & ROLLED BACK (2026-12-08 19:03, `dead-ends.md` + `engine-facts.md`):**
+    - Run 2 (in-place soak at `-57164.4, -15667.4`, **zero teleport**) reproduced the **exact same `0x004EFFEA`
+      (`NiAVObject::UpdateTimeControllers`) crash** on the 4th `PlaceAtMe XMarkerHeading`, with `eax = edx = 0xC75F4C65`
+      (**`-57164.395f`** = the player/marker's exact X coordinate!) overwritten into a live `NiNode`. Checking run 1
+      showed `eax = edx = 0xC74C0000` = **`-52224.0f`** (site 2's exact X coordinate!).
+    - So our 2022 GitHub NVHR `v4.1` build had a real allocator corruption/reuse bug (2/2 crashes vs 0 at `0x004EFFEA`
+      on vanilla). Rolled back cleanly via `tools/fnv-install-nvhr.ps1 -Undo` (back to manifest 15).
+  - **VaultStage 0.7.1 built, installed, & LIVE-PROVEN (2026-12-08 20:19, ADR-006 Step 2 DONE):**
+    - Fixed three offsets caught during the 0.7.0 probe & review: `ActorValueOwner::GetPermanentActorValue` = vtable slot **8** (was 4), `g_tileMenuArray` (`0x011F350C`) single dereference, and `SceneGraph::camera` = **`+0xAC`** (not stale FO3 `+0xDC`; FNV PC `NiNode` is `0xAC`, `SceneGraph` is `0xC0`).
+    - **`scene.snapshot` PROVEN LIVE:** 23 high-process actors read in **95 us** (`hp_max` 3/3 exact match against `GetPermAV Health`: `40/40`, `40/40`, `65/65`).
+    - **`line.follow` / `line.clear` PROVEN LIVE AT 60 HZ:** single `npc_line` call on a `VarNCRTrooper` tracked center (`887, 236`), right +100 (`1111, 241`), right +200 (`1370, 249`), left -150 (`634, 229`), up +80 (`929, 78` — confirming Y orientation), auto-hid behind camera (`vis=0`), and reappeared (`vis=1`) with **zero Tower commands**.
+    - Installed via `tools/install-vaultstage.ps1` (`694E4D5906364EDB`; backup `vaultstage-backup-20261208-193745`).
+  - **ADR-006 Step 3 — Perception Gaps 1–7 & NPC Direction BUILT & VERIFIED (2026-12-08 20:30):**
+    - **Watcher speedup (`awareness.ts`):** wired `scene.snapshot` fast path -> live `perception_watch` benchmark dropped from **350 ms / 149 game cmds (9 actors)** to **46 ms / 1 game cmd (12 actors, 132 pairs)** — 149x fewer commands/tick.
+    - **Gap 1 (NPC-to-NPC overheard speech):** `speech.ts` `onSaid` -> `witness.ts` `onTowerSpeech` -> `heard_speech` log + cue with `maxSpeechChain` (default 3) anti-ping-pong loop guard; `mind.ts` merges overheard lines into `"What you said or heard lately"`.
+    - **Gap 2 (hits, friendly fire, limbs, posture, activity, corpses):** `witness.ts` wires `world.hit` (`hit` / `saw_hit` + `GetFactionRelation` friendly-fire detection); `describe.ts` & `perception-log.ts` surface crippled limbs, `sitSleep`, and `GetCurrentAIProcedure` activity; `diffCorpses()` surfaces `MiddleHighProcess::DeadDetectList` as `found_corpse`.
+    - **Gap 3 (hearing occlusion & richer scenery):** `witness.ts` adds interior-cell mismatch + `GetP2PRayCastRange` (`rayBlocked`) wall occlusion (`wallMult = 0.65`, `"muffled behind cover"`); `describe.ts` `placeFacts` batches reads and categorizes `doors`, `seating/stations` (`FURN`), and `staticHint` cover props.
+    - **Gap 4 (vision fixes):** decoupled vision from `plogTick` via async `visionQueue`, deaths bypass `minGapS` (`urgent=true`), engine posture anchor + center-of-crop disambiguation in `vision.ts`, and archetype look caching (`arch:<baseId>|<sig>`).
+    - **Gap 5 (two-tier SQLite character memory):** `tower/src/memory-db.ts` (`CharacterMemory`, `node:sqlite`, `tower/data/character-memory.db`) stores persistent character profiles, death counts, nemesis scars (`ADR-006`), episodic memories, and relationships keyed by durable `charId` surviving `FFxxxxxx` respawns; auto-distills from `plog.onAdd`, feeds `mind.ts` `packet({ longTerm })`, exposed via `npc_character`.
+    - **Gap 7 (NPC Direction Probes 3, 5, 7 + `direct.ts`):** live-probed `SetAlert`, 9/10 `Loose*` gestures (`IsIdlePlaying=1`), `Look` (`0` head vs `1` turn), and `DefaultSandboxLinkedMarker256`; wired allowlisted `tower/src/direct.ts` into `mind.ts` (`{thought, says, action}`), `speech.ts`, and `npc_direct` (52 MCP tools total).
+  - **Next (ADR-006 Step 4 — Living Mojave Vertical Slice):** stage the Prospector Saloon interior (F10/F11 cutaway already proven) with 2-3 bound member NPCs having autonomous NPC-to-NPC banter (`heard_speech` + 60 Hz subtitles + gestures), a Crisis Vote / Faction Shakedown (`1`/`2`/`3`), and a simple AI Radio DJ sting, then Thorn Rookie Combine, then Exterior Sieges.

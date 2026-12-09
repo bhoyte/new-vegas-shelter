@@ -52,38 +52,54 @@ export function heardBy(entries: WorldEntry[], ref: string, at: { x: number; y: 
 }
 
 /** What one NPC knows right now, in plain words: itself, the place, who it sees and senses (the engine's own
- *  detection values), its memories (the perception log) and what it heard. Everyone is labelled "Name [id]". */
+ *  detection values), its memories (the perception log + persistent long-term memory) and what it heard.
+ *  Everyone is labelled "Name [id]". */
 export async function packet(g: Game, ref: string, o: { world?: WorldLog; minutes?: number; memory?: (ref: string) => LogEntry[]; memoryLimit?: number;
   /** Member NPCs: cached vision descriptions (vision.ts), shown only for people it sees now and for its place. */
   looks?: { actor(ref: string, sigNow?: string): string | null; place(key: string): string | null };
   /** Lines this NPC said lately through Tower (speech.ts), so it doesn't repeat itself. */
-  said?: (ref: string) => string[] } = {}): Promise<Packet> {
+  said?: (ref: string) => string[];
+  /** Persistent character-ID memories & relationships from SQLite (survives reloads/respawns). */
+  longTerm?: string[] } = {}): Promise<Packet> {
   const id = ref.toUpperCase();
-  const [me, place] = await Promise.all([actorFacts(g, id).catch(() => null), placeFacts(g, id).catch(() => null)]);
-  const others = (await actorList(g, "GetActorsByProcessingLevel 0", 40).catch(() => [] as string[])).filter((x) => x !== id);
-  const r = refExpr(id);
-  const reads = await inBatches(others, 10, async (o2) => {
-    const e = o2 === "00000014" ? "player" : refExpr(o2);
-    const v = await evalNum(g, `${r}.GetDetectionValue ${e}`).catch(() => null);
-    return { id: o2, v };
-  });
+  const snapRes = g.snapshot ? await g.snapshot(true).catch(() => null) : null;
+  const snapMap = snapRes?.ok && snapRes.data ? new Map(snapRes.data.actors.map((a) => [a.form_id.toUpperCase(), a] as const)) : null;
+  const meSnap = snapMap?.get(id) ?? null;
+  const [me, place] = await Promise.all([actorFacts(g, id, meSnap).catch(() => null), placeFacts(g, id).catch(() => null)]);
+
+  let reads: { id: string; v: number | null }[];
+  if (meSnap) {
+    reads = meSnap.detected.map((d) => ({ id: d.form_id.toUpperCase(), v: d.value })).filter((x) => x.id !== id);
+  } else {
+    const others = (await actorList(g, "GetActorsByProcessingLevel 0", 40).catch(() => [] as string[])).filter((x) => x !== id);
+    const r = refExpr(id);
+    reads = await inBatches(others, 10, async (o2) => {
+      const e = o2 === "00000014" ? "player" : refExpr(o2);
+      const v = await evalNum(g, `${r}.GetDetectionValue ${e}`).catch(() => null);
+      return { id: o2, v };
+    });
+  }
+
   const sees: string[] = [], senses: string[] = [];
   for (const x of reads) {
     if (x.v === null || x.v <= -20) continue;
-    const f = await actorFacts(g, x.id).catch(() => null);
+    const f = await actorFacts(g, x.id, snapMap?.get(x.id) ?? null).catch(() => null);
     if (!f) continue;
     if (x.v > 0) { const look = o.looks?.actor(x.id, signature(f)); sees.push(actorLine(f, me?.pos ?? null, await relation(g, id, x.id)) + (look ? `\n    looks: ${look}` : "")); }
     else senses.push(`someone you can't see, ${where(me?.pos ?? null, f.pos) || "nearby"}`);
   }
-  const memories = (o.memory?.(id) ?? []).slice(-(o.memoryLimit ?? 15)).map((e) => memLine(e, false));
+  const allMem = o.memory?.(id) ?? [];
+  const memories = allMem.filter((e) => e.kind !== "heard_speech").slice(-(o.memoryLimit ?? 15)).map((e) => memLine(e, false));
+  const overheard = allMem.filter((e) => e.kind === "heard_speech").slice(-10).map((e) => memLine(e, false));
   const since = Date.now() - (o.minutes ?? 30) * 60_000;
-  const heard = [...(o.world ? heardBy(o.world.entries, id, me?.pos ?? null, since).map(worldLine) : []), ...(o.said?.(id) ?? [])];
+  const heard = [...(o.world ? heardBy(o.world.entries, id, me?.pos ?? null, since).map(worldLine) : []), ...overheard, ...(o.said?.(id) ?? [])];
   const text = [
     `You: ${me ? actorLine(me) : label(null, id)}.`,
     `Where: ${place ? placeLine(place) : "?"}.`,
     (() => { const l = place && o.looks?.place(placeKey(place.cell, place.inside, me?.pos ?? null, place.hour)); return l ? `It looks like: ${l}` : null; })(),
     sees.length ? `You see:\n${sees.map((l) => "  " + l).join("\n")}` : "You see no one.",
     senses.length ? `You sense, without seeing:\n${senses.map((l) => "  " + l).join("\n")}` : null,
+    o.longTerm?.length ? `Your lasting memories & relationships:\n${o.longTerm.map((l) => "  " + l).join("\n")}` : null,
     memories.length ? `What you remember (oldest first):\n${memories.map((l) => "  " + l).join("\n")}` : "You remember nothing in particular from the last while.",
     heard.length ? `What you said or heard lately:\n${heard.map((l) => "  " + l).join("\n")}` : null,
   ].filter(Boolean).join("\n");
@@ -91,7 +107,7 @@ export async function packet(g: Game, ref: string, o: { world?: WorldLog; minute
     weather: place?.weather ?? null, me, sees, senses, memories, heard, text };
 }
 
-export interface Thought { model: string; thought: string; says: string | null; raw: string; ms: number }
+export interface Thought { model: string; thought: string; says: string | null; action?: string | null; raw: string; ms: number }
 
 const SYSTEM = [
   "You are a character in Fallout: New Vegas. You will be given what you perceive and remember right now, as plain lines",
@@ -99,7 +115,8 @@ const SYSTEM = [
   "If you don't detect someone, you don't know they're there. If your record places someone somewhere, that's where you",
   "believe they are, even if it is out of date. People are labelled \"Name [id]\": the id only tells apart people with the",
   "same name; never say it out loud. Answer in JSON only: {\"thought\": \"one or two sentences of inner",
-  "thought, in your own voice\", \"says\": \"a short line you would say out loud now, or null if you'd stay quiet\"}.",
+  "thought, in your own voice\", \"says\": \"a short line you would say out loud now, or null if you'd stay quiet\",",
+  "\"action\": \"optional physical verb or null: draw | holster | look <id> | gesture wave|salute|angry|laugh|cheer|cower|hands_up|smoke | walk_to <id> | follow <id> | stop_combat | flee\"}.",
 ].join(" ");
 
 /** The model's take on a packet. `key` and `model` come from tower/data/openrouter.json unless given. */
@@ -129,10 +146,15 @@ export async function think(pk: Packet, o: { configFile: string; model?: string;
   if (!r.ok) throw new ToolError(`OpenRouter ${r.status}: ${String(j?.error?.message ?? "no reply").slice(0, 200)}`);
   const raw = String(j?.choices?.[0]?.message?.content ?? "");
   const used = String(j?.model ?? model);
-  let thought = raw, says: string | null = null;
+  let thought = raw, says: string | null = null, action: string | null = null;
   const m = raw.match(/\{[\s\S]*\}/);
   if (m) {
-    try { const o2 = JSON.parse(m[0]); thought = String(o2.thought ?? raw); says = o2.says == null || o2.says === "null" ? null : String(o2.says); } catch { /* keep raw */ }
+    try {
+      const o2 = JSON.parse(m[0]);
+      thought = String(o2.thought ?? raw);
+      says = o2.says == null || o2.says === "null" ? null : String(o2.says);
+      action = o2.action == null || o2.action === "null" ? null : String(o2.action).trim() || null;
+    } catch { /* keep raw */ }
   }
-  return { model: used, thought, says, raw, ms: Date.now() - t0 };
+  return { model: used, thought, says, ...(action ? { action } : {}), raw, ms: Date.now() - t0 };
 }

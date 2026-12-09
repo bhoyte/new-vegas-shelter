@@ -45,3 +45,22 @@ test("describe: outside, the place is named from the nearest map marker (compass
   assert.equal(placeLine({ cell: "Mojave Wasteland", inside: false, hour: 8, weather: null, light: null, around: [], near: "in Goodsprings" }), "in Goodsprings (outside); 08:00");
   assert.equal(placeLine({ cell: "Prospector Saloon", inside: true, hour: 8, weather: null, light: null, around: [], near: null }), "Prospector Saloon (inside); 08:00");
 });
+
+test("describe: crippled limbs, posture, activity, staticHint, and categorized doors/furniture", async () => {
+  const { staticHint } = await import("../src/describe.ts");
+  assert.match(
+    actorLine({ ...ganger, fighting: false, sneaking: false, crippled: ["right leg"], sitSleep: "sitting" }),
+    /badly hurt, crippled right leg, sitting/,
+  );
+  assert.match(
+    actorLine({ ...ganger, fighting: false, sneaking: false, health: 100, activity: "patrol" }),
+    /; patrol$/,
+  );
+  assert.equal(staticHint("NVFencePickBurnt01"), "fence");
+  assert.equal(staticHint("GSSandbagWall02"), "sandbags");
+  assert.equal(staticHint("DefaultRakingMarker"), null);
+  assert.equal(
+    placeLine({ cell: "Prospector Saloon", inside: true, hour: 20, weather: null, light: 60, doors: ["Front Door"], furniture: ["4 x Barstool"], around: ["Jukebox"] }),
+    "Prospector Saloon (inside); 20:00; doors: Front Door; seating/stations: 4 x Barstool; around you: Jukebox",
+  );
+});

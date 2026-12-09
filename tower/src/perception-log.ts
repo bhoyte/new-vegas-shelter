@@ -8,10 +8,16 @@ import { type Game, evalNum, evalStr, refExpr } from "./tools.ts";
 import type { Awareness, AwareActor } from "./awareness.ts";
 import type { State } from "./detect.ts";
 
-/** heard_shot, saw_death, heard_door: things an NPC witnessed (witness.ts), recorded only, nobody is moved. */
+/** Witness & snapshot event kinds recorded into an NPC's perception history (never moves or alters actors). */
 export type Kind = "noticed" | "saw" | "lost_sight" | "lost_track" | "heard_shot" | "saw_death" | "heard_door"
   /** a member's look of someone was retaken and differs from before (vision.ts): what changed, in the observer's memory */
-  | "saw_change";
+  | "saw_change"
+  /** overheard another NPC's Tower-spoken line (speech.ts -> witness.ts), so NPCs can converse and react to each other */
+  | "heard_speech"
+  /** world.hit (VaultStage 0.6.0): the observer was hit, or saw someone else get hit (including friendly fire) */
+  | "hit" | "saw_hit"
+  /** scene.snapshot MiddleHighProcess::DeadDetectList: the observer discovered a corpse */
+  | "found_corpse";
 export interface LogEntry {
   at: string;                 // ISO time
   observer: string; observerName: string | null;
@@ -22,7 +28,7 @@ export interface LogEntry {
   bearing: string;
   /** Where the target was (last seen, for lost_sight). */
   pos: { x: number; y: number; z: number };
-  /** What the target was doing when seen (filled for "saw"). */
+  /** What the target was doing when seen (filled for "saw"), or details of a witnessed event. */
   what?: { weapon?: string | null; weaponOut?: boolean; outfit?: string | null; sneaking?: boolean; inCombat?: boolean; fighting?: string | null; moving?: boolean; running?: boolean;
     /** saw_death: who killed them; heard_door: opened or closed; heard_shot: how loud (the engine's sound level of where it landed) */
     killer?: string | null; door?: "opened" | "closed"; loudness?: number;
@@ -30,7 +36,15 @@ export interface LogEntry {
      *  where it went off (the explosion is what's heard), not where the thrower stood */
     weaponType?: number;
     /** saw_change: what's different from the last time (the vision model's words, or the engine's) */
-    change?: string };
+    change?: string;
+    /** heard_speech: what the speaker said */
+    text?: string;
+    /** heard_shot / heard_door / heard_speech: muffled behind a wall or across cells (GetP2PRayCastRange / cell check) */
+    occluded?: boolean;
+    /** hit / saw_hit: who struck them, and whether attacker & victim share a friendly/ally faction relation */
+    attacker?: string | null; friendlyFire?: boolean;
+    /** saw: crippled limbs / posture / activity from scene.snapshot */
+    crippled?: string[]; sitSleep?: string | null; activity?: string | null };
 }
 
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
@@ -80,17 +94,58 @@ function entry(at: string, a: AwareActor, b: AwareActor, kind: Kind, dist: numbe
   return { at, observer: a.ref, observerName: a.name, target: b.ref, targetName: b.name, kind, dist: Math.round(dist), bearing: where.bearing, pos: { x: Math.round(where.x), y: Math.round(where.y), z: Math.round(where.z) } };
 }
 
-/** What the target is doing right now: filled into "saw" entries. Script commands only. */
+const LIMB_NAMES = ["head", "torso", "left arm", "right arm", "left leg", "right leg"] as const;
+/** Which limbs are crippled (condition <= 0) from VaultStage `scene.snapshot` limbs[6]. Pure. */
+export function crippledLimbs(limbs?: (number | null)[]): string[] {
+  if (!limbs || limbs.length < 6) return [];
+  const out: string[] = [];
+  for (let i = 0; i < 6; i++) if (limbs[i] !== null && limbs[i] !== undefined && limbs[i]! <= 0) out.push(LIMB_NAMES[i]!);
+  return out;
+}
+/** Plain-English sit/sleep posture from `MiddleHighProcess::cSitSleepState` (0=standing, 3=sitting, 8=sleeping). Pure. */
+export function sitSleepLabel(s?: number | null): string | null {
+  if (s === 3 || s === 2 || s === 4) return "sitting";
+  if (s === 8 || s === 7 || s === 9) return "sleeping";
+  return null;
+}
+
+/** Newly discovered corpses from `scene.snapshot` `deadSeen` (`MiddleHighProcess::DeadDetectList`). Pure apart from updating `seen`. */
+export function diffCorpses(seen: Set<string>, w: Awareness, corpseInfo: (ref: string) => { name: string | null; pos: { x: number; y: number; z: number } | null } | null): LogEntry[] {
+  const out: LogEntry[] = [];
+  for (const a of w.actors) {
+    if (!a.deadSeen?.length) continue;
+    for (const bodyRef of a.deadSeen) {
+      const bid = bodyRef.toUpperCase(), k = `${a.ref}>${bid}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const info = corpseInfo(bid);
+      const pos = info?.pos ?? { x: a.x, y: a.y, z: a.z };
+      const dist = info?.pos ? Math.round(Math.hypot(pos.x - a.x, pos.y - a.y, pos.z - a.z)) : 0;
+      out.push({ at: w.at, observer: a.ref, observerName: a.name, target: bid, targetName: info?.name ?? null, kind: "found_corpse", dist,
+        bearing: info?.pos ? bearing(a, pos) : "nearby", pos: { x: Math.round(pos.x), y: Math.round(pos.y), z: Math.round(pos.z) } });
+    }
+  }
+  return out;
+}
+
+/** What the target is doing right now: filled into "saw" entries. Uses snapshot fields when available, script otherwise. */
 export async function enrich(g: Game, e: LogEntry, b?: AwareActor): Promise<void> {
   const t = e.target === "00000014" ? "player" : refExpr(e.target);
   const [weapon, outfit, out] = await Promise.all([
     evalStr(g, `GetName (${t}.GetEquippedObject 5)`).catch(() => null),
     evalStr(g, `GetName (${t}.GetEquippedObject 2)`).catch(() => null),
-    evalNum(g, `${t}.IsWeaponOut`).catch(() => null),
+    b?.weaponDrawn !== undefined ? Promise.resolve(b.weaponDrawn ? 1 : 0) : evalNum(g, `${t}.IsWeaponOut`).catch(() => null),
   ]);
   let fighting: string | null = null;
   if (b?.combatTarget) fighting = await evalStr(g, `GetName ${refExpr(b.combatTarget)}`).catch(() => null);
-  e.what = { weapon: weapon || null, weaponOut: out === 1, outfit: outfit || null, sneaking: b?.sneaking, inCombat: b?.inCombat, fighting, moving: b?.moving, running: b?.running };
+  const crippled = crippledLimbs(b?.limbs);
+  const sitSleep = sitSleepLabel(b?.sitSleep);
+  e.what = {
+    weapon: weapon || null, weaponOut: out === 1, outfit: outfit || null, sneaking: b?.sneaking,
+    inCombat: b?.inCombat, fighting, moving: b?.moving, running: b?.running,
+    ...(crippled.length ? { crippled } : {}),
+    ...(sitSleep ? { sitSleep } : {}),
+  };
 }
 
 /** "a Service Rifle", "an Assault Carbine", "Dynamite" (sold by the stick: no article). Pure. */
@@ -105,23 +160,40 @@ export function line(e: LogEntry, withObserver = false): string {
   const head = withObserver ? `${e.observerName ?? e.observer}: ` : "";
   if (e.kind === "saw") {
     const w = e.what ?? {};
-    const doing = [w.sneaking ? "crouched" : null, w.running ? "running" : w.moving ? "moving" : null,
+    const doing = [w.sneaking ? "crouched" : null, w.sitSleep ?? null, w.running ? "running" : w.moving ? "moving" : null,
       w.weaponOut && w.weapon ? `${w.weapon} drawn` : w.weapon ? `carrying a ${w.weapon}` : null, w.outfit ? `wearing ${w.outfit}` : null,
-      w.inCombat ? (w.fighting ? `fighting ${w.fighting}` : "in a fight") : null].filter(Boolean).join(", ");
+      w.crippled?.length ? `crippled ${w.crippled.join(", ")}` : null,
+      w.inCombat ? (w.fighting ? `fighting ${w.fighting}` : "in a fight") : (w.activity ?? null)].filter(Boolean).join(", ");
     return `${t} ${head}saw ${who} ${e.dist} away to the ${e.bearing}${doing ? `: ${doing}` : ""}`;
   }
   if (e.kind === "lost_sight") return `${t} ${head}lost sight of ${who}; last seen ${e.dist} away to the ${e.bearing}`;
   if (e.kind === "heard_shot") {
-    const wt = e.what?.weaponType, w = e.what?.weapon;
+    const wt = e.what?.weaponType, w = e.what?.weapon, muf = e.what?.occluded ? " (muffled behind cover)" : "";
     if (wt !== undefined && wt >= 9 && wt <= 13) { // explosives: what's heard is the blast, where it went off
       const how = wt === 9 ? `fired ${w ? withArticle(w) : "a launcher"}` : wt === 11 || wt === 12 ? `set ${w ? withArticle(w) : "a mine"}` : `threw ${w ? withArticle(w) : "something"}`;
-      return `${t} ${head}heard an explosion ${e.dist} away to the ${e.bearing} (${who} ${how})`;
+      return `${t} ${head}heard an explosion ${e.dist} away to the ${e.bearing}${muf} (${who} ${how})`;
     }
-    return `${t} ${head}heard ${who} fire${w ? ` ${withArticle(w)}` : ""} ${e.dist} away to the ${e.bearing}`;
+    return `${t} ${head}heard ${who} fire${w ? ` ${withArticle(w)}` : ""} ${e.dist} away to the ${e.bearing}${muf}`;
   }
+  if (e.kind === "heard_speech") {
+    const muf = e.what?.occluded ? ", muffled" : "";
+    return `${t} ${head}heard ${who} say "${e.what?.text ?? ""}" (${e.dist} away to the ${e.bearing}${muf})`;
+  }
+  if (e.kind === "hit") {
+    const ff = e.what?.friendlyFire ? " (friendly fire!)" : "";
+    return `${t} ${head}was hit by ${who} from ${e.dist} away to the ${e.bearing}${ff}`;
+  }
+  if (e.kind === "saw_hit") {
+    const ff = e.what?.friendlyFire ? " (friendly fire!)" : "";
+    return `${t} ${head}saw ${who} get hit${e.what?.attacker ? ` by ${e.what.attacker}` : ""} ${e.dist} away to the ${e.bearing}${ff}`;
+  }
+  if (e.kind === "found_corpse") return `${t} ${head}found the body of ${who} ${e.dist} away to the ${e.bearing}`;
   if (e.kind === "saw_change") return `${t} ${head}saw that ${who} had changed since last time: ${e.what?.change ?? "they look different"}`;
   if (e.kind === "saw_death") return `${t} ${head}saw ${who} die ${e.dist} away to the ${e.bearing}${e.what?.killer ? `, killed by ${e.what.killer}` : ""}`;
-  if (e.kind === "heard_door") return `${t} ${head}heard ${e.targetName ?? "a door"} ${e.what?.door ?? "open"} ${e.dist} away to the ${e.bearing}`;
+  if (e.kind === "heard_door") {
+    const muf = e.what?.occluded ? " (muffled)" : "";
+    return `${t} ${head}heard ${e.targetName ?? "a door"} ${e.what?.door ?? "open"} ${e.dist} away to the ${e.bearing}${muf}`;
+  }
   if (e.kind === "noticed") return `${t} ${head}sensed ${who} ${e.dist} away to the ${e.bearing}, without seeing them`;
   return `${t} ${head}lost track of ${who}; last sensed ${e.dist} away to the ${e.bearing}`;
 }

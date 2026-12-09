@@ -102,3 +102,26 @@ cleans up in the safe order (actors, then markers).
   lack (patrol data on the refs). [open]
 - So for "walk this way, then that way", a chain works and keeps the actor busy indefinitely. To end somewhere, the
   travel package (probe 1) is the tool; a route that ends = several travel legs one after another.
+
+### Probes 3, 5, 6, 7, 2026-12-08 20:30 (Goodsprings, VaultStage 0.7.1, `VarNCRTrooper`)
+- **Console syntax note:** runtime `FFxxxxxx` refs take raw hex in `script.run` (`FF001321.PlayIdle LooseSalute`), while
+  `script.eval` takes `(BuildRef 255 4897).IsIdlePlaying`.
+- **Probe 5 (weapon alert + gestures) — [proven]:**
+  - `ref.SetAlert 1` -> `IsWeaponOut = 1`; `ref.SetAlert 0` -> `IsWeaponOut = 0`.
+  - **9 of 10 `Loose*` gestures played (`IsIdlePlaying = 1`)** on an unarmed/holstered NCR Trooper: `LooseSalute`,
+    `LooseWaveHello`, `LooseHandsUpNoHarm`, `LooseCowerIdles`, `LooseLaughAndPoint`, `LooseWildlyAngry`,
+    `LooseCheeringClapping`, `LooseSmokingStanding`, `LooseCrouchTalkA`. Only `LooseGesturePointBehind` stayed `0`.
+- **Probe 7 (`Look` / `StopLook`) — [proven]:**
+  - `ref.Look player 0`: body heading unchanged (`288.0 -> 288.0`, head-only tracking).
+  - `ref.Look player 1`: smooth body rotation toward target (`288.0 -> 313.9` over 1.4 s). `StopLook` releases it.
+- **Probe 3 (`DefaultSandboxLinkedMarker256`) — [proven]:**
+  - `ref.SetLinkedReference <marker>`, `AddScriptPackage DefaultSandboxLinkedMarker256`, `EvaluatePackage` immediately
+    entered `package=DefaultSandboxLinkedMarker256` (`procedure=0`, traveling to marker to sandbox).
+- **Probe 6 (`UseWeapon`) — partial / note:**
+  - Passing runtime `FFxxxxxx` refs as `UseWeapon` arguments in `script.run` did not fire shots (`hp 50 -> 50` for both
+    `DoNoDamage` and `AlwaysHit`), likely because `UseWeapon`'s `LocationRef`/`TargetRef` console args expect persistent
+    refs or EditorIDs. Keep `StartCombat` / `StopCombat` for runtime-ref fights.
+- **Wired into Tower (`tower/src/direct.ts`, `mind.ts`, `speech.ts`, `npc_direct` MCP tool):**
+  - Allowlisted verbs (`draw`, `holster`, `look <id> [head]`, `stop_look`, `gesture <salute|wave|hands_up|cower|laugh|angry|cheer|smoke|crouch_talk>`,
+    `walk_to <id>`, `run_to <id>`, `follow <id>`, `sandbox [id]`, `combat <id>`, `stop_combat`, `flee`) are now available
+    both as an optional `"action"` field in `mind.ts` (`{thought, says, action}`) and via `npc_direct`.
