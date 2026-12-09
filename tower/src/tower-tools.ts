@@ -316,6 +316,67 @@ export function buildTools(d: Deps): Toolbox {
       },
     }),
     game({
+      name: "nav_cover", title: "Live engine NavMesh cover flags & nearest cover spots", scope: "host", readOnly: true,
+      input: {
+        type: "object",
+        properties: {
+          actor: { type: "string", description: "Hex FormID of a high-process actor (reads its position & cell)" },
+          x: { type: "number" }, y: { type: "number" }, z: { type: "number" },
+          radius: { type: "number", default: 800, minimum: 64, maximum: 4000 },
+          max: { type: "integer", default: 8, minimum: 1, maximum: 24 },
+          threat_x: { type: "number" }, threat_y: { type: "number" },
+        },
+        additionalProperties: false,
+      },
+      description: "VaultStage 0.8.0: reads live loaded NavMeshTriangle cover bits (0x0FBE0000) around an actor or coordinate, reporting whether the current triangle has cover/water/preferred flags and the nearest tactical cover spots (prioritizing edges facing threat_x/threat_y when given).",
+      run: async (a) => {
+        if (!d.game.navCover) throw new ToolError("nav.cover isn't wired in");
+        const r = await d.game.navCover(a as any);
+        if (!r.ok || !r.data) throw new ToolError(`nav.cover: ${r.err ?? "failed"}`);
+        const x = r.data;
+        const head = `${x.on_navmesh ? `on navmesh tri ${x.tri} (cover=${x.has_cover ? x.cover_bits : "none"}${x.water ? ", water" : ""}${x.preferred ? ", preferred" : ""})` : "off navmesh"}; ${x.spots.length} cover spots across ${x.navmeshes} navmeshes in ${x.us} us`;
+        const lines = x.spots.map((s, i) => `  ${i + 1}. (${Math.round(s.pos[0] ?? 0)}, ${Math.round(s.pos[1] ?? 0)}, ${Math.round(s.pos[2] ?? 0)}) dist=${Math.round(s.dist ?? 0)} bits=${s.cover_bits}${s.faces_threat ? " [faces threat]" : ""}`);
+        return { text: [head, ...lines].join("\n"), data: x as any };
+      },
+    }),
+    game({
+      name: "nav_path", title: "Side-effect-free reachability & shortest NavMesh path", scope: "host", readOnly: true,
+      input: {
+        type: "object",
+        properties: {
+          from: { type: "array", items: { type: "number" }, description: "[x, y, z] start point" },
+          to: { type: "array", items: { type: "number" }, description: "[x, y, z] goal point" },
+          max_nodes: { type: "integer", default: 4096, minimum: 64, maximum: 16384 },
+        },
+        required: ["from", "to"],
+        additionalProperties: false,
+      },
+      description: "VaultStage 0.8.0: runs A* over live loaded NavMesh triangles (including cross-cell boundary portals) without moving any actor or invoking AI task threads. Answers reachability, path length, triangle hops, water crossings, and waypoints in < 1 ms.",
+      run: async (a) => {
+        if (!d.game.navPath) throw new ToolError("nav.path isn't wired in");
+        const r = await d.game.navPath(a as any);
+        if (!r.ok || !r.data) throw new ToolError(`nav.path: ${r.err ?? "failed"}`);
+        const x = r.data;
+        const text = x.reachable
+          ? `reachable in ${Math.round(x.dist ?? 0)} units (${x.hops} hops, ${x.waypoints.length} waypoints${x.water_crossed ? ", crosses water" : ""}, ${x.navmeshes} navmeshes, ${x.us} us)`
+          : `unreachable (${x.reason}, ${x.navmeshes} navmeshes, ${x.us} us)`;
+        return { text, data: x as any };
+      },
+    }),
+    game({
+      name: "combat_cover", title: "Live CombatCoverMap reservations & actor cover state", scope: "host", readOnly: true,
+      input: NO_ARGS,
+      description: "VaultStage 0.8.0: reads CombatManager::pCoverMap reservation count and every combating actor's active CombatProcedure (and CombatProcedureBeInCover state, cover position, and firing position).",
+      run: async () => {
+        if (!d.game.combatCover) throw new ToolError("combat.cover isn't wired in");
+        const r = await d.game.combatCover();
+        if (!r.ok || !r.data) throw new ToolError(`combat.cover: ${r.err ?? "failed"}`);
+        const x = r.data;
+        const lines = x.actors.map((a) => `  ${a.form_id}: ${a.procedure}${a.cover_state ? ` (${a.cover_state})` : ""}${a.cover_pos ? ` cover=(${Math.round(a.cover_pos[0] ?? 0)},${Math.round(a.cover_pos[1] ?? 0)},${Math.round(a.cover_pos[2] ?? 0)})` : ""}`);
+        return { text: [`CombatCoverMap: ${x.reserved_count} reserved, ${x.actors.length} fighting actors in ${x.us} us`, ...lines].join("\n"), data: x as any };
+      },
+    }),
+    game({
       name: "mem_trace", title: "Trace the game's main heap", scope: "host", readOnly: false,
       input: { type: "object", properties: { on: { type: "boolean" }, frames: { type: "boolean", description: "Check at the start of every frame (default true)" }, commands: { type: "boolean", description: "Check after every command (default true; false = once a frame only, near normal speed)" } }, required: ["on"], additionalProperties: false },
       description: "VaultStage 0.6.2: while on, heap 0 (the game's default heap) is checked after every command Tower sends and, with frames, at the start of every frame (~5 ms a check: slow, for diagnostic runs). The first failure is logged in VaultStage.log with the checks that passed just before it, and every check is a mem.heap event (with `after`). Off by default; a game restart turns it off.",

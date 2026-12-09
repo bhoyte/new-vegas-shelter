@@ -454,6 +454,9 @@ const game: Game = {
   snapshot: (detect = true) => link.send("scene.snapshot", { detect }, { timeoutMs: 5000 }) as any, // VaultStage 0.7.0+
   lineFollow: (args) => link.send("line.follow", args as unknown as Record<string, unknown>, { timeoutMs: 5000 }) as any,
   lineClear: (args = {}) => link.send("line.clear", args as unknown as Record<string, unknown>, { timeoutMs: 5000 }),
+  navCover: (args) => link.send("nav.cover", args as unknown as Record<string, unknown>, { timeoutMs: 5000 }) as any, // VaultStage 0.8.0+
+  navPath: (args) => link.send("nav.path", args as unknown as Record<string, unknown>, { timeoutMs: 5000 }) as any,
+  combatCover: () => link.send("combat.cover", {}, { timeoutMs: 5000 }) as any,
 };
 /** What NPCs said, overheard lines, deaths (VaultStage 0.5.0, JohnnyGuitar messages): world-events.ts. */
 const world = new WorldLog(game, path.join(DATA_DIR, "world-events.jsonl"));

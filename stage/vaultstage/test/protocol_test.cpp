@@ -314,6 +314,56 @@ int main() {
     CHECK(lc2.get("ok")->b && lastCleared == "VSLineFF001320" && !lastHasHid);
   }
 
+  {  // 0.8.0 Item 8: nav.cover, nav.path, combat.cover
+    vs::Stage s8("i8em0000", vs::Clock{[&] { return now; }, [&] { return since; }});
+    auto one = [&](const std::string& line) {
+      auto evs = s8.onCommand(line);
+      CHECK(evs.size() == 1);
+      json::Value v;
+      CHECK(json::Parser(evs[0]).parse(v));
+      return v;
+    };
+    CHECK(one(R"({"sid":"s","seq":1,"cmd":"nav.cover","args":{"x":0,"y":0,"z":0}})").getStr("err") == "unsupported");
+    CHECK(one(R"({"sid":"s","seq":2,"cmd":"nav.path","args":{"from":[0,0,0],"to":[100,0,0]}})").getStr("err") == "unsupported");
+    CHECK(one(R"({"sid":"s","seq":3,"cmd":"combat.cover"})").getStr("err") == "unsupported");
+
+    s8.scripts.navCover = [](const vs::NavCoverSpec& sp, vs::NavCoverResult& out, std::string&) {
+      CHECK(sp.radius == 600.f && sp.hasThreat && sp.threatX == 500.f);
+      out.onNavMesh = true; out.triIndex = 42; out.flags = 0x00120040; out.coverBits = 0x00120000;
+      out.preferred = true; out.navmeshesChecked = 2;
+      out.spots.push_back({100.f, 200.f, 0.f, 223.6f, 0x00120040, 0x00120000, 1.f, 0.f, true});
+      return true;
+    };
+    s8.scripts.navPath = [](const vs::NavPathSpec& sp, vs::NavPathResult& out, std::string&) {
+      CHECK(sp.fromX == 0.f && sp.toX == 500.f);
+      out.reachable = true; out.reason = "ok"; out.dist = 540.5f; out.hops = 7; out.navmeshesUsed = 1;
+      out.waypoints = {{0.f, 0.f, 0.f}, {250.f, 50.f, 0.f}, {500.f, 0.f, 0.f}};
+      return true;
+    };
+    s8.scripts.combatCover = [](vs::CombatCoverResult& out, std::string&) {
+      out.reservedCount = 3;
+      vs::CombatCoverActor a;
+      a.formId = 0xFF001320; a.procType = 7; a.coverState = 1; a.hasCoverPos = true;
+      a.coverX = 10.f; a.coverY = 20.f; a.coverZ = 30.f; a.fireX = 15.f; a.fireY = 25.f; a.fireZ = 30.f;
+      out.actors.push_back(a);
+      return true;
+    };
+
+    json::Value nc = one(R"({"sid":"s","seq":4,"cmd":"nav.cover","args":{"x":0,"y":0,"z":0,"radius":600,"threat_x":500,"threat_y":0}})");
+    CHECK(nc.get("ok")->b && nc.get("data")->get("on_navmesh")->b && nc.get("data")->get("has_cover")->b &&
+          nc.get("data")->get("spots")->arr.size() == 1 && nc.get("data")->get("spots")->arr[0].get("faces_threat")->b);
+
+    json::Value np = one(R"({"sid":"s","seq":5,"cmd":"nav.path","args":{"from":[0,0,0],"to":[500,0,0]}})");
+    CHECK(np.get("ok")->b && np.get("data")->get("reachable")->b && np.get("data")->getNum("hops") == 7 &&
+          np.get("data")->get("waypoints")->arr.size() == 3);
+    CHECK(one(R"({"sid":"s","seq":6,"cmd":"nav.path","args":{"from":[0,0]}})") .getStr("err") == "args.from[3] and args.to[3] required");
+
+    json::Value cc = one(R"({"sid":"s","seq":7,"cmd":"combat.cover"})");
+    CHECK(cc.get("ok")->b && cc.get("data")->getNum("reserved_count") == 3 &&
+          cc.get("data")->get("actors")->arr[0].getStr("procedure") == "be_in_cover" &&
+          cc.get("data")->get("actors")->arr[0].getStr("cover_state") == "waiting_behind_cover");
+  }
+
   std::printf("protocol_test: %d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

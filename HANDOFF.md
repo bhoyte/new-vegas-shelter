@@ -1,8 +1,8 @@
-# Handoff: new-vegas-shelter -> Claude Code (updated 2026-12-07)
+# Handoff: new-vegas-shelter -> Claude Code (updated 2026-12-08)
 
 You are picking up **new-vegas-shelter**: an interactive Fallout: New Vegas livestream (Twitch + YouTube) built on a
 Node 24 / TypeScript control plane (`tower/`) and a 32-bit x86 MSVC xNVSE plugin (`stage/vaultstage/`, `VaultStage.dll`
-targeting Steam `FalloutNV.exe 1.4.0.525`). It reuses the shape of `../cp2077-live` (read-only reference).
+`0.8.0` targeting Steam `FalloutNV.exe 1.4.0.525`). It reuses the shape of `../cp2077-live` (read-only reference).
 
 On **2026-12-07**, the host accepted **[`ADR-006`](wiki/decisions/ADR-006-living-mojave.md)**, evolving the pure-siege
 format (`ADR-005`) into a **Living Mojave** character-driven hub with rotating activities (Saloon Downtime, Wasteland
@@ -12,69 +12,26 @@ Tribunals, Faction Shakedowns, Thorn Rookie Combine / Grudge Duels, Night Watch 
 1. [`AGENTS.md`](AGENTS.md) — operating contract (wiki rules, engine ladder, x86 C++ rules, latency rules).
 2. [`wiki/index.md`](wiki/index.md) and [`wiki/now.md`](wiki/now.md) — map and latest session log.
 3. [`wiki/decisions/ADR-006-living-mojave.md`](wiki/decisions/ADR-006-living-mojave.md) — current show spine, death
-   rules, economy, presentation, and **exact build priority order**.
-4. [`wiki/review-2026-12-07-aistudio.md`](wiki/review-2026-12-07-aistudio.md) — local-grounded audit of what's built vs
-   what's left.
-5. [`wiki/perception.md`](wiki/perception.md), [`wiki/detection-formula.md`](wiki/detection-formula.md),
+   rules, economy, presentation, and build priority order.
+4. [`wiki/perception.md`](wiki/perception.md), [`wiki/detection-formula.md`](wiki/detection-formula.md),
    [`wiki/npc-direction.md`](wiki/npc-direction.md), [`wiki/engine-facts.md`](wiki/engine-facts.md),
    [`wiki/host-stack.md`](wiki/host-stack.md).
 
 The wiki is a notebook, not marching orders. Discovered truths (code, game, measurements) win: say so and update the
 page.
 
-## Exact priority queue from the host (2026-12-07)
+## Completed in ADR-006 Steps 0–3 (2026-12-08, all live-proven)
+- **Step 0 (Alt-Tab QoL) — DONE:** `nvse_stewie_tweaks.ini` + `OneTweak.ini` keep FNV running live at 60 fps while unfocused (backup `s00-backup-14-before-alttab-fix`, manifest `15`).
+- **Step 1 (NVHR test) — REJECTED & ROLLED BACK:** GitHub NVHR `v4.1` (`ec85dc9`) crashed 2/2 soak runs at `0x004EFFEA` with marker X-coord float corruption into `NiNode`; rolled back cleanly (`-Undo`, back to manifest `15`, recorded in `wiki/dead-ends.md`).
+- **Step 2 (`VaultStage 0.7.1` -> `0.8.0`) — DONE & LIVE-PROVEN:**
+  - `scene.snapshot`: 23 high-process actors in **95 us**; wired into `awareness.ts`, cutting `perception_watch` from **350 ms / 149 cmds (9 actors)** to **46 ms / 1 cmd (12 actors, 132 pairs)**.
+  - `line.follow` / `line.clear`: **60 Hz per-frame head-following subtitles** in `OnMainGameLoop` (`SceneGraph::camera +0xAC` -> `NiCamera::WorldPtToScreenPt3 0x00A6FDB0` -> `Tile::SetFloatValue 0x00A012D0`), auto-hiding off screen.
+  - Item 8 (`0.8.0`, zero raw hooks): `nav.cover` (live `NavMeshTriangle` cover bits `0x0FBE0000`, **153 us** across 24 navmeshes), `nav.path` (side-effect-free C++ A\* over live NavMeshes, **762–968 us**), `combat.cover` (live `CombatCoverMap` + `CombatProcedureBeInCover`, **1–3 us**), and `player.choice` (`DialogMenu` read-only observer).
+- **Step 3 (Perception Gaps 1–8 & NPC Direction) — DONE:**
+  - NPC-to-NPC overheard speech (`heard_speech` + `maxSpeechChain` anti-loop guard), `world.hit` + friendly fire, crippled limbs/posture/activity, `DeadDetectList` corpse discovery, wall/cell hearing occlusion (`GetP2PRayCastRange`), richer scenery (`doors`, `FURN`, `staticHint`), decoupled/posture-anchored/archetype-cached vision, two-tier SQLite persistent character memory (`tower/src/memory-db.ts`), and live-proven NPC direction (`tower/src/direct.ts`, 9/10 `Loose*` gestures, `SetAlert`, `Look`, `DefaultSandboxLinkedMarker256`, 55 MCP tools total).
 
-### 0. Quick verification on next boot (unfocused-pause fix applied 2026-12-07)
-- Applied with backup in `.agent/out/s00-backup-14-before-alttab-fix/` (manifests `14 -> 15`, `wiki/host-stack.md`):
-  - `Data\NVSE\Plugins\nvse_stewie_tweaks.ini`: `bNoAltTabPause = 1`, `bNoPipboyOnAltTab = 1`, `[No Alt-Tab Pause]`
-    `bMuteSounds = 0`.
-  - `Data\NVSE\Plugins\OneTweak.ini`: `Background=2` (normal priority; `BorderlessWindow=true` and `Active=true` were
-    already enabled).
-- Verify on next boot that Alt+Tabbing keeps FNV running and rendering live without opening the pause menu. Note:
-  `tools/cam-shot.ps1` still requires `-AllowBackground` when capturing while another window has focus.
-
-### 1. FIRST: Install and test NVHR (New Vegas Heap Replacer) — stability first
-- **Why:** 6 crashes on Dec 5-6 (`wiki/engine-facts.md`) were vanilla heap-0 free-list corruption (`0x00aaa60a`), and
-  VaultStage 0.6.2's heap watch caught heap 0 breaking ~150 ms after garrison `PlaceAtMe`. The host stack
-  (`wiki/host-stack.md`) runs on vanilla heaps (`DefaultHeapInitialAllocMB = 500`, no NVHR, no DXVK).
-- **Procedure:**
-  1. Ask host before downloading/installing (`d3dx9_38.dll` + NVHR from Nexus 69779); take a manifest backup with
-     `tools/fnv-manifest.ps1` first.
-  2. **Important VaultStage interaction:** `VaultStage 0.6.2`'s `mem.heap` / `mem.trace` walks vanilla heap 0
-     (`0x00aaa0e0` in `stage/vaultstage/src/plugin.cpp`). NVHR replaces the vanilla heap allocator, so check/disable
-     or guard the vanilla heap-0 walk before booting with NVHR (or confirm safely in `__try` that it cleanly reports
-     "NVHR / heap walk skipped" without stalling or faulting).
-  3. Run a clean before/after stress test (e.g. `hold-exp5` / `hold-exp6` or multi-wave garrison + spawn cycles) and
-     record results in `wiki/host-stack.md`, `wiki/engine-facts.md`, and `wiki/now.md`.
-
-### 2. SECOND: VaultStage upgrades (`stage/vaultstage/`, targeting 0.7.0)
-- **Bulk perception snapshot (`scene.snapshot`):** replace ~150 script evals/tick (`0.35 s` for 9 actors, `6-11 s`
-  outliers) with 1 main-thread C++ read (< 2 ms) returning all high-process actors' pos, heading, health, limb
-  conditions, dead, sneaking, inCombat, combatTarget, currentPackage, and detection records. Cite `ref/fnv_decomp`
-  headers / `build/units.json` offsets and wrap every memory read in `__try`.
-- **60 Hz per-frame head-following subtitles:** upgrade `S-03` (`line.ts`) so `OnMainGameLoop` projects the speaking
-  actor's world head position through the active `NiCamera` directly onto the injected JIP HUD tile (`HUDMainMenu/VSBubble*`)
-  every frame, removing the ~570 ms Tower polling lag. (Host is willing to settle for static placement if in-engine
-  projection proves brittle.)
-
-### 3. THIRD: Finish Perception ("as aware as possible") & NPC Direction
-Full checklist in [`wiki/perception.md`](wiki/perception.md#remaining-gaps-to-make-npcs-as-aware-as-possible):
-1. **NPC-to-NPC overheard Tower speech** (`mind.ts` + `speech.ts`): broadcast Tower-spoken lines to nearby actors'
-   `heard` logs + `heard_speech` cue so NPCs actually hear and react to each other.
-2. **Hits, friendly fire, activity, crippled limbs, corpses:** wire VaultStage's already-emitted `world.hit` into
-   `witness.ts`; add current package/procedure + crippled limbs to `describe.ts`; probe/wire discovering existing
-   corpses (`GetLOS` to a dead body reads `0`).
-3. **Wall/room hearing occlusion & richer scenery** (`witness.ts` + `describe.ts`).
-4. **Vision fixes** (`vision.ts`): off-screen target marker on crowd crops + engine posture anchor, decouple vision
-   from watcher tick, bypass `minGapS` on death, cache base-outfit looks by editor ID.
-5. **Two-tier memory in SQLite:** persistent character-ID episodic + relationship memory alongside short-term
-   `perception-log.ts`.
-6. **NPC Direction Probes 3-7** (`wiki/npc-direction.md`: sandbox/furniture, `Activate`, `Loose*` gestures, `UseWeapon`,
-   `Look`) so aware NPCs can act naturally alongside speaking.
-
-### 4. FOURTH: First Living Mojave vertical slice (`ADR-006`)
-- One hub interior (Prospector Saloon — F10/F11 cutaway camera already proven) running Downtime + Crisis Vote /
-  Faction Shakedown + simple OBS AI Radio DJ sting, then Thorn Rookie Combine, then Exterior Sieges.
+## Next up: Step 4 — First Living Mojave vertical slice (`ADR-006`)
+- One hub interior (Prospector Saloon — F10/F11 cutaway camera already proven) running Downtime (2–3 bound characters with autonomous NPC-to-NPC banter, 60 Hz subtitles, gestures, persistent SQLite memory) + Crisis Vote (`1`/`2`/`3`) / Faction Shakedown + Roman death vote + simple OBS AI Radio DJ sting, then Thorn Rookie Combine, then Exterior Sieges.
 - **Locked ADR-006 rules:**
   - Paying members always return with debuffs, nemesis style.
   - Non-payer deaths = Roman vote (no coin flip; >= 10 votes to live, else permadeath; multiple deaths = one group vote).

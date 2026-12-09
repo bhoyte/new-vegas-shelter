@@ -23,8 +23,10 @@ export const PLAYER = "00000014";
 type Pos = { x: number; y: number; z: number };
 export interface Who { ref: string; name: string | null }
 export interface WorldEntry {
-  n: number; at: number; kind: "said" | "subtitle" | "dying" | "process" | GameKind;
+  n: number; at: number; kind: "said" | "subtitle" | "choice" | "dying" | "process" | GameKind;
   text?: string; voice?: string; emotion?: string; emotionValue?: number; response?: number;
+  /** player.choice (VaultStage 0.8.0): DialogMenu strCurrTopicID selected by the player */
+  topic?: string; dialogState?: number;
   speaker?: Who | null;            // said: who is talking (the dialogue partner); subtitle: the nearest processed actor
   speakerDist?: number | null;     // subtitle: how far that actor is from where the line came from
   target?: Who | null;             // subtitle: whom it's aimed at (usually the player)
@@ -37,7 +39,7 @@ export interface WorldEntry {
 export const GAME_KINDS = ["fire", "hit", "open", "close", "combat", "death", "noise"] as const;
 export type GameKind = typeof GAME_KINDS[number];
 
-const WORLD_EVENTS = new Set(["npc.said", "world.subtitle", "actor.dying", "actor.process", ...GAME_KINDS.map((k) => `world.${k}`)]);
+const WORLD_EVENTS = new Set(["npc.said", "world.subtitle", "player.choice", "actor.dying", "actor.process", ...GAME_KINDS.map((k) => `world.${k}`)]);
 export const isWorldEvent = (ev: unknown) => WORLD_EVENTS.has(String(ev));
 
 export class WorldLog {
@@ -129,6 +131,12 @@ export class WorldLog {
             }
           }
         }
+      } else if (e.ev === "player.choice") {
+        w.kind = "choice";
+        w.topic = String(e.topic ?? "");
+        w.dialogState = Number(e.state);
+        w.speaker = { ref: PLAYER, name: "the player" };
+        w.target = await this.who(e.speaker);
       } else if (e.ev === "actor.dying") {
         w.kind = "dying";
         w.actor = await this.who(e.form_id);
@@ -141,7 +149,7 @@ export class WorldLog {
     return w;
   }
 
-  recent(limit = 30, kinds: WorldEntry["kind"][] = ["said", "subtitle", "dying"]): WorldEntry[] {
+  recent(limit = 30, kinds: WorldEntry["kind"][] = ["said", "subtitle", "choice", "dying"]): WorldEntry[] {
     return this.entries.filter((w) => kinds.includes(w.kind)).slice(-limit);
   }
 }
@@ -157,6 +165,7 @@ export function line(w: WorldEntry): string {
     const by = w.speaker ? `${nm(w.speaker)}${w.speakerDist !== null && w.speakerDist !== undefined && w.speakerDist > 200 ? ` (nearest, ${w.speakerDist} from the sound)` : ""}` : "someone";
     return `${t} ${by}, overheard${w.target && w.target.ref !== PLAYER ? ` (to ${nm(w.target)})` : ""}: "${w.text}"`;
   }
+  if (w.kind === "choice") return `${t} the player chose topic "${w.topic ?? ""}" talking to ${nm(w.target)}`;
   if (w.kind === "dying") return `${t} ${nm(w.actor)} is dying`;
   const at = w.pos ? ` at ${Math.round(w.pos.x)}, ${Math.round(w.pos.y)}, ${Math.round(w.pos.z)}` : "";
   if (w.kind === "fire") return `${t} ${nm(w.actor)} fired${w.other ? ` a ${nm(w.other)}` : ""}${at}`;

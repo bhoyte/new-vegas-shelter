@@ -8,10 +8,13 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <queue>
 #include <string>
 
 #include "bridge.h"
@@ -273,6 +276,7 @@ void ListenGameEvents() {
 bool EvalElement(const std::string& expr, Element& r, bool* ok, std::string& err);  // below
 int SehReadForm(const void* form, unsigned* id, int* type);                         // below
 void TickFollowedLines();                                                           // below (0.7.0)
+void PollDialogChoice();                                                            // below (0.8.0)
 
 // ---- 0.6.2 heap watch (2026-12-06; host: "Do what you need to with vaultstage") ----
 // Six crashes on 2026-12-06 were the main heap's allocator (top frame 0x00aaa60a, AbstractHeap code) tripping over
@@ -465,6 +469,7 @@ void OnMainGameLoop() {
   ScanNoises();
   DrainWorld();
   TickFollowedLines();
+  PollDialogChoice();
   // Watched keys (input.watch): report a press (up -> down) while the game is the front window. Win32 only, no game memory.
   {
     static std::map<int, bool> down;
@@ -993,6 +998,570 @@ bool ClearLine(const std::string& tile, bool hasHidden, bool hidden, std::string
   return true;
 }
 
+// ---- 0.8.0: Item 8 — NavMesh cover bits, side-effect-free A* pathing, CombatCoverMap, DialogMenu choices ----
+struct NiPt3Val { float x, y, z; };
+struct RawNavVert { float x, y, z; };
+struct RawNavTri { unsigned short v[3]; unsigned short nbr[3]; unsigned int flags; };
+static_assert(sizeof(RawNavVert) == 12, "NavMeshVertex size");
+static_assert(sizeof(RawNavTri) == 16, "NavMeshTriangle size");
+
+struct RawNavSlice {
+  const RawNavVert* verts;
+  unsigned nVerts;
+  const RawNavTri* tris;
+  unsigned nTris;
+};
+
+using TESGetCellFn = const char*(__thiscall*)(const char* tes, NiPt3Val pt);
+using GetCombatCtrlFn = const char*(__thiscall*)(const char* actor);
+using GetCombatProcTypeFn = int(__thiscall*)(const void* proc);
+
+// Look up actor position + parent cell from ProcessLists high band by FormID (SEH-safe, no C++ dtors).
+int SehFindActorPosCell(unsigned actorId, float* ox, float* oy, float* oz, const char** outCell) {
+  *outCell = nullptr;
+  __try {
+    const char* pl = (const char*)(uintptr_t)kProcessLists;
+    const char* const* base = *(const char* const* const*)(pl + kPL_Base);
+    const unsigned max = *(const unsigned short*)(pl + kPL_Max);
+    const unsigned head = *(const unsigned*)(pl + kPL_HeadHigh), tail = *(const unsigned*)(pl + kPL_TailHigh);
+    if (!base) return 0;
+    for (unsigned i = head; i <= tail && i < max; i++) {
+      const char* a = base[i];
+      if (!a) continue;
+      if (*(const unsigned*)(a + kTESForm_FormID) == actorId) {
+        const float* p = (const float*)(a + kTESObjectREFR_Pos);
+        *ox = p[0]; *oy = p[1]; *oz = p[2];
+        *outCell = *(const char* const*)(a + kTESObjectREFR_ParentCell);
+        return 0;
+      }
+    }
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+
+// Collect unique NavMesh slices from candidate cells (interior cell, GetCellForPoint probes, and optional actor cell).
+// Pure SEH: raw pointers + POD counts only.
+int SehCollectNavMeshes(const char* extraCell, const NiPt3Val* probes, int nProbes,
+                        RawNavSlice* outSlices, int cap, int* nOut) {
+  *nOut = 0;
+  __try {
+    const char* cells[24];
+    int nCells = 0;
+    auto addCell = [&](const char* c) {
+      if (!c || nCells >= 24) return;
+      if (*(const unsigned char*)(c + kTESForm_FormType) != kFormType_Cell) return;
+      for (int i = 0; i < nCells; i++) if (cells[i] == c) return;
+      cells[nCells++] = c;
+    };
+    addCell(extraCell);
+    const char* tes = *(const char* const*)(uintptr_t)kAddr_TES;
+    if (tes) {
+      const char* ic = *(const char* const*)(tes + kTES_InteriorCell);
+      if (ic) {
+        addCell(ic);
+      } else {
+        auto getCell = (TESGetCellFn)(uintptr_t)kFn_TES_GetCellForPoint;
+        for (int i = 0; i < nProbes; i++) addCell(getCell(tes, probes[i]));
+      }
+    }
+    // Also include high-process actors' cells when in exterior so nearby loaded cells are never missed
+    if (nCells < 16) {
+      const char* pl = (const char*)(uintptr_t)kProcessLists;
+      const char* const* base = *(const char* const* const*)(pl + kPL_Base);
+      const unsigned max = *(const unsigned short*)(pl + kPL_Max);
+      const unsigned head = *(const unsigned*)(pl + kPL_HeadHigh), tail = *(const unsigned*)(pl + kPL_TailHigh);
+      if (base) {
+        for (unsigned i = head; i <= tail && i < max && nCells < 24; i++) {
+          const char* a = base[i];
+          if (a) addCell(*(const char* const*)(a + kTESObjectREFR_ParentCell));
+        }
+      }
+    }
+
+    const char* seenMesh[32];
+    int nSeen = 0;
+    for (int ci = 0; ci < nCells && *nOut < cap; ci++) {
+      const char* arr = *(const char* const*)(cells[ci] + kCell_NavMeshes);
+      if (!arr) continue;
+      const char* const* buf = *(const char* const* const*)(arr + kArr_Buf);
+      unsigned sz = *(const unsigned*)(arr + kArr_Size);
+      if (!buf || sz == 0 || sz > 64) continue;
+      for (unsigned mi = 0; mi < sz && *nOut < cap; mi++) {
+        const char* nm = buf[mi];
+        if (!nm) continue;
+        bool dup = false;
+        for (int k = 0; k < nSeen; k++) if (seenMesh[k] == nm) { dup = true; break; }
+        if (dup) continue;
+        if (nSeen < 32) seenMesh[nSeen++] = nm;
+        const RawNavVert* vb = *(const RawNavVert* const*)(nm + kNavMesh_Vertices + kArr_Buf);
+        unsigned vsz = *(const unsigned*)(nm + kNavMesh_Vertices + kArr_Size);
+        const RawNavTri* tb = *(const RawNavTri* const*)(nm + kNavMesh_Triangles + kArr_Buf);
+        unsigned tsz = *(const unsigned*)(nm + kNavMesh_Triangles + kArr_Size);
+        if (!vb || !tb || vsz == 0 || tsz == 0 || vsz > 32768 || tsz > 32768) continue;
+        outSlices[(*nOut)++] = {vb, vsz, tb, tsz};
+      }
+    }
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+
+int SehCopyNavData(const RawNavSlice& s, RawNavVert* dstV, RawNavTri* dstT) {
+  __try {
+    memcpy(dstV, s.verts, s.nVerts * sizeof(RawNavVert));
+    memcpy(dstT, s.tris, s.nTris * sizeof(RawNavTri));
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+
+struct CopiedMesh {
+  std::vector<RawNavVert> verts;
+  std::vector<RawNavTri> tris;
+};
+
+bool CopyNavMeshes(const char* extraCell, const NiPt3Val* probes, int nProbes,
+                   std::vector<CopiedMesh>& out, std::string& err) {
+  RawNavSlice slices[24];
+  int nSlices = 0;
+  if (int ex = SehCollectNavMeshes(extraCell, probes, nProbes, slices, 24, &nSlices)) {
+    err = "exception " + Hex(ex) + " reading navmeshes";
+    return false;
+  }
+  out.reserve(nSlices);
+  for (int i = 0; i < nSlices; i++) {
+    CopiedMesh cm;
+    cm.verts.resize(slices[i].nVerts);
+    cm.tris.resize(slices[i].nTris);
+    if (int ex = SehCopyNavData(slices[i], cm.verts.data(), cm.tris.data())) {
+      err = "exception " + Hex(ex) + " copying navmesh";
+      return false;
+    }
+    out.push_back(std::move(cm));
+  }
+  return true;
+}
+
+bool PointInTri2D(float px, float py, const RawNavVert& a, const RawNavVert& b, const RawNavVert& c) {
+  auto sgn = [](float x1, float y1, float x2, float y2, float x3, float y3) {
+    return (x1 - x3) * (y2 - y3) - (x2 - x3) * (y1 - y3);
+  };
+  float d1 = sgn(px, py, a.x, a.y, b.x, b.y);
+  float d2 = sgn(px, py, b.x, b.y, c.x, c.y);
+  float d3 = sgn(px, py, c.x, c.y, a.x, a.y);
+  bool hasNeg = (d1 < -1e-3f) || (d2 < -1e-3f) || (d3 < -1e-3f);
+  bool hasPos = (d1 > 1e-3f) || (d2 > 1e-3f) || (d3 > 1e-3f);
+  return !(hasNeg && hasPos);
+}
+
+bool ReadNavCover(const vs::NavCoverSpec& spec, vs::NavCoverResult& out, std::string& err) {
+  float qx = spec.x, qy = spec.y, qz = spec.z;
+  const char* actorCell = nullptr;
+  if (spec.actorId) {
+    if (int ex = SehFindActorPosCell(spec.actorId, &qx, &qy, &qz, &actorCell)) {
+      err = "exception " + Hex(ex) + " finding actor";
+      return false;
+    }
+    if (!actorCell) { err = "actor not found in high process"; return false; }
+  }
+  NiPt3Val probes[5] = {
+    {qx, qy, qz},
+    {qx + spec.radius, qy, qz}, {qx - spec.radius, qy, qz},
+    {qx, qy + spec.radius, qz}, {qx, qy - spec.radius, qz},
+  };
+  std::vector<CopiedMesh> meshes;
+  if (!CopyNavMeshes(actorCell, probes, 5, meshes, err)) return false;
+  out.navmeshesChecked = (int)meshes.size();
+
+  float bestCurDist = 1e9f;
+  std::vector<vs::NavCoverSpot> spots;
+  const float r2 = spec.radius * spec.radius;
+
+  for (const auto& m : meshes) {
+    const unsigned nv = (unsigned)m.verts.size();
+    for (unsigned ti = 0; ti < m.tris.size(); ti++) {
+      const RawNavTri& t = m.tris[ti];
+      if (t.v[0] >= nv || t.v[1] >= nv || t.v[2] >= nv) continue;
+      const RawNavVert& a = m.verts[t.v[0]];
+      const RawNavVert& b = m.verts[t.v[1]];
+      const RawNavVert& c = m.verts[t.v[2]];
+      float cx = (a.x + b.x + c.x) / 3.f, cy = (a.y + b.y + c.y) / 3.f, cz = (a.z + b.z + c.z) / 3.f;
+      float dx = cx - qx, dy = cy - qy, dz = cz - qz;
+      float d2 = dx * dx + dy * dy;
+
+      if (PointInTri2D(qx, qy, a, b, c) && std::fabs(dz) < 180.f && std::fabs(dz) < bestCurDist) {
+        bestCurDist = std::fabs(dz);
+        out.onNavMesh = true;
+        out.triIndex = (int)ti;
+        out.flags = t.flags;
+        out.coverBits = t.flags & kNavTri_CoverMask;
+        out.water = (t.flags & kNavTri_Water) != 0;
+        out.preferred = (t.flags & kNavTri_Preferred) != 0;
+        out.noLarge = (t.flags & kNavTri_NoLarge) != 0;
+      }
+
+      unsigned cbits = t.flags & kNavTri_CoverMask;
+      if (!cbits || d2 > r2 || std::fabs(dz) > 350.f) continue;
+
+      // Compute outward normal of the first open (cover) edge so Tower knows which way the cover faces
+      float nx = 0.f, ny = 0.f;
+      const RawNavVert* vs[3] = {&a, &b, &c};
+      for (int e = 0; e < 3; e++) {
+        if (t.nbr[e] == 0xFFFF) {
+          const RawNavVert* p0 = vs[e];
+          const RawNavVert* p1 = vs[(e + 1) % 3];
+          const RawNavVert* opp = vs[(e + 2) % 3];
+          float ex = p1->x - p0->x, ey = p1->y - p0->y;
+          float len = std::sqrt(ex * ex + ey * ey);
+          if (len > 1e-3f) {
+            float tx = -ey / len, ty = ex / len;
+            // Ensure normal points outward (away from opposite vertex)
+            float mx = 0.5f * (p0->x + p1->x), my = 0.5f * (p0->y + p1->y);
+            if (tx * (opp->x - mx) + ty * (opp->y - my) > 0.f) { tx = -tx; ty = -ty; }
+            nx = tx; ny = ty;
+            break;
+          }
+        }
+      }
+      vs::NavCoverSpot sp;
+      sp.x = cx; sp.y = cy; sp.z = cz;
+      sp.dist = std::sqrt(d2 + dz * dz);
+      sp.flags = t.flags;
+      sp.coverBits = cbits;
+      sp.edgeDirX = nx; sp.edgeDirY = ny;
+      if (spec.hasThreat && (nx != 0.f || ny != 0.f)) {
+        float tx = spec.threatX - cx, ty = spec.threatY - cy;
+        float tl = std::sqrt(tx * tx + ty * ty);
+        if (tl > 1e-3f) sp.facesThreat = ((nx * tx + ny * ty) / tl) > 0.35f;
+      }
+      spots.push_back(sp);
+    }
+  }
+  std::sort(spots.begin(), spots.end(), [&](const vs::NavCoverSpot& a, const vs::NavCoverSpot& b) {
+    if (spec.hasThreat && a.facesThreat != b.facesThreat) return a.facesThreat > b.facesThreat;
+    return a.dist < b.dist;
+  });
+  // De-cluster nearby cover triangles (keep spots at least 96 units apart so results show distinct cover positions)
+  for (const auto& s : spots) {
+    if ((int)out.spots.size() >= spec.maxSpots) break;
+    bool tooClose = false;
+    for (const auto& kept : out.spots) {
+      float dx = s.x - kept.x, dy = s.y - kept.y, dz = s.z - kept.z;
+      if (dx * dx + dy * dy + dz * dz < 96.f * 96.f) { tooClose = true; break; }
+    }
+    if (!tooClose) out.spots.push_back(s);
+  }
+  return true;
+}
+
+// Side-effect-free A* pathing over live loaded NavMesh triangles (no actor movement, no AI task threads).
+bool ComputeNavPath(const vs::NavPathSpec& spec, vs::NavPathResult& out, std::string& err) {
+  NiPt3Val probes[3] = {
+    {spec.fromX, spec.fromY, spec.fromZ},
+    {spec.toX, spec.toY, spec.toZ},
+    {0.5f * (spec.fromX + spec.toX), 0.5f * (spec.fromY + spec.toY), 0.5f * (spec.fromZ + spec.toZ)},
+  };
+  std::vector<CopiedMesh> meshes;
+  if (!CopyNavMeshes(nullptr, probes, 3, meshes, err)) return false;
+  out.navmeshesUsed = (int)meshes.size();
+  if (meshes.empty()) { out.reachable = false; out.reason = "no loaded navmeshes"; return true; }
+
+  struct Node {
+    float x, y, z;
+    unsigned flags;
+    int meshIdx;
+    int nbr[4];  // 3 native edges + 1 optional cross-mesh stitched portal
+    int nNbr;
+  };
+  std::vector<Node> nodes;
+  std::vector<int> meshBase(meshes.size(), 0);
+  for (size_t mi = 0; mi < meshes.size(); mi++) {
+    meshBase[mi] = (int)nodes.size();
+    const auto& m = meshes[mi];
+    const unsigned nv = (unsigned)m.verts.size();
+    for (unsigned ti = 0; ti < m.tris.size(); ti++) {
+      const RawNavTri& t = m.tris[ti];
+      Node nd{};
+      nd.meshIdx = (int)mi;
+      nd.flags = t.flags;
+      nd.nNbr = 0;
+      if (t.v[0] < nv && t.v[1] < nv && t.v[2] < nv) {
+        const auto& a = m.verts[t.v[0]];
+        const auto& b = m.verts[t.v[1]];
+        const auto& c = m.verts[t.v[2]];
+        nd.x = (a.x + b.x + c.x) / 3.f;
+        nd.y = (a.y + b.y + c.y) / 3.f;
+        nd.z = (a.z + b.z + c.z) / 3.f;
+      }
+      nodes.push_back(nd);
+    }
+  }
+  const int N = (int)nodes.size();
+  if (N == 0) { out.reachable = false; out.reason = "empty navmesh"; return true; }
+
+  // Native within-mesh triangle edges + collect boundary/portal triangles for cross-mesh stitching
+  std::vector<int> portalTris;
+  for (size_t mi = 0; mi < meshes.size(); mi++) {
+    const auto& m = meshes[mi];
+    int base = meshBase[mi];
+    for (unsigned ti = 0; ti < m.tris.size(); ti++) {
+      const RawNavTri& t = m.tris[ti];
+      Node& nd = nodes[base + ti];
+      bool hasPortal = false;
+      for (int e = 0; e < 3; e++) {
+        if ((t.flags & (1u << e)) != 0) { hasPortal = true; continue; }
+        if (t.nbr[e] != 0xFFFF && t.nbr[e] < m.tris.size() && nd.nNbr < 4) {
+          nd.nbr[nd.nNbr++] = base + t.nbr[e];
+        }
+      }
+      if (hasPortal && meshes.size() > 1) portalTris.push_back(base + ti);
+    }
+  }
+  // Stitch cross-mesh boundary portal triangles within 140 units of each other across different NavMeshes
+  if (portalTris.size() > 1 && portalTris.size() < 4096) {
+    for (size_t i = 0; i < portalTris.size(); i++) {
+      Node& a = nodes[portalTris[i]];
+      if (a.nNbr >= 4) continue;
+      int best = -1; float bestD2 = 140.f * 140.f;
+      for (size_t j = 0; j < portalTris.size(); j++) {
+        if (i == j) continue;
+        Node& b = nodes[portalTris[j]];
+        if (a.meshIdx == b.meshIdx) continue;
+        float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+        if (std::fabs(dz) > 96.f) continue;
+        float d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; best = portalTris[j]; }
+      }
+      if (best >= 0) a.nbr[a.nNbr++] = best;
+    }
+  }
+
+  auto findNode = [&](float px, float py, float pz) -> int {
+    int inside = -1; float bestInsideZ = 1e9f;
+    int closest = -1; float bestNearD2 = 300.f * 300.f;
+    for (size_t mi = 0; mi < meshes.size(); mi++) {
+      const auto& m = meshes[mi];
+      const unsigned nv = (unsigned)m.verts.size();
+      int base = meshBase[mi];
+      for (unsigned ti = 0; ti < m.tris.size(); ti++) {
+        const RawNavTri& t = m.tris[ti];
+        if (t.v[0] >= nv || t.v[1] >= nv || t.v[2] >= nv) continue;
+        const Node& nd = nodes[base + ti];
+        float dx = nd.x - px, dy = nd.y - py, dz = nd.z - pz;
+        float d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 < bestNearD2) { bestNearD2 = d2; closest = base + (int)ti; }
+        if (PointInTri2D(px, py, m.verts[t.v[0]], m.verts[t.v[1]], m.verts[t.v[2]]) && std::fabs(dz) < 180.f) {
+          if (std::fabs(dz) < bestInsideZ) { bestInsideZ = std::fabs(dz); inside = base + (int)ti; }
+        }
+      }
+    }
+    return inside >= 0 ? inside : closest;
+  };
+
+  int sIdx = findNode(spec.fromX, spec.fromY, spec.fromZ);
+  int gIdx = findNode(spec.toX, spec.toY, spec.toZ);
+  if (sIdx < 0) { out.reachable = false; out.reason = "start not near navmesh"; return true; }
+  if (gIdx < 0) { out.reachable = false; out.reason = "goal not near navmesh"; return true; }
+  if (sIdx == gIdx) {
+    float dx = spec.toX - spec.fromX, dy = spec.toY - spec.fromY, dz = spec.toZ - spec.fromZ;
+    out.reachable = true; out.reason = "same_triangle"; out.dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+    out.hops = 0; out.waterCrossed = (nodes[sIdx].flags & kNavTri_Water) != 0;
+    out.waypoints = {{spec.fromX, spec.fromY, spec.fromZ}, {spec.toX, spec.toY, spec.toZ}};
+    return true;
+  }
+
+  auto heur = [&](int i) {
+    float dx = nodes[i].x - nodes[gIdx].x, dy = nodes[i].y - nodes[gIdx].y, dz = nodes[i].z - nodes[gIdx].z;
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+  };
+  std::vector<float> gScore(N, 1e30f);
+  std::vector<int> parent(N, -1);
+  std::vector<unsigned char> closed(N, 0);
+  using PQItem = std::pair<float, int>;
+  std::priority_queue<PQItem, std::vector<PQItem>, std::greater<PQItem>> pq;
+  gScore[sIdx] = 0.f;
+  pq.push({heur(sIdx), sIdx});
+
+  int expanded = 0;
+  bool found = false;
+  while (!pq.empty() && expanded < spec.maxNodes) {
+    int u = pq.top().second;
+    pq.pop();
+    if (closed[u]) continue;
+    closed[u] = 1;
+    expanded++;
+    if (u == gIdx) { found = true; break; }
+    const Node& nu = nodes[u];
+    for (int k = 0; k < nu.nNbr; k++) {
+      int v = nu.nbr[k];
+      if (closed[v]) continue;
+      const Node& nv = nodes[v];
+      float dx = nv.x - nu.x, dy = nv.y - nu.y, dz = nv.z - nu.z;
+      float step = std::sqrt(dx * dx + dy * dy + dz * dz);
+      if (nv.flags & kNavTri_Water) step *= 1.5f;
+      float ng = gScore[u] + step;
+      if (ng < gScore[v]) {
+        gScore[v] = ng;
+        parent[v] = u;
+        pq.push({ng + heur(v), v});
+      }
+    }
+  }
+  if (!found) {
+    out.reachable = false;
+    out.reason = expanded >= spec.maxNodes ? "max_nodes_exceeded" : "disconnected";
+    return true;
+  }
+  std::vector<int> chain;
+  for (int cur = gIdx; cur >= 0; cur = parent[cur]) chain.push_back(cur);
+  std::reverse(chain.begin(), chain.end());
+  out.reachable = true;
+  out.reason = "ok";
+  out.hops = (int)chain.size() - 1;
+  float totalDist = 0.f;
+  for (size_t i = 0; i < chain.size(); i++) {
+    if (nodes[chain[i]].flags & kNavTri_Water) out.waterCrossed = true;
+    if (i > 0) {
+      const Node& a = nodes[chain[i - 1]];
+      const Node& b = nodes[chain[i]];
+      totalDist += std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) + (b.z - a.z) * (b.z - a.z));
+    }
+  }
+  out.dist = totalDist;
+  // Subsample to at most 16 waypoints including start and end
+  out.waypoints.push_back({spec.fromX, spec.fromY, spec.fromZ});
+  size_t stride = chain.size() > 14 ? chain.size() / 14 : 1;
+  for (size_t i = stride; i + 1 < chain.size(); i += stride) {
+    const Node& nd = nodes[chain[i]];
+    out.waypoints.push_back({nd.x, nd.y, nd.z});
+  }
+  out.waypoints.push_back({spec.toX, spec.toY, spec.toZ});
+  return true;
+}
+
+struct RawCombatCoverActor {
+  unsigned formId;
+  int procType;
+  int coverState;
+  int hasCoverPos;
+  float coverX, coverY, coverZ;
+  float fireX, fireY, fireZ;
+};
+
+int SehReadCombatCover(int* reservedCount, RawCombatCoverActor* out, int cap, int* nOut) {
+  *reservedCount = 0;
+  *nOut = 0;
+  __try {
+    const char* cm = *(const char* const*)(uintptr_t)kAddr_CombatManager;
+    if (cm) {
+      const char* cmap = *(const char* const*)(cm + kCombatMgr_CoverMap);
+      if (cmap) *reservedCount = (int)(*(const unsigned*)(cmap + kNiTMap_Count));
+    }
+    const char* pl = (const char*)(uintptr_t)kProcessLists;
+    const char* const* base = *(const char* const* const*)(pl + kPL_Base);
+    const unsigned max = *(const unsigned short*)(pl + kPL_Max);
+    const unsigned head = *(const unsigned*)(pl + kPL_HeadHigh), tail = *(const unsigned*)(pl + kPL_TailHigh);
+    if (!base) return 0;
+    auto getCtrl = (GetCombatCtrlFn)(uintptr_t)kFn_Actor_GetCombatController;
+    for (unsigned i = head; i <= tail && i < max && *nOut < cap; i++) {
+      const char* a = base[i];
+      if (!a) continue;
+      unsigned char ft = *(const unsigned char*)(a + kTESForm_FormType);
+      if (ft != kFormType_ActorRef && ft != kFormType_CreatureRef) continue;
+      if (!*(const unsigned char*)(a + kActor_InCombat)) continue;
+      const char* ctrl = getCtrl(a);
+      if (!ctrl) continue;
+      const char* proc = *(const char* const*)(ctrl + kCombatCtrl_CurProc);
+      if (!proc) continue;
+      void* const* vtbl = *(void* const* const*)proc;
+      if (!vtbl) continue;
+      auto getType = (GetCombatProcTypeFn)vtbl[kCombatProc_VtblGetType];
+      int ptype = getType(proc);
+      RawCombatCoverActor& r = out[(*nOut)++];
+      memset(&r, 0, sizeof r);
+      r.formId = *(const unsigned*)(a + kTESForm_FormID);
+      r.procType = ptype;
+      r.coverState = -1;
+      if (ptype == 7) {  // CombatProcedure::BE_IN_COVER
+        r.coverState = *(const int*)(proc + kBeInCover_State);
+        r.hasCoverPos = 1;
+        const float* cp = (const float*)(proc + kBeInCover_CoverPos);
+        const float* fp = (const float*)(proc + kBeInCover_FirePos);
+        r.coverX = cp[0]; r.coverY = cp[1]; r.coverZ = cp[2];
+        r.fireX = fp[0]; r.fireY = fp[1]; r.fireZ = fp[2];
+      }
+    }
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+
+bool ReadCombatCover(vs::CombatCoverResult& out, std::string& err) {
+  RawCombatCoverActor buf[64];
+  int n = 0;
+  if (int ex = SehReadCombatCover(&out.reservedCount, buf, 64, &n)) {
+    err = "exception " + Hex(ex) + " reading combat.cover";
+    return false;
+  }
+  for (int i = 0; i < n; i++) {
+    vs::CombatCoverActor a;
+    a.formId = buf[i].formId; a.procType = buf[i].procType; a.coverState = buf[i].coverState;
+    a.hasCoverPos = buf[i].hasCoverPos != 0;
+    a.coverX = buf[i].coverX; a.coverY = buf[i].coverY; a.coverZ = buf[i].coverZ;
+    a.fireX = buf[i].fireX; a.fireY = buf[i].fireY; a.fireZ = buf[i].fireZ;
+    out.actors.push_back(a);
+  }
+  return true;
+}
+
+// Live DialogMenu player-choice observer (read-only in OnMainGameLoop; zero hooks).
+int SehReadDialogChoice(int* isOpen, unsigned* speakerId, int* dlgState, char* topicOut, size_t cap) {
+  *isOpen = 0; *speakerId = 0; *dlgState = -1;
+  if (cap) topicOut[0] = '\0';
+  __try {
+    void** arr = *(void***)(uintptr_t)kAddr_TileMenuArray;
+    if (!arr) return 0;
+    const char* tm = (const char*)arr[kDialogMenuIdx];
+    if (!tm) return 0;
+    const char* dm = *(const char* const*)(tm + kTileMenu_Menu);
+    if (!dm) return 0;
+    *isOpen = 1;
+    *dlgState = *(const int*)(dm + kDialog_State);
+    const char* spk = *(const char* const*)(dm + kDialog_Speaker);
+    if (spk) *speakerId = *(const unsigned*)(spk + kTESForm_FormID);
+    const char* src = dm + kDialog_CurrTopicID;
+    size_t k = 0;
+    for (; k + 1 < cap && k < 127 && src[k] != '\0'; k++) topicOut[k] = src[k];
+    if (cap) topicOut[k] = '\0';
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+
+void PollDialogChoice() {
+  static std::string lastTopic;
+  static unsigned lastSpeaker = 0;
+  static bool warned = false;
+  int isOpen = 0, dlgState = -1;
+  unsigned spk = 0;
+  char topic[128] = {};
+  if (int ex = SehReadDialogChoice(&isOpen, &spk, &dlgState, topic, sizeof topic)) {
+    if (!warned) { warned = true; g_bridge.log("DialogMenu observer EXCEPTION " + Hex(ex) + " (reported once)"); }
+    return;
+  }
+  if (!isOpen) {
+    lastTopic.clear();
+    lastSpeaker = 0;
+    return;
+  }
+  std::string cur(topic);
+  if (!cur.empty() && (cur != lastTopic || spk != lastSpeaker)) {
+    lastTopic = cur;
+    lastSpeaker = spk;
+    char hex[16];
+    snprintf(hex, sizeof hex, "%08X", spk);
+    g_bridge.pushEvent(g_stage->event("player.choice",
+        "\"speaker\":\"" + std::string(hex) + "\",\"topic\":" + json::quote(cur) +
+        ",\"state\":" + std::to_string(dlgState)));
+  }
+}
+
 std::vector<std::string> ListPlugins(const std::wstring& pluginDir) {
   std::vector<std::string> out;
   WIN32_FIND_DATAW fd;
@@ -1011,7 +1580,7 @@ extern "C" {
 bool NVSEPlugin_Query(const NVSEInterface* nvse, PluginInfo* info) {
   info->infoVersion = PluginInfo::kInfoVersion;
   info->name = "VaultStage";
-  info->version = 10;  // 0.7.1
+  info->version = 11;  // 0.8.0
   if (nvse->isEditor) return false;  // game only
   if (nvse->runtimeVersion != RUNTIME_VERSION_1_4_0_525) return false;  // the decomp's and our pinned exe
   if (nvse->isNogore) return false;
@@ -1046,6 +1615,9 @@ bool NVSEPlugin_Load(const NVSEInterface* nvse) {
   g_stage->scripts.snapshot = ReadSceneSnapshot;
   g_stage->scripts.lineFollow = FollowLine;
   g_stage->scripts.lineClear = ClearLine;
+  g_stage->scripts.navCover = ReadNavCover;
+  g_stage->scripts.navPath = ComputeNavPath;
+  g_stage->scripts.combatCover = ReadCombatCover;
   g_bridge.setTick(OnIoTick);
   if (!g_bridge.start(pluginDir + L"VaultStage\\")) return false;
   g_bridge.log(std::string("script.run ") + (g_console ? "on (console v" + std::to_string(g_console->version) + ")" : "OFF") +

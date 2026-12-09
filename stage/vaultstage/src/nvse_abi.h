@@ -257,4 +257,52 @@ constexpr unsigned kTileVal_X = 0x0FA1;
 constexpr unsigned kTileVal_Y = 0x0FA2;
 constexpr unsigned kTileVal_Visible = 0x0FA3;
 
+// ---- 0.8.0: Item 8 — NavMesh cover & A* pathing, CombatCoverMap, DialogMenu player choices (2026-12-08) -----
+// All offsets dual-cited from ref/fnv_decomp (include/*.h, build/units.json) and ref/xNVSE (nvse/nvse/*.h).
+// TES singleton & loaded cells (fnv_decomp units.json:906 g_TES=0x011DEA10, TES.h:79 pInteriorCell=+0x34,
+// units.json:37077 TES_GetCellForPoint=0x004519D0; xNVSE GameForms.h:69 kFormType_TESObjectCELL=0x39,
+// GameForms.h:3589 STATIC_ASSERT(offsetof(TESObjectCELL, navmeshes) == 0x64)):
+constexpr unsigned kAddr_TES = 0x011DEA10;                     // TES** g_TES
+constexpr unsigned kTES_InteriorCell = 0x34;                   // TESObjectCELL* pInteriorCell
+constexpr unsigned kFn_TES_GetCellForPoint = 0x004519D0;       // TESObjectCELL* __thiscall(NiPoint3 pt)
+constexpr unsigned char kFormType_Cell = 0x39;                 // TESObjectCELL (57)
+constexpr unsigned kCell_NavMeshes = 0x64;                     // BSSimpleArray<NavMesh*, 1024>*
+
+// BSSimpleArray<T> (fnv_decomp BSSimpleArray.h:20-22: vtable +0x00, pBuffer +0x04, iSize +0x08, capacity +0x0C):
+constexpr unsigned kArr_Buf = 0x04;
+constexpr unsigned kArr_Size = 0x08;
+
+// NavMesh (fnv_decomp NavMesh.h:169-175, size 0x108 matching xNVSE GameForms.h:3711):
+constexpr unsigned kNavMesh_Vertices = 0x28;                   // BSSimpleArray<float[3]> (12 B each)
+constexpr unsigned kNavMesh_Triangles = 0x38;                  // BSSimpleArray<NavMeshTriangle> (16 B each)
+constexpr unsigned kNavMesh_CoverArray = 0x78;                 // BSSimpleArray<uint16_t> cover triangle indices
+// NavMeshTriangle (fnv_decomp NavMeshTriangle.h:13-30, size 0x10, no vtable):
+//   +0x00 uint16_t Vertices[3], +0x06 uint16_t Triangles[3], +0x0C uint32_t TriangleFlags
+constexpr unsigned kNavTri_CoverMask = 0x0FBE0000;             // NavMeshTriangle::HasFlags 0x00690770
+constexpr unsigned kNavTri_NoLarge = 0x00000010;
+constexpr unsigned kNavTri_Preferred = 0x00000040;
+constexpr unsigned kNavTri_Water = 0x00000200;
+
+// CombatManager & CombatCoverMap (fnv_decomp units.json:49382 g_CombatManager=0x011F1958, CombatManager.h:31
+// pCoverMap=+0x18, NiTMapBase.h:44-46 m_uiCount=+0x0C, units.json:32942 Actor_GetCombatController=0x008A02D0,
+// CombatController.h:84 m_pkCurrentProcedure=+0x84, CombatProcedure.h:59 GetType=vtbl[13],
+// CombatProcedureBeInCover.h:46-49 eState=+0x10, CurrentCoverPosition=+0x18, CurrentFirePosition=+0x24):
+constexpr unsigned kAddr_CombatManager = 0x011F1958;           // CombatManager**
+constexpr unsigned kCombatMgr_CoverMap = 0x18;                 // CombatCoverMap* (NiTMapBase)
+constexpr unsigned kNiTMap_Count = 0x0C;                       // unsigned int m_uiCount
+constexpr unsigned kFn_Actor_GetCombatController = 0x008A02D0; // CombatController* __thiscall()
+constexpr unsigned kCombatCtrl_CurProc = 0x84;                 // CombatProcedure*
+constexpr unsigned kCombatProc_VtblGetType = 13;               // virtual int GetType() (7 == BE_IN_COVER)
+constexpr unsigned kBeInCover_State = 0x10;                    // COVER_STATE eState (0..7)
+constexpr unsigned kBeInCover_CoverPos = 0x18;                 // float[3] CurrentCoverPosition
+constexpr unsigned kBeInCover_FirePos = 0x24;                  // float[3] CurrentFirePosition
+
+// DialogMenu player choice observer (xNVSE GameUI.h:91,98 kMenuType_Dialog=0x3F1 -> idx 8 in g_tileMenuArray,
+// GameTiles.h:296 TileMenu::menu=+0x3C; fnv_decomp DialogMenu.h:47-54):
+constexpr unsigned kDialogMenuIdx = 8;                         // kMenuType_Dialog (1009) - kMenuType_Min (1001)
+constexpr unsigned kTileMenu_Menu = 0x3C;                      // Menu* menu
+constexpr unsigned kDialog_State = 0x28;                       // DialogState eDialogState (3 = ePlaySpeech)
+constexpr unsigned kDialog_Speaker = 0x80;                     // MobileObject* pSpeaker
+constexpr unsigned kDialog_CurrTopicID = 0x84;                 // char strCurrTopicID[128]
+
 }  // namespace nvse

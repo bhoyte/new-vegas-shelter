@@ -42,6 +42,7 @@ export function heardBy(entries: WorldEntry[], ref: string, at: { x: number; y: 
   return entries.filter((w) => {
     if (w.at < sinceMs) return false;
     if (w.kind === "said") return w.speaker?.ref === ref;
+    if (w.kind === "choice") return w.target?.ref === ref;
     if (w.kind === "subtitle") {
       if (w.speaker?.ref === ref || w.target?.ref === ref) return true;
       return !!(at && w.pos && Math.hypot(w.pos.x - at.x, w.pos.y - at.y, w.pos.z - at.z) <= HEAR_RADIUS);
@@ -93,9 +94,30 @@ export async function packet(g: Game, ref: string, o: { world?: WorldLog; minute
   const overheard = allMem.filter((e) => e.kind === "heard_speech").slice(-10).map((e) => memLine(e, false));
   const since = Date.now() - (o.minutes ?? 30) * 60_000;
   const heard = [...(o.world ? heardBy(o.world.entries, id, me?.pos ?? null, since).map(worldLine) : []), ...overheard, ...(o.said?.(id) ?? [])];
+  // Tactical cover awareness when in combat (VaultStage 0.8.0 nav.cover + combat.cover, < 0.5 ms)
+  let coverLine: string | null = null;
+  if (me?.fighting && me.pos && (g.navCover || g.combatCover)) {
+    const tgtPos = me.target ? snapMap?.get(me.target)?.pos : null;
+    const [nc, cc] = await Promise.all([
+      g.navCover ? g.navCover({ actor: id, radius: 600, max: 3, ...(tgtPos && tgtPos[0] !== null && tgtPos[1] !== null ? { threat_x: tgtPos[0]!, threat_y: tgtPos[1]! } : {}) }).catch(() => null) : Promise.resolve(null),
+      g.combatCover ? g.combatCover().catch(() => null) : Promise.resolve(null),
+    ]);
+    const myCov = cc?.ok && cc.data ? cc.data.actors.find((a) => a.form_id.toUpperCase() === id) : null;
+    const bits: string[] = [];
+    if (myCov?.procedure === "be_in_cover" && myCov.cover_state) bits.push(`taking cover (${myCov.cover_state.replace(/_/g, " ")})`);
+    else if (nc?.ok && nc.data) bits.push(nc.data.has_cover ? "at cover" : "in the open");
+    if (nc?.ok && nc.data && nc.data.spots.length) {
+      const s0 = nc.data.spots[0]!;
+      if (s0.pos[0] !== null && s0.pos[1] !== null && s0.pos[2] !== null) {
+        bits.push(`nearest cover ${where(me.pos, { x: s0.pos[0]!, y: s0.pos[1]!, z: s0.pos[2]! })}${s0.faces_threat ? " (facing the threat)" : ""}`);
+      }
+    }
+    if (bits.length) coverLine = `Cover: ${bits.join("; ")}.`;
+  }
   const text = [
     `You: ${me ? actorLine(me) : label(null, id)}.`,
     `Where: ${place ? placeLine(place) : "?"}.`,
+    coverLine,
     (() => { const l = place && o.looks?.place(placeKey(place.cell, place.inside, me?.pos ?? null, place.hour)); return l ? `It looks like: ${l}` : null; })(),
     sees.length ? `You see:\n${sees.map((l) => "  " + l).join("\n")}` : "You see no one.",
     senses.length ? `You sense, without seeing:\n${senses.map((l) => "  " + l).join("\n")}` : null,

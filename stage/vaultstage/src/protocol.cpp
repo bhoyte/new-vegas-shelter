@@ -308,6 +308,124 @@ std::vector<std::string> Stage::onCommand(const std::string& line) {
     out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "line.clear failed" : err, "{\"ok\":true}"));
     return out;
   }
+  if (cmd == "nav.cover") {
+    if (state == "LOADING") { out.push_back(ack(sid, seq, cmd, false, "loading")); return out; }
+    if (!scripts.navCover) { out.push_back(ack(sid, seq, cmd, false, "unsupported")); return out; }
+    NavCoverSpec sp;
+    std::string actorHex = args ? args->getStr("actor") : "";
+    if (!actorHex.empty()) sp.actorId = (unsigned)std::strtoul(actorHex.c_str(), nullptr, 16);
+    sp.x = (float)(args ? args->getNum("x", 0.0) : 0.0);
+    sp.y = (float)(args ? args->getNum("y", 0.0) : 0.0);
+    sp.z = (float)(args ? args->getNum("z", 0.0) : 0.0);
+    sp.radius = (float)(args ? args->getNum("radius", 800.0) : 800.0);
+    if (sp.radius < 64.f) sp.radius = 64.f;
+    if (sp.radius > 4000.f) sp.radius = 4000.f;
+    sp.maxSpots = (int)(args ? args->getNum("max", 8.0) : 8.0);
+    if (sp.maxSpots < 1) sp.maxSpots = 1;
+    if (sp.maxSpots > 24) sp.maxSpots = 24;
+    if (args && args->get("threat_x") && args->get("threat_y")) {
+      sp.hasThreat = true;
+      sp.threatX = (float)args->getNum("threat_x", 0.0);
+      sp.threatY = (float)args->getNum("threat_y", 0.0);
+    }
+    NavCoverResult r;
+    std::string err;
+    double t0 = clock_.sinceBoot();
+    bool ok = scripts.navCover(sp, r, err);
+    long long us = (long long)((clock_.sinceBoot() - t0) * 1e6);
+    auto fnum = [](float f) { return f == f && f < 3e38f && f > -3e38f ? json::num(f) : std::string("null"); };
+    auto uhex = [](unsigned v) { char b[16]; std::snprintf(b, sizeof b, "\"0x%08X\"", v); return std::string(b); };
+    std::string spots = "[";
+    for (size_t i = 0; i < r.spots.size(); i++) {
+      const auto& s = r.spots[i];
+      if (i) spots += ",";
+      spots += "{\"pos\":[" + fnum(s.x) + "," + fnum(s.y) + "," + fnum(s.z) + "],\"dist\":" + fnum(s.dist) +
+               ",\"flags\":" + uhex(s.flags) + ",\"cover_bits\":" + uhex(s.coverBits) +
+               ",\"edge_dir\":[" + fnum(s.edgeDirX) + "," + fnum(s.edgeDirY) + "]" +
+               ",\"faces_threat\":" + (s.facesThreat ? "true" : "false") + "}";
+    }
+    spots += "]";
+    std::string data = "{\"us\":" + std::to_string(us) + ",\"on_navmesh\":" + (r.onNavMesh ? "true" : "false") +
+                       ",\"tri\":" + std::to_string(r.triIndex) + ",\"flags\":" + uhex(r.flags) +
+                       ",\"cover_bits\":" + uhex(r.coverBits) + ",\"has_cover\":" + (r.coverBits ? "true" : "false") +
+                       ",\"water\":" + (r.water ? "true" : "false") + ",\"preferred\":" + (r.preferred ? "true" : "false") +
+                       ",\"no_large\":" + (r.noLarge ? "true" : "false") +
+                       ",\"navmeshes\":" + std::to_string(r.navmeshesChecked) + ",\"spots\":" + spots + "}";
+    out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "nav.cover failed" : err, ok ? data : ""));
+    return out;
+  }
+  if (cmd == "nav.path") {
+    if (state == "LOADING") { out.push_back(ack(sid, seq, cmd, false, "loading")); return out; }
+    if (!scripts.navPath) { out.push_back(ack(sid, seq, cmd, false, "unsupported")); return out; }
+    const json::Value* fv = args ? args->get("from") : nullptr;
+    const json::Value* tv = args ? args->get("to") : nullptr;
+    if (!fv || fv->type != json::Value::Arr || fv->arr.size() < 3 ||
+        !tv || tv->type != json::Value::Arr || tv->arr.size() < 3) {
+      out.push_back(ack(sid, seq, cmd, false, "args.from[3] and args.to[3] required"));
+      return out;
+    }
+    NavPathSpec sp;
+    sp.fromX = (float)fv->arr[0].num; sp.fromY = (float)fv->arr[1].num; sp.fromZ = (float)fv->arr[2].num;
+    sp.toX = (float)tv->arr[0].num; sp.toY = (float)tv->arr[1].num; sp.toZ = (float)tv->arr[2].num;
+    sp.maxNodes = (int)(args ? args->getNum("max_nodes", 4096.0) : 4096.0);
+    if (sp.maxNodes < 64) sp.maxNodes = 64;
+    if (sp.maxNodes > 16384) sp.maxNodes = 16384;
+    NavPathResult r;
+    std::string err;
+    double t0 = clock_.sinceBoot();
+    bool ok = scripts.navPath(sp, r, err);
+    long long us = (long long)((clock_.sinceBoot() - t0) * 1e6);
+    auto fnum = [](float f) { return f == f && f < 3e38f && f > -3e38f ? json::num(f) : std::string("null"); };
+    std::string wps = "[";
+    for (size_t i = 0; i < r.waypoints.size(); i++) {
+      if (i) wps += ",";
+      wps += "[" + fnum(r.waypoints[i].x) + "," + fnum(r.waypoints[i].y) + "," + fnum(r.waypoints[i].z) + "]";
+    }
+    wps += "]";
+    std::string data = "{\"us\":" + std::to_string(us) + ",\"reachable\":" + (r.reachable ? "true" : "false") +
+                       ",\"reason\":" + json::quote(r.reason) + ",\"dist\":" + fnum(r.dist) +
+                       ",\"hops\":" + std::to_string(r.hops) + ",\"water_crossed\":" + (r.waterCrossed ? "true" : "false") +
+                       ",\"navmeshes\":" + std::to_string(r.navmeshesUsed) + ",\"waypoints\":" + wps + "}";
+    out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "nav.path failed" : err, ok ? data : ""));
+    return out;
+  }
+  if (cmd == "combat.cover") {
+    if (state == "LOADING") { out.push_back(ack(sid, seq, cmd, false, "loading")); return out; }
+    if (!scripts.combatCover) { out.push_back(ack(sid, seq, cmd, false, "unsupported")); return out; }
+    CombatCoverResult r;
+    std::string err;
+    double t0 = clock_.sinceBoot();
+    bool ok = scripts.combatCover(r, err);
+    long long us = (long long)((clock_.sinceBoot() - t0) * 1e6);
+    auto hex = [](unsigned id) { char b[16]; std::snprintf(b, sizeof b, "\"%08X\"", id); return std::string(b); };
+    auto fnum = [](float f) { return f == f && f < 3e38f && f > -3e38f ? json::num(f) : std::string("null"); };
+    static const char* kProcNames[] = {"attack_ranged", "attack_melee", "attack_grenade", "attack_low", "evade",
+                                       "switch_weapon", "move_to_location", "be_in_cover", "activate_object",
+                                       "hide_from_target", "search", "use_combat_item"};
+    static const char* kCovNames[] = {"initializing", "waiting_behind_cover", "moving_out", "waiting_out_of_cover",
+                                      "firing_out_of_cover", "moving_in", "moving_in_and_rotate", "holding_ground"};
+    std::string acts = "[";
+    for (size_t i = 0; i < r.actors.size(); i++) {
+      const auto& a = r.actors[i];
+      if (i) acts += ",";
+      std::string pn = (a.procType >= 0 && a.procType < 12) ? kProcNames[a.procType] : "none";
+      acts += "{\"form_id\":" + hex(a.formId) + ",\"proc_type\":" + std::to_string(a.procType) +
+              ",\"procedure\":" + json::quote(pn);
+      if (a.coverState >= 0 && a.coverState < 8) {
+        acts += ",\"cover_state\":" + json::quote(kCovNames[a.coverState]);
+      }
+      if (a.hasCoverPos) {
+        acts += ",\"cover_pos\":[" + fnum(a.coverX) + "," + fnum(a.coverY) + "," + fnum(a.coverZ) + "]" +
+                ",\"fire_pos\":[" + fnum(a.fireX) + "," + fnum(a.fireY) + "," + fnum(a.fireZ) + "]";
+      }
+      acts += "}";
+    }
+    acts += "]";
+    std::string data = "{\"us\":" + std::to_string(us) + ",\"reserved_count\":" + std::to_string(r.reservedCount) +
+                       ",\"actors\":" + acts + "}";
+    out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "combat.cover failed" : err, ok ? data : ""));
+    return out;
+  }
   out.push_back(ack(sid, seq, cmd, false, "unknown_command"));
   return out;
 }

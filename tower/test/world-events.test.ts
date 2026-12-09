@@ -77,3 +77,14 @@ test("world_events tool lists lines in plain text", async () => {
   const r = await tools.call("world_events", {}, { by: "test", scopes: ["host"] } as any);
   assert.match(r.text, /Chet says: "Hey there\."/);
 });
+
+test("world events: player.choice records DialogMenu topic selection", async () => {
+  const w = new WorldLog(fakeGame(), null);
+  assert.ok(isWorldEvent("player.choice"));
+  const ch = await w.onEvent({ ev: "player.choice", speaker: CHET, topic: "GSChetSellSupplies", state: 3 });
+  assert.ok(ch);
+  assert.equal(ch!.kind, "choice");
+  assert.equal(ch!.topic, "GSChetSellSupplies");
+  assert.equal(ch!.target!.name, "Chet");
+  assert.match(line(ch!), /the player chose topic "GSChetSellSupplies" talking to Chet$/);
+});

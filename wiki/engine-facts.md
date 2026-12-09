@@ -531,3 +531,16 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   - `Main_GetWorldSceneGraph = 0x0045C670` -> **`SceneGraph::camera` at `+0xAC`** (NOT `+0xDC`: `NiNode` in FNV PC is `0xAC`, `SceneGraph` is `0xC0`; xNVSE's `#if 0` `NiObjects.h:286` comment was stale FO3) -> `NiCamera::WorldPtToScreenPt3 = 0x00A6FDB0` (Y is bottom-up, so UI Y = `(1 - sy) * uiH - tileH - gap`).
   - Live probe on `VarNCRTrooper`: single `npc_line` call tracked center (`887, 236`), right +100 (`1111, 241`), right +200 (`1370, 249`), left -150 (`634, 229`), up +80 (`929, 78`), behind camera (`vis=0`), and back to center (`944, 238`, `vis=1`) at 60 fps with zero Tower commands.
 - **Watcher speedup:** wiring `scene.snapshot` into `tower/src/awareness.ts` dropped steady-state `perception_watch` cost from **350 ms / 149 game commands (9 actors)** to **46 ms / 1 game command (12 actors, 132 pairs)**.
+
+## 2026-12-08 21:02: VaultStage 0.8.0 Item 8 — NavMesh cover, A\* pathing, CombatCoverMap & DialogMenu (proven live)
+- **Live NavMesh cover (`nav.cover`, 110–153 us across 20–24 loaded navmeshes):**
+  - `g_TES = 0x011DEA10` (`TES::pInteriorCell +0x34`, `TES::GetCellForPoint = 0x004519D0`), `TESObjectCELL` (`formType == 0x39`, `navmeshes +0x64` per `xNVSE GameForms.h:3589` `STATIC_ASSERT`), `NavMesh` (`Vertices +0x28`, `Triangles +0x38`, `CoverArray +0x78`), `NavMeshTriangle` (`0x10` B: `Vertices[3] +0x00`, `Triangles[3] +0x06`, `TriangleFlags +0x0C`, cover mask `0x0FBE0000`).
+  - Live probe around player (`-57164, -15667, 6463`, radius 4000): `on navmesh tri 170`, 7 distinct cover spots found across 24 navmeshes (`0x00040000`, `0x01000000`, `0x01040000`, `0x03800000`, `0x03000000`) with threat-facing edge normal scoring in **153 us**.
+- **Side-effect-free NavMesh A\* (`nav.path`, 762–968 us across 20–23 loaded navmeshes):**
+  - Runs C++ A\* over copied `NavMeshTriangle` adjacency + cross-mesh portal stitching with zero actor movement and zero AI task threads.
+  - Live probes: short move `(300, -300)` -> `reachable in 507 units (3 hops, 4 waypoints, 762 us)`; 1200 SE -> `reachable in 2396 units (14 hops, 15 waypoints, 968 us)`; sky `+5000 Z` -> `unreachable (goal not near navmesh, 760 us)`; disconnected far gecko `00157B3C` -> `unreachable (disconnected, 922 us)`.
+- **Live `CombatCoverMap` & active actor cover (`combat.cover`, 1–3 us):**
+  - `g_CombatManager = 0x011F1958` -> `pCoverMap +0x18` (`NiTMapBase::m_uiCount +0x0C`), `Actor::GetCombatController = 0x008A02D0` -> `m_pkCurrentProcedure +0x84` -> `CombatProcedure::GetType` vtable slot `13` (`7 == BE_IN_COVER`, `CombatProcedureBeInCover`: `eState +0x10`, `CurrentCoverPosition +0x18`, `CurrentFirePosition +0x24`).
+  - Live skirmish (`VarNCRTrooper` vs `VarPowderGangerAll`): reported `attack_ranged` and `attack_melee` in **1–3 us** and surfaced `Cover: in the open.` inside `npc_packet`.
+- **Player dialogue choice observer (`player.choice`):**
+  - Read-only `OnMainGameLoop` check of `g_tileMenuArray[8]` (`kMenuType_Dialog`) -> `TileMenu::menu +0x3C` -> `DialogMenu::eDialogState +0x28`, `pSpeaker +0x80`, `strCurrTopicID +0x84`; zero exceptions in `vaultstage.log` (live dialogue click check next time the player opens dialogue with a town NPC).

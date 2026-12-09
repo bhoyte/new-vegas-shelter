@@ -13,8 +13,9 @@ namespace vs {
 
 constexpr int kProtocol = 3;
 // 0.2.0 script.run/eval; 0.3.0 input.watch -> input.key; 0.4.0 npc.detection;
-// 0.5.0 world events; 0.6.0 game events + noise; 0.6.2 heap watch; 0.7.0 scene.snapshot + 60 Hz line.follow
-constexpr const char* kVersion = "0.7.1";
+// 0.5.0 world events; 0.6.0 game events + noise; 0.6.2 heap watch; 0.7.0 scene.snapshot + 60 Hz line.follow;
+// 0.8.0 nav.cover + nav.path (A* over live NavMesh) + combat.cover + player.choice (DialogMenu)
+constexpr const char* kVersion = "0.8.0";
 
 // 0.5.0: something happened in the world (JohnnyGuitarNVSE messages, plugin.cpp). Strings are copied when the
 // message arrives; the event is written on the next main-loop frame.
@@ -79,6 +80,59 @@ struct LineFollowResult {
   float x = 0, y = 0, sx = 0, sy = 0, sz = 0;
   std::string why;
 };
+// 0.8.0 Item 8: NavMesh cover query, side-effect-free NavMesh A* pathing, and live CombatCoverMap reader.
+struct NavCoverSpec {
+  unsigned actorId = 0;  // optional: read actor pos + cell when non-zero
+  float x = 0, y = 0, z = 0;
+  float radius = 800.f;
+  int maxSpots = 8;
+  bool hasThreat = false;
+  float threatX = 0, threatY = 0;
+};
+struct NavCoverSpot {
+  float x = 0, y = 0, z = 0;
+  float dist = 0;
+  unsigned flags = 0;
+  unsigned coverBits = 0;
+  float edgeDirX = 0, edgeDirY = 0;
+  bool facesThreat = false;
+};
+struct NavCoverResult {
+  bool onNavMesh = false;
+  int triIndex = -1;
+  unsigned flags = 0;
+  unsigned coverBits = 0;
+  bool water = false, preferred = false, noLarge = false;
+  int navmeshesChecked = 0;
+  std::vector<NavCoverSpot> spots;
+};
+struct NavPathSpec {
+  float fromX = 0, fromY = 0, fromZ = 0;
+  float toX = 0, toY = 0, toZ = 0;
+  int maxNodes = 4096;
+};
+struct NavPathPoint { float x = 0, y = 0, z = 0; };
+struct NavPathResult {
+  bool reachable = false;
+  std::string reason;
+  float dist = 0;
+  int hops = 0;
+  bool waterCrossed = false;
+  int navmeshesUsed = 0;
+  std::vector<NavPathPoint> waypoints;
+};
+struct CombatCoverActor {
+  unsigned formId = 0;
+  int procType = -1;
+  int coverState = -1;
+  bool hasCoverPos = false;
+  float coverX = 0, coverY = 0, coverZ = 0;
+  float fireX = 0, fireY = 0, fireZ = 0;
+};
+struct CombatCoverResult {
+  int reservedCount = 0;
+  std::vector<CombatCoverActor> actors;
+};
 struct ScriptHost {
   std::function<bool(const std::string& line, std::string& err)> run;
   std::function<bool(const std::string& expr, EvalResult& out, std::string& err)> eval;
@@ -87,6 +141,9 @@ struct ScriptHost {
   std::function<bool(bool withDetect, SnapshotResult& out, std::string& err)> snapshot;
   std::function<bool(const LineFollowSpec& spec, LineFollowResult& out, std::string& err)> lineFollow;
   std::function<bool(const std::string& tile, bool hasHidden, bool hidden, std::string& err)> lineClear;
+  std::function<bool(const NavCoverSpec& spec, NavCoverResult& out, std::string& err)> navCover;
+  std::function<bool(const NavPathSpec& spec, NavPathResult& out, std::string& err)> navPath;
+  std::function<bool(CombatCoverResult& out, std::string& err)> combatCover;
 };
 
 // Key names Tower may ask VaultStage to watch -> Windows virtual-key codes (0 = unknown name).

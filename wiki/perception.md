@@ -213,7 +213,11 @@ Much of the original Nov 29 list is now built and proven live (Dec 2–6; detail
 5. **~~Two-tier memory (SQLite)~~ — BUILT (2026-12-08):** `tower/src/memory-db.ts` (`CharacterMemory`, `node:sqlite`, `tower/data/character-memory.db`) stores persistent character profiles, death counts, nemesis scars (`ADR-006`), episodic memories, and relationships keyed by durable `charId` (with runtime `ref -> charId` binding surviving `FFxxxxxx` respawns). Automatically distills deaths, friendly-fire hits, and corpses from `plog.onAdd`, feeds `mind.ts` `packet({ longTerm })`, and is exposed via `npc_character`.
 6. **~~Bulk VaultStage snapshot (`scene.snapshot`)~~ — PROVEN LIVE (2026-12-08, VaultStage 0.7.1):** 23 high-process actors read in **95 us**. Wired into `awareness.ts`, `witness.ts`, and `mind.ts`; steady-state `perception_watch` dropped from **350 ms / 149 cmds (9 actors)** to **46 ms / 1 cmd (12 actors, 132 pairs)**.
 7. **~~Perception → engine-native acting~~ — BUILT & PROVEN (2026-12-08):** `npc-direction.md` Probes 3, 5, 7 proven live (9/10 `Loose*` gestures, `SetAlert`, `Look`, `DefaultSandboxLinkedMarker256`); allowlisted `tower/src/direct.ts` wired into `mind.ts` (`{thought, says, action}`), `speech.ts` (`onAction`), and `npc_direct`.
-8. **Still unread from engine (lower priority unless tactical cover callouts need it):** `NavMeshTriangle` cover bits (`0x0FBE0000`), `CombatCoverMap`, side-effect-free `PathingRequest`, and player dialogue choices (`SetOnDialogTopicEventHandler`).
+8. **~~Still unread from engine~~ — BUILT & PROVEN LIVE (2026-12-08, VaultStage 0.8.0):**
+   - `nav.cover` (`nav_cover`): live loaded `NavMeshTriangle` cover bits (`0x0FBE0000`), open-edge normals, and threat-facing cover spots (~150 us across 24 navmeshes).
+   - `nav.path` (`nav_path`): side-effect-free A\* reachability & shortest path over live loaded `NavMesh` triangles with cross-cell portal stitching (< 1 ms, zero actor movement).
+   - `combat.cover` (`combat_cover`): live `CombatManager::pCoverMap` reservation count + every fighting actor's active `CombatProcedure` & `CombatProcedureBeInCover` state/positions (~2 us), wired into `mind.ts` `packet()` during combat.
+   - `player.choice`: read-only `DialogMenu` observer (`strCurrTopicID` + `pSpeaker`) wired into `world-events.ts` and `mind.ts` `heardBy()`.
 
 ## Events spike: what was said (VaultStage 0.5.0, built 2026-11-29, proven 20:41)
 The question: can Tower get each dialogue line, who said it and how, without an ESP or a hook of our own?

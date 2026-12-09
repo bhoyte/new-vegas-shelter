@@ -86,3 +86,17 @@ VR, tiers, packages and death rules are applied by Tower from `mission.end`; the
   screen or when expired. Ack data includes `{following, on_screen, why, x, y, sx, sy, sz}` (`why`: `ok|no_tile|hidden|no_actor|no_cam|off_screen`).
 - **`line.clear {tile?, hidden?}`:** clears one or all followed tiles, or toggles temporary hiding (`hidden: true/false`)
   while `vision.ts` takes clean screenshots.
+
+### `nav.cover`, `nav.path`, `combat.cover`, `player.choice` (VaultStage 0.8.0, 2026-12-08, live-proven)
+- **`nav.cover {actor?, x?, y?, z?, radius?, max?, threat_x?, threat_y?}`:** reads live loaded `TESObjectCELL::navmeshes`
+  (`+0x64`) -> `NavMesh::Vertices`/`Triangles` (`+0x28`/`+0x38`), returning current triangle flags/cover bits (`0x0FBE0000`)
+  plus up to `max` (default 8, cap 24) de-clustered tactical cover spots with open-edge normals and `faces_threat` scoring
+  (~150 us across 24 navmeshes).
+- **`nav.path {from: [x,y,z], to: [x,y,z], max_nodes?}`:** side-effect-free C++ A\* over live loaded `NavMesh` triangles
+  (with cross-mesh boundary portal stitching, zero actor movement, zero AI task threads). Returns `{us, reachable, reason,
+  dist, hops, water_crossed, navmeshes, waypoints[]}` (< 1 ms).
+- **`combat.cover {}`:** reads `CombatManager::pCoverMap` reservation count + every fighting actor's active
+  `CombatProcedure` (`GetType` vtable slot 13) and `CombatProcedureBeInCover` state/cover_pos/fire_pos (~2 us).
+- **`player.choice` event:** read-only `OnMainGameLoop` observer on `DialogMenu` (`g_tileMenuArray[8]`, `TileMenu::menu +0x3C`,
+  `pSpeaker +0x80`, `strCurrTopicID +0x84`); emits `{"ev":"player.choice","speaker":"<hex>","topic":"<id>","state":<int>}`
+  whenever the player selects a dialogue topic.

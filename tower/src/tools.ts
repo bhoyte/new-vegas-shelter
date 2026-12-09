@@ -114,6 +114,16 @@ export interface SnapshotData { us: number; count: number; actors: SnapshotActor
 /** line.follow ack data (VaultStage 0.7.0): 60 Hz in-engine head-following HUD tile projection. */
 export interface LineFollowArgs { tile: string; actor: string; head_z?: number; ui_w?: number; ui_h?: number; wrap_w?: number; tile_h?: number; gap?: number; ms?: number }
 export interface LineFollowData { following: boolean; on_screen: boolean; why?: string; x: number | null; y: number | null; sx: number | null; sy: number | null; sz: number | null }
+/** nav.cover ack data (VaultStage 0.8.0): live NavMeshTriangle cover flags + nearest cover spots. */
+export interface NavCoverArgs { actor?: string; x?: number; y?: number; z?: number; radius?: number; max?: number; threat_x?: number; threat_y?: number }
+export interface NavCoverSpot { pos: (number | null)[]; dist: number | null; flags: string; cover_bits: string; edge_dir: (number | null)[]; faces_threat: boolean }
+export interface NavCoverData { us: number; on_navmesh: boolean; tri: number; flags: string; cover_bits: string; has_cover: boolean; water: boolean; preferred: boolean; no_large: boolean; navmeshes: number; spots: NavCoverSpot[] }
+/** nav.path ack data (VaultStage 0.8.0): side-effect-free A* pathing over live loaded NavMesh triangles. */
+export interface NavPathArgs { from: [number, number, number]; to: [number, number, number]; max_nodes?: number }
+export interface NavPathData { us: number; reachable: boolean; reason: string; dist: number | null; hops: number; water_crossed: boolean; navmeshes: number; waypoints: (number | null)[][] }
+/** combat.cover ack data (VaultStage 0.8.0): live CombatCoverMap reservations + active CombatProcedureBeInCover state. */
+export interface CombatCoverActor { form_id: string; proc_type: number; procedure: string; cover_state?: string; cover_pos?: (number | null)[]; fire_pos?: (number | null)[] }
+export interface CombatCoverData { us: number; reserved_count: number; actors: CombatCoverActor[] }
 export interface Game {
   eval(expr: string): Promise<{ ok: boolean; err?: string; data?: EvalData }>;
   run(line: string): Promise<{ ok: boolean; err?: string }>;
@@ -124,6 +134,10 @@ export interface Game {
   /** VaultStage 0.7.0+; 60 Hz head-following HUD subtitle tile in OnMainGameLoop. */
   lineFollow?(args: LineFollowArgs): Promise<{ ok: boolean; err?: string; data?: LineFollowData }>;
   lineClear?(args?: { tile?: string; hidden?: boolean }): Promise<{ ok: boolean; err?: string }>;
+  /** VaultStage 0.8.0+; live NavMesh cover, side-effect-free A* pathing, and CombatCoverMap reader. */
+  navCover?(args: NavCoverArgs): Promise<{ ok: boolean; err?: string; data?: NavCoverData }>;
+  navPath?(args: NavPathArgs): Promise<{ ok: boolean; err?: string; data?: NavPathData }>;
+  combatCover?(): Promise<{ ok: boolean; err?: string; data?: CombatCoverData }>;
 }
 
 /** Form type codes, xNVSE GameForms.h `enum FormType` (FalloutNV 1.4.0.525). Only the ones a ref's base can be. */
