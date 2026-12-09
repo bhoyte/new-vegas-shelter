@@ -200,11 +200,13 @@ async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?
   cam.returnTo = { x, y, z, heading };
   cam.boot = String(link.lastHb?.boot ?? "");
   // 2026-11-27: the lift up and back down killed the player (the landing seems to count from the highest point).
-  // While in iso: no fall damage (fJumpFallHeightMin out of reach) and the body invisible; both restored on the way back.
+  // 2026-12-08: stray firefight rounds killed the invisible player body in iso, and toggling F10 back crashed in
+  // PlayerCharacter update (0x008B0290). While in iso: no fall damage, SetGhost 1 (immune to hits/damage), and invisible.
   cam.fallMin = await evalNum("GetNumericGameSetting fJumpFallHeightMin");
   await checkCompiles("player.SetActorAlpha 0");
   saveCam();
   await runLine("setgs fJumpFallHeightMin 1000000");
+  await runLine("player.SetGhost 1");
   await runLine("player.SetActorAlpha 0");
   await runLine(`player.SetPos X ${(x - back * Math.sin(r)).toFixed(1)}`);
   await runLine(`player.SetPos Y ${(y - back * Math.cos(r)).toFixed(1)}`);
@@ -221,10 +223,12 @@ async function camOverhead(o: { back?: number; up?: number; pitch?: number; fov?
   await runLine(`player.SetPos Z ${(z + 20).toFixed(1)}`);
   await runLine("player.SetAngle X 0");
   await hideHud();
-  return `${inside ? "interior" : "exterior"} overhead: ${back} back, ${up} up${ceilNote}, pitch ${pitch}, fov ${fov}, HUD hidden`;
+  return `${inside ? "interior" : "exterior"} overhead: ${back} back, ${up} up${ceilNote}, pitch ${pitch}, fov ${fov}, HUD hidden, player ghosted`;
 }
 /** Back to the player: free camera off, player back where it stood, level, default fov. */
 async function camLeap() {
+  // Guard against leaping back into a dead PlayerCharacter ragdoll (crashed at 0x008B0290 on 2026-12-08)
+  if ((await evalNum("player.GetDead").catch(() => 0)) === 1) await runLine("player.Resurrect 1");
   if (cam.mode === "overhead") await runLine("tfc");
   cam.mode = "normal";
   saveCam();
@@ -239,6 +243,7 @@ async function camLeap() {
   await runLine(`fov ${cam.fov}`);
   await showHud();
   await runLine("player.SetActorAlpha 1");
+  await runLine("player.SetGhost 0");
   if (cam.fallMin !== undefined) await runLine(`setgs fJumpFallHeightMin ${cam.fallMin}`);
   for (const av of ["PerceptionCondition", "EnduranceCondition", "LeftAttackCondition", "RightAttackCondition", "LeftMobilityCondition", "RightMobilityCondition"]) await runLine(`player.RestoreAV ${av} 100`);
   return t ? `back at ${t.x.toFixed(0)}, ${t.y.toFixed(0)}` : "free camera off (no saved spot)";

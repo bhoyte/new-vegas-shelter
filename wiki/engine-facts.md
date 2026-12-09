@@ -544,3 +544,12 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   - Live skirmish (`VarNCRTrooper` vs `VarPowderGangerAll`): reported `attack_ranged` and `attack_melee` in **1–3 us** and surfaced `Cover: in the open.` inside `npc_packet`.
 - **Player dialogue choice observer (`player.choice`):**
   - Read-only `OnMainGameLoop` check of `g_tileMenuArray[8]` (`kMenuType_Dialog`) -> `TileMenu::menu +0x3C` -> `DialogMenu::eDialogState +0x28`, `pSpeaker +0x80`, `strCurrTopicID +0x84`; zero exceptions in `vaultstage.log` (live dialogue click check next time the player opens dialogue with a town NPC).
+
+## 2026-12-08 22:18: live 3v3 firefight telemetry + F10 crash after player body died in crossfire (recorded & fixed)
+- **3v3 immortal-tabulation firefight (`HP=5000`, 38 s, 3 NCR vs 3 Powder Gangers with rifles, isometric view):**
+  - 0 real deaths, 148 `world.hit` bullet impacts (112 on fighters + 36 on terrain, 0 friendly fire), 48 `world.noise` bursts, 0 `world.fire` (xNVSE `OnFireWeapon` fires for the player only, not NPCs).
+  - Real damage tabulated from `scene.snapshot` HP deltas matched `world.hit` 1-for-1: NCR took `101.5` dmg (`49.0 -> 28.0 -> 24.5` across Hold -> Left Flank -> Push; flanker NCR-3 took `0.0` dmg over `2,039 u` moved) vs Powder Gangers `1,112.2` dmg (PG-1 `614.6` / 12 vKOs, PG-2 `488.6` / 9 vKOs, PG-3 `9.0`).
+- **Crash on F10 `camLeap` after invisible player body died in crossfire:**
+  - Main thread `EXCEPTION_ACCESS_VIOLATION` (`0x008B0290 <- 0x008EF1AD <- 0x00886937 <- 0x0093FEAA`, `PlayerCharacter` on stack; log `spikes/B-01-runs/2026-12-08-crash-f10-dead-player.log`).
+  - Cause: `camOverhead` hid the player (`SetActorAlpha 0`) at ground zero without `SetGhost 1`, so stray shots killed the invisible body, and `camLeap` then toggled `tfc` + `SetPos` on the dead `PlayerCharacter`.
+  - Fix in `tower/src/server.ts`: `camOverhead` now sets `player.SetGhost 1` (restored with `player.SetGhost 0` in `camLeap`), and `camLeap` checks `player.GetDead` and runs `player.Resurrect 1` before `tfc`/`SetPos`.
