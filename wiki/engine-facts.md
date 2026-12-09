@@ -553,3 +553,19 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   - Main thread `EXCEPTION_ACCESS_VIOLATION` (`0x008B0290 <- 0x008EF1AD <- 0x00886937 <- 0x0093FEAA`, `PlayerCharacter` on stack; log `spikes/B-01-runs/2026-12-08-crash-f10-dead-player.log`).
   - Cause: `camOverhead` hid the player (`SetActorAlpha 0`) at ground zero without `SetGhost 1`, so stray shots killed the invisible body, and `camLeap` then toggled `tfc` + `SetPos` on the dead `PlayerCharacter`.
   - Fix in `tower/src/server.ts`: `camOverhead` now sets `player.SetGhost 1` (restored with `player.SetGhost 0` in `camLeap`), and `camLeap` checks `player.GetDead` and runs `player.Resurrect 1` before `tfc`/`SetPos`.
+
+## 2026-12-08 22:47: crash between A/B Trial 1 & Trial 2 (`0x009938BA`, `AILinearTaskThread 1`) after `MarkForDelete` on linked markers (recorded)
+- **Context:** Interleaved equalized-loadout firefight A/B (both sides `WeapNVServiceRifle`, `Guns 50`, `HP 5000`):
+  - `BASELINE #1`: PG dmg `563.9` (44 hits) vs NCR dmg `396.7` (65 hits) — ratio **`1.42x`**; `NCR-3` moved `812 u`, dmg `4.9`.
+  - `FLANK #1`: PG dmg `431.2` (21 hits) vs NCR dmg `160.0` (47 hits) — ratio **`2.70x`**; `NCR-3` reached **`2 u`** of the flank marker (`2,000 u` moved, drew `117.5` dmg while cutting NCR squad dmg taken by 60%).
+- **Crash:** Right after `FLANK #1` teardown (`bench_run remove` + `MarkForDelete` on 7 XMarkers, 350 ms pause), `AILinearTaskThread 1` faulted at `0x009938BA` (`NiTArray::GetEffectiveSize` / `SortPathArray::GetSize`) <- `0x00453485` <- `0x006C260F` <- `0x006C263A` with deleted `XMarker` `TESObjectREFR` (`0x401CED00`) still on stack (`spikes/B-01-runs/2026-12-08-crash-ab-trial2-009938ba.log`).
+- **Architectural rule proven:** **Never `MarkForDelete` actors or markers between rounds/trials in a running session** — spawn a fixed pool ONCE and reuse them via `StopCombat` + `SetPosEx` + `RestoreAV` + `Disable` (`ADR-006` persistent cast pool).
+
+## 2026-12-08 23:06: 6-trial pooled firefight A/B passed 6/6 with zero crashes (`2026-12-08-firefight-ab.json`)
+- **Stability proven:** Fixed pool of 6 fighters + 7 XMarkers reused across all 6 interleaved `ABABAB` 25 s firefights (3m 25s total) with **zero `MarkForDelete`** and `player.SetGhost 1` in F10 overhead -> **6/6 trials clean, 0 crashes, 0 player deaths, 0 friendly fire, clean `Disable` park**.
+- **Controlled A/B results (equalized `WeapNVServiceRifle`, `Guns 50`, `HP 5000`, open desert with no cover):**
+  - **Arm A (Baseline Hold, 3 trials):** PG dmg `560.1` (`354.8 / 645.3 / 680.1`, `28.7` hits) vs NCR dmg `239.0` (`182.0 / 328.9 / 206.2`, `58.7` hits) -> **`2.34×`** ratio.
+  - **Arm B (Left Flank at t=5s, 3 trials):** PG dmg `410.2` (`325.1 / 390.8 / 514.8`, `18.3` hits) vs NCR dmg `268.2` (`427.2 / 93.6 / 283.7`, `59.0` hits) -> **`1.53×`** ratio (`NCR-3` reached `0 u` of flank mark on trials 1 & 3).
+- **Findings:**
+  1. **Armor DT dominates damage/hit:** even with identical Service Rifles + Guns 50, NCR Trooper Armor (~DT 10) held Powder Gangers to ~`4.1` dmg/hit (`58.7` hits -> `239` dmg) while NCR hit Powder Gangers (~DT 2) for ~`19.5` dmg/hit (`28.7` hits -> `560` dmg).
+  2. **Open-field flanking trades away firing uptime:** sprinting across open ground cut NCR hits landed (`28.7 -> 18.3`) with no directional cover to bypass; flanking should be tested in cover-rich streets/interiors where enemies hold cover.
