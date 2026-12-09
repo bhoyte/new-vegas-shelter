@@ -46,3 +46,30 @@ final run's log). `main` reverted it in one commit; nothing of it runs in Tower.
 **If gunfire attention comes back,** start from the engine's own reactions (who already reacts, and why: factions,
 aggression, the detection events the engine makes for hostiles) and from animation-driven behavior (packages, idles),
 not from moving actors by hand.
+
+## NVHR built from GitHub source (`iranrmrf/Heap-Replacer` `v4.1`), 2026-12-08: rejected (2/2 crashes)
+
+**Goal (ADR-006):** test whether New Vegas Heap Replacer eliminates the Dec 5-6 vanilla heap-0 free-list corruption
+crash family (`0x00aaa60a`).
+
+**What we built and measured:** cloned `github.com/iranrmrf/Heap-Replacer` (`ref/Heap-Replacer`), compiled 32-bit x86
+`d3dx9_38.dll` + AVX2 `nvhr_avx2.dll` (`v4.1`, commit `ec85dc9`) with MSVC v143, and installed with `-Quiet`
+(`d3dx9_38.tmp` to hide the startup console, which had otherwise collided with Steam launch). Boot via Steam was clean
+(`hr.log` showed all 30 mheap pools + dheap blocks + per-thread sheaps, 60.1 fps).
+
+**Why we stopped (rolled back via `tools/fnv-install-nvhr.ps1 -Undo`):**
+- Crashed **2 out of 2 runs** on the very first `PlaceAtMe XMarkerHeading 1` (before Round 1 even finished placing
+  markers), with the **exact same instruction (`0x004EFFEA`, `NiAVObject::UpdateTimeControllers`)** and a **player X
+  coordinate float overwritten into a live `NiNode` pointer (`eax`/`edx`)**:
+  - Run 1 (18:54, at site 2 `-52224`): `eax = edx = 0xC74C0000` (`-52224.0f` IEEE-754) on `VERT5Merc01REF`.
+  - Run 2 (19:02, in place at `-57164.4`, zero teleport): `eax = edx = 0xC75F4C65` (`-57164.395f` IEEE-754) on
+    `WastelandShrub01`.
+- Zero vanilla runs on Dec 5-6 ever crashed at `0x004EFFEA`. Notably, `v4.1..master` on GitHub has later commits titled
+  `fix cells still existing in address array after removal` (`5fbaf6e`) and `fix coalescing issue` (`549e539`), and
+  Viva New Vegas later dropped NVHR over stability risks.
+
+**What still holds:**
+- `tools/fnv-install-nvhr.ps1` and `tools/jobs/nvhr-soak.ps1` remain in the repo if the host ever wants to test the
+  official Nexus 4.3 binary instead of the 2022 GitHub source.
+- Reducing FNV heap churn directly via **VaultStage 0.7.0 `scene.snapshot`** (replacing ~150 script evals/tick with 1
+  read-only C++ pass) and testing `NVTF.ini` `iReplaceTextureCreationLocks = 1` are safer stability levers.

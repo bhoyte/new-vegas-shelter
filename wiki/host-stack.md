@@ -120,8 +120,16 @@ Download only from each project's official page (GitHub releases / Nexus). Get t
     `bMuteSounds = 0` under `[No Alt-Tab Pause]` (was `1`, so audio keeps playing unfocused). SHA-256 `2814532A...379E24` (was `BBFE8503...775A16`).
   - `Data\NVSE\Plugins\OneTweak.ini`: `Background=2` (was `1`, normal priority when unfocused; `BorderlessWindow=true`
     and `Active=true` were already set). SHA-256 `A0B52052...E4A47` (was `52F49F93...5416D`).
-  - Undo: copy both files back from `.agent/out/s00-backup-14-before-alttab-fix/`. Not yet booted with it; test on
-    next launch (also note `tools/cam-shot.ps1` needs `-AllowBackground` when capturing while another window has focus).
+  - Undo: copy both files back from `.agent/out/s00-backup-14-before-alttab-fix/`. **Proven live 2026-12-08:** game
+    runs at 60.2 fps in `VAULT` while unfocused and chatting in Antigravity, with Tower MCP answering live (note:
+    `tools/cam-shot.ps1` still needs `-AllowBackground` when capturing while another window has focus).
+- **New Vegas Heap Replacer (NVHR) — TESTED & ROLLED BACK (2026-12-08, rejected in `dead-ends.md`):**
+  Built `github.com/iranrmrf/Heap-Replacer` tagged `v4.1` (`ec85dc9`, `ref/Heap-Replacer`) as 32-bit x86 MSVC v143
+  Release (`d3dx9_38.dll` + `Data\NVHR\nvhr_avx2.dll` + `d3dx9_38.tmp`). Booted cleanly via Steam (`hr.log` clean,
+  60.1 fps), but crashed **2/2 soak runs** on the first `PlaceAtMe XMarkerHeading` at `0x004EFFEA` with the marker's X
+  coordinate float overwritten into a live `NiNode` (`0xC74C0000 = -52224.0f`, `0xC75F4C65 = -57164.4f`). Rolled back
+  via `tools/fnv-install-nvhr.ps1 -Undo` (`manifest-17-undo-nvhr` matches `manifest-15` on all binaries/INIs).
+  Game is back on vanilla heaps (`xNVSE DefaultHeapInitialAllocMB = 500`, `FileHeapSizeMB = 64`).
 - **Autosaves:** the in-game options turned off rest/wait/travel, but `bSaveOnInteriorExteriorSwitch=1` stayed on (it
   wrote an `autosave.fos.bak` at the first door). Set to 0 in `FalloutPrefs.ini` (only that line; original kept in
   `.agent/out/s00-broadcast-save/`). The stage moves the player between cells, so this one matters.
