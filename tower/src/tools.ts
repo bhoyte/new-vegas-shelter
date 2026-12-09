@@ -101,11 +101,29 @@ export interface EvalData { type: string; num?: number; form_id?: string; form_t
 /** npc.detection ack data (VaultStage 0.4.0, stage-protocol.md): an actor's raw detection records. */
 export interface DetectionRecord { form_id: string; level: number; value: number; pos: (number | null)[]; time: number | null; los: boolean }
 export interface DetectionData { us: number; process: number; detected: DetectionRecord[]; detecting: DetectionRecord[] }
+/** scene.snapshot ack data (VaultStage 0.7.0): one main-thread C++ pass over every high-process actor. */
+export interface SnapshotActor {
+  form_id: string; form_type: number; base_id: string | null; cell_id: string | null;
+  pos: (number | null)[]; heading: number | null; life_state: number; dead: boolean;
+  in_combat: boolean; combat_target: string | null; killer: string | null;
+  weapon_drawn: boolean; sit_sleep: number; package_id: string | null; sneaking: boolean;
+  hp: number | null; hp_max: number | null; perception: number | null; sneak: number | null;
+  limbs: (number | null)[]; dead_seen: string[]; detected: DetectionRecord[];
+}
+export interface SnapshotData { us: number; count: number; actors: SnapshotActor[] }
+/** line.follow ack data (VaultStage 0.7.0): 60 Hz in-engine head-following HUD tile projection. */
+export interface LineFollowArgs { tile: string; actor: string; head_z?: number; ui_w?: number; ui_h?: number; wrap_w?: number; tile_h?: number; gap?: number; ms?: number }
+export interface LineFollowData { following: boolean; on_screen: boolean; why?: string; x: number | null; y: number | null; sx: number | null; sy: number | null; sz: number | null }
 export interface Game {
   eval(expr: string): Promise<{ ok: boolean; err?: string; data?: EvalData }>;
   run(line: string): Promise<{ ok: boolean; err?: string }>;
   /** VaultStage 0.4.0+; an older plugin answers unknown_command. */
   detection?(expr: string): Promise<{ ok: boolean; err?: string; data?: DetectionData }>;
+  /** VaultStage 0.7.0+; bulk read of all high-process actors in < 2 ms. */
+  snapshot?(detect?: boolean): Promise<{ ok: boolean; err?: string; data?: SnapshotData }>;
+  /** VaultStage 0.7.0+; 60 Hz head-following HUD subtitle tile in OnMainGameLoop. */
+  lineFollow?(args: LineFollowArgs): Promise<{ ok: boolean; err?: string; data?: LineFollowData }>;
+  lineClear?(args?: { tile?: string; hidden?: boolean }): Promise<{ ok: boolean; err?: string }>;
 }
 
 /** Form type codes, xNVSE GameForms.h `enum FormType` (FalloutNV 1.4.0.525). Only the ones a ref's base can be. */

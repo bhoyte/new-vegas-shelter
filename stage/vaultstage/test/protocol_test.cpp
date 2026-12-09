@@ -254,6 +254,66 @@ int main() {
     CHECK(!fv.get("action"));  // only noises carry action/type/stamp
   }
 
+  {  // 0.7.0 scene.snapshot + line.follow / line.clear
+    vs::Stage st("sn4p0000", vs::Clock{[&] { return now; }, [&] { return since; }});
+    auto one = [&](const std::string& line) {
+      auto evs = st.onCommand(line);
+      CHECK(evs.size() == 1);
+      json::Value v;
+      CHECK(json::Parser(evs[0]).parse(v));
+      return v;
+    };
+    CHECK(one(R"({"sid":"s","seq":1,"cmd":"scene.snapshot"})").getStr("err") == "unsupported");
+    CHECK(one(R"({"sid":"s","seq":2,"cmd":"line.follow","args":{"tile":"VSLine1","actor":"FF001320"}})").getStr("err") == "unsupported");
+    CHECK(one(R"({"sid":"s","seq":3,"cmd":"line.clear"})").getStr("err") == "unsupported");
+
+    bool gotWithDetect = false;
+    st.scripts.snapshot = [&](bool withDetect, vs::SnapshotResult& out, std::string&) {
+      gotWithDetect = withDetect;
+      vs::SnapshotActor a;
+      a.formId = 0xFF001320; a.formType = 59; a.baseId = 0x104C79; a.cellId = 0x000DA726;
+      a.x = -57164.5f; a.y = -15667.f; a.z = 6463.f; a.heading = 90.f;
+      a.inCombat = true; a.combatTarget = 0xFF001321; a.weaponDrawn = true; a.sneaking = false;
+      a.hp = 120.f; a.hpMax = 150.f; a.perception = 6.f; a.sneak = 18.f;
+      a.limbs[4] = 0.f;  // crippled left leg
+      a.deadSeen.push_back(0xFF001322);
+      if (withDetect) a.detected.push_back({0xFF001321, 3, 88, 1.f, 2.f, 3.f, 10.f, true});
+      out.actors.push_back(a);
+      return true;
+    };
+    std::string lastCleared; bool lastHasHid = false, lastHid = false;
+    st.scripts.lineFollow = [](const vs::LineFollowSpec& sp, vs::LineFollowResult& out, std::string&) {
+      CHECK(sp.tile == "VSLineFF001320" && sp.actorId == 0xFF001320 && sp.headZ == 145.f);
+      out.onScreen = true; out.x = 853.f; out.y = 420.f; out.sx = 0.5f; out.sy = 0.52f; out.sz = 0.8f;
+      return true;
+    };
+    st.scripts.lineClear = [&](const std::string& tile, bool hasHid, bool hid, std::string&) {
+      lastCleared = tile; lastHasHid = hasHid; lastHid = hid; return true;
+    };
+
+    json::Value sn = one(R"({"sid":"s","seq":4,"cmd":"scene.snapshot"})");
+    CHECK(sn.get("ok")->b && gotWithDetect);
+    const json::Value* d = sn.get("data");
+    CHECK(d && d->getNum("count") == 1 && d->get("actors")->arr.size() == 1);
+    const json::Value& a0 = d->get("actors")->arr[0];
+    CHECK(a0.getStr("form_id") == "FF001320" && a0.get("in_combat")->b && a0.get("weapon_drawn")->b &&
+          a0.getNum("hp") == 120 && a0.get("limbs")->arr[4].num == 0 &&
+          a0.get("dead_seen")->arr[0].str == "FF001322" && a0.get("detected")->arr.size() == 1);
+
+    json::Value snNoDet = one(R"({"sid":"s","seq":5,"cmd":"scene.snapshot","args":{"detect":false}})");
+    CHECK(snNoDet.get("ok")->b && !gotWithDetect && snNoDet.get("data")->get("actors")->arr[0].get("detected")->arr.empty());
+
+    json::Value lf = one(R"({"sid":"s","seq":6,"cmd":"line.follow","args":{"tile":"VSLineFF001320","actor":"FF001320","head_z":145,"ms":4000}})");
+    CHECK(lf.get("ok")->b && lf.get("data")->get("following")->b && lf.get("data")->get("on_screen")->b && lf.get("data")->getNum("x") == 853);
+    CHECK(one(R"({"sid":"s","seq":7,"cmd":"line.follow","args":{"tile":"VSLine1"}})").getStr("err") == "args.actor required" ||
+          one(R"({"sid":"s","seq":8,"cmd":"line.follow","args":{"tile":"VSLine1"}})").getStr("err") == "args.tile and args.actor required");
+
+    json::Value lc = one(R"({"sid":"s","seq":9,"cmd":"line.clear","args":{"hidden":true}})");
+    CHECK(lc.get("ok")->b && lastCleared.empty() && lastHasHid && lastHid);
+    json::Value lc2 = one(R"({"sid":"s","seq":10,"cmd":"line.clear","args":{"tile":"VSLineFF001320"}})");
+    CHECK(lc2.get("ok")->b && lastCleared == "VSLineFF001320" && !lastHasHid);
+  }
+
   std::printf("protocol_test: %d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

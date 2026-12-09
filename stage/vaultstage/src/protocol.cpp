@@ -218,6 +218,96 @@ std::vector<std::string> Stage::onCommand(const std::string& line) {
     out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "detection failed" : err, ok ? data : ""));
     return out;
   }
+  if (cmd == "scene.snapshot") {
+    if (state == "LOADING") { out.push_back(ack(sid, seq, cmd, false, "loading")); return out; }
+    if (!scripts.snapshot) { out.push_back(ack(sid, seq, cmd, false, "unsupported")); return out; }
+    const json::Value* detArg = args ? args->get("detect") : nullptr;
+    bool withDetect = !detArg || detArg->type != json::Value::Bool || detArg->b;
+    SnapshotResult r;
+    std::string err;
+    double t0 = clock_.sinceBoot();
+    bool ok = scripts.snapshot(withDetect, r, err);
+    long long us = (long long)((clock_.sinceBoot() - t0) * 1e6);
+    auto hex = [](unsigned id) {
+      if (!id) return std::string("null");
+      char b[16];
+      std::snprintf(b, sizeof b, "\"%08X\"", id);
+      return std::string(b);
+    };
+    auto fnum = [](float f) { return f == f && f < 3e38f && f > -3e38f ? json::num(f) : std::string("null"); };
+    std::string actors = "[";
+    for (size_t i = 0; i < r.actors.size(); i++) {
+      const SnapshotActor& a = r.actors[i];
+      if (i) actors += ",";
+      actors += "{\"form_id\":" + hex(a.formId) + ",\"form_type\":" + std::to_string(a.formType) +
+                ",\"base_id\":" + hex(a.baseId) + ",\"cell_id\":" + hex(a.cellId) +
+                ",\"pos\":[" + fnum(a.x) + "," + fnum(a.y) + "," + fnum(a.z) + "],\"heading\":" + fnum(a.heading) +
+                ",\"life_state\":" + std::to_string(a.lifeState) + ",\"dead\":" + (a.dead ? "true" : "false") +
+                ",\"in_combat\":" + (a.inCombat ? "true" : "false") + ",\"combat_target\":" + hex(a.combatTarget) +
+                ",\"killer\":" + hex(a.killer) + ",\"weapon_drawn\":" + (a.weaponDrawn ? "true" : "false") +
+                ",\"sit_sleep\":" + std::to_string(a.sitSleep) + ",\"package_id\":" + hex(a.packageId) +
+                ",\"sneaking\":" + (a.sneaking ? "true" : "false") +
+                ",\"hp\":" + fnum(a.hp) + ",\"hp_max\":" + fnum(a.hpMax) +
+                ",\"perception\":" + fnum(a.perception) + ",\"sneak\":" + fnum(a.sneak) +
+                ",\"limbs\":[" + fnum(a.limbs[0]) + "," + fnum(a.limbs[1]) + "," + fnum(a.limbs[2]) + "," +
+                fnum(a.limbs[3]) + "," + fnum(a.limbs[4]) + "," + fnum(a.limbs[5]) + "],\"dead_seen\":[";
+      for (size_t k = 0; k < a.deadSeen.size(); k++) { if (k) actors += ","; actors += hex(a.deadSeen[k]); }
+      actors += "],\"detected\":[";
+      for (size_t k = 0; k < a.detected.size(); k++) {
+        const DetectEntry& d = a.detected[k];
+        if (k) actors += ",";
+        actors += "{\"form_id\":" + hex(d.formId) + ",\"level\":" + std::to_string(d.level) + ",\"value\":" +
+                  std::to_string(d.value) + ",\"pos\":[" + fnum(d.x) + "," + fnum(d.y) + "," + fnum(d.z) +
+                  "],\"time\":" + fnum(d.time) + ",\"los\":" + (d.los ? "true" : "false") + "}";
+      }
+      actors += "]}";
+    }
+    actors += "]";
+    std::string data = "{\"us\":" + std::to_string(us) + ",\"count\":" + std::to_string(r.actors.size()) +
+                       ",\"actors\":" + actors + "}";
+    out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "snapshot failed" : err, ok ? data : ""));
+    return out;
+  }
+  if (cmd == "line.follow") {
+    if (state == "LOADING") { out.push_back(ack(sid, seq, cmd, false, "loading")); return out; }
+    if (!scripts.lineFollow) { out.push_back(ack(sid, seq, cmd, false, "unsupported")); return out; }
+    std::string tile = args ? args->getStr("tile") : "";
+    std::string actorHex = args ? args->getStr("actor") : "";
+    if (tile.empty() || actorHex.empty()) { out.push_back(ack(sid, seq, cmd, false, "args.tile and args.actor required")); return out; }
+    unsigned long aid = std::strtoul(actorHex.c_str(), nullptr, 16);
+    if (!aid) { out.push_back(ack(sid, seq, cmd, false, "invalid args.actor hex id")); return out; }
+    LineFollowSpec sp;
+    sp.tile = tile;
+    sp.actorId = (unsigned)aid;
+    sp.headZ = (float)(args ? args->getNum("head_z", 140.0) : 140.0);
+    sp.uiW = (float)(args ? args->getNum("ui_w", 1706.67) : 1706.67);
+    sp.uiH = (float)(args ? args->getNum("ui_h", 960.0) : 960.0);
+    sp.wrapW = (float)(args ? args->getNum("wrap_w", 420.0) : 420.0);
+    sp.tileH = (float)(args ? args->getNum("tile_h", 36.0) : 36.0);
+    sp.gap = (float)(args ? args->getNum("gap", 8.0) : 8.0);
+    sp.ms = (long long)(args ? args->getNum("ms", 5000.0) : 5000.0);
+    LineFollowResult r;
+    std::string err;
+    bool ok = scripts.lineFollow(sp, r, err);
+    auto fnum = [](float f) { return f == f && f < 3e38f && f > -3e38f ? json::num(f) : std::string("null"); };
+    std::string data = std::string("{\"following\":true,\"on_screen\":") + (r.onScreen ? "true" : "false") +
+                       ",\"x\":" + fnum(r.x) + ",\"y\":" + fnum(r.y) + ",\"sx\":" + fnum(r.sx) +
+                       ",\"sy\":" + fnum(r.sy) + ",\"sz\":" + fnum(r.sz) +
+                       (r.why.empty() ? std::string() : ",\"why\":" + json::quote(r.why)) + "}";
+    out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "line.follow failed" : err, ok ? data : ""));
+    return out;
+  }
+  if (cmd == "line.clear") {
+    if (!scripts.lineClear) { out.push_back(ack(sid, seq, cmd, false, "unsupported")); return out; }
+    std::string tile = args ? args->getStr("tile") : "";
+    const json::Value* hid = args ? args->get("hidden") : nullptr;
+    bool hasHidden = hid && hid->type == json::Value::Bool;
+    bool hidden = hasHidden && hid->b;
+    std::string err;
+    bool ok = scripts.lineClear(tile, hasHidden, hidden, err);
+    out.push_back(ack(sid, seq, cmd, ok, err.empty() ? "line.clear failed" : err, "{\"ok\":true}"));
+    return out;
+  }
   out.push_back(ack(sid, seq, cmd, false, "unknown_command"));
   return out;
 }

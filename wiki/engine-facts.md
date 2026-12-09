@@ -493,3 +493,41 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
 - crash_check claimed the bad pointer was one of our old spawn markers: the same address had held our markers before
   and now held the overpass pillar. It now says when the logger names a game form living at that address ("an old
   address of ours, reused").
+
+## 2026-12-08 18:54: crash 3.5 s after a 152k-unit `player_goto` under NVHR v4.1, in a vanilla NPC's time controller (recorded)
+- Main thread, access violation, top `0x004EFFEA` (`NiAVObject::UpdateTimeControllers`) <- `0x00A5DD89`
+  (`NiNode::UpdateDownwardPass`) <- `0x0049394E` (`Animation_UpdateQueuedScenegraph`) <- `0x0096CA78`
+  (`ProcessLists_ParallelUpdateAnimationScenegraph`) <- `0x0086F737` (`Main_UpdateNonRenderSafeAITasks`) <-
+  `0x0086EE67` (`Main_OnIdle`). `esi`/`edi` = `NiNode` `"Bip01 L Finger42"` on vanilla persistent NPC **`00174388`
+  ("VERT5Merc01REF", Mercenary at Brooks Tumbleweed Ranch)**; `eax`/`edx` = `0xC74C0000`. Virtual 2.46 / 4.00 GiB,
+  36 loaded cells. Log: `spikes/B-01-runs/2026-12-08-crash-nvhr-goto-site2.log`.
+- **Context:** first run under NVHR `v4.1` AVX2 (`hr.log` clean, all 30 mheap pools + dheap blocks 0-7 + per-thread
+  sheaps active; VaultStage 0.6.2 logged `heap watch: no heap 0 (a heap replacer?)`). `nvhr-soak.ps1` jumped the player
+  152,000 units from Goodsprings (`-57164, -15667`) to site 2 (`-52224, 136192`) via `player_goto`. The crash hit 3.5 s
+  after the move completed, on the very first `PlaceAtMe XMarkerHeading 1` — **before any actor of ours was spawned**.
+- **Not a heap crash (first guess — REVISED at 19:02):** looked like the 22:31 far-`MoveToCell` family on run 1,
+  **until run 2 reproduced the exact same `0x004EFFEA` crash with ZERO teleport** (below). `eax`/`edx = 0xC74C0000`
+  is IEEE-754 **`-52224.0f`**, site 2's exact X coordinate overwritten into a live `NiNode` pointer!
+
+## 2026-12-08 19:02: second `0x004EFFEA` crash under NVHR v4.1, NO teleport — float X-coord overwritten into `NiNode` (rejected)
+- `[FNV] AI Linear Task Thread 2`, access violation, top `0x004EFFEA` (`NiAVObject::UpdateTimeControllers`) <-
+  `0x00A5DEF1` <- `0x00C66E55` <- `0x004BA4C0` <- `0x004BAA9D` <- `0x00453624`. `esi`/`edi` = `NiNode` on vanilla
+  `000E8706` (`WastelandShrub01`), **`eax`/`edx = 0xC75F4C65` = `-57164.395f` (the player's exact X coordinate!)**.
+  Virtual 2.41 / 4.00 GiB, 30 loaded cells. Log: `spikes/B-01-runs/2026-12-08-crash-nvhr-inplace-004effea.log`.
+- **Context:** in-place NVHR soak (zero teleport, `-57164.4, -15667.4`). Crashed on the 4th `PlaceAtMe XMarkerHeading 1`
+  before Round 1 even spawned a trooper.
+- **Conclusion:** **2 out of 2 runs under our GitHub NVHR `v4.1` build (`ec85dc9`) corrupted a live `NiNode` pointer
+  with the freshly placed marker's X coordinate float** (`-52224.0f` on run 1, `-57164.4f` on run 2). Zero vanilla
+  runs ever showed `0x004EFFEA`. NVHR rolled back (`tools/fnv-install-nvhr.ps1 -Undo`) and logged in `dead-ends.md`.
+
+## 2026-12-08 20:19: VaultStage 0.7.1 offsets & 60 Hz subtitle projection (proven live in game)
+- **`scene.snapshot` (23 high-process actors in 95 us):**
+  - `ProcessLists` high band `0x011E0E80` (`+0x08` base, `+0x0C` max, `+0x14` head, `+0x24` tail).
+  - `TESObjectREFR`: `baseForm +0x20`, `rotZ +0x2C`, `pos +0x30`, `parentCell +0x40`.
+  - `Actor`: `process +0x68`, `avOwner +0xA4` (**vtable slot 3** `GetActorValue`, **vtable slot 8** `GetPermanentActorValue` — slot 4 returned 0; cross-checked `40/40`, `40/40`, `65/65` against script `GetAV`/`GetPermAV Health`), `myKiller +0xC0`, `inCombat +0x104`, `lifeState +0x108`, `combatTarget +0x128`, `Actor::IsSneaking = 0x004997B0`.
+  - `BaseProcess` / `MiddleHighProcess` / `HighProcess`: `currentPackage +0x04`, `level +0x28`, `DeadDetectList +0xC8` (embedded `BSSimpleList`, not pointer), `bWeaponDrawn +0x135`, `cSitSleepState +0x13D`, `detected +0x25C`.
+- **`line.follow` / `line.clear` (60 Hz in-engine head-following subtitles):**
+  - `g_tileMenuArray = 0x011F350C` (`TileMenu***`: single deref `*(void***)` -> `[3]` is `HUDMainMenu`), `Tile::childList +0x04` (`DList<Tile>`, node `next +0x00`, `data +0x08`), `Tile::name +0x20`, `Tile::SetFloatValue = 0x00A012D0` (`X=0x0FA1`, `Y=0x0FA2`, `Visible=0x0FA3`).
+  - `Main_GetWorldSceneGraph = 0x0045C670` -> **`SceneGraph::camera` at `+0xAC`** (NOT `+0xDC`: `NiNode` in FNV PC is `0xAC`, `SceneGraph` is `0xC0`; xNVSE's `#if 0` `NiObjects.h:286` comment was stale FO3) -> `NiCamera::WorldPtToScreenPt3 = 0x00A6FDB0` (Y is bottom-up, so UI Y = `(1 - sy) * uiH - tileH - gap`).
+  - Live probe on `VarNCRTrooper`: single `npc_line` call tracked center (`887, 236`), right +100 (`1111, 241`), right +200 (`1370, 249`), left -150 (`634, 229`), up +80 (`929, 78`), behind camera (`vis=0`), and back to center (`944, 238`, `vis=1`) at 60 fps with zero Tower commands.
+- **Watcher speedup:** wiring `scene.snapshot` into `tower/src/awareness.ts` dropped steady-state `perception_watch` cost from **350 ms / 149 game commands (9 actors)** to **46 ms / 1 game command (12 actors, 132 pairs)**.

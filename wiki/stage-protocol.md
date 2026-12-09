@@ -72,3 +72,17 @@ VR, tiers, packages and death rules are applied by Tower from `mission.end`; the
   over 3 s.
 - Why: six heap crashes on 2026-12-06 were found by the allocator long after the damage; this dates the damage to
   within 5 s (engine-facts.md 16:34). crash_check prints the last good check and any failure after it.
+
+### `scene.snapshot`, `line.follow`, `line.clear` (VaultStage 0.7.1, 2026-12-08, live-proven)
+- **`scene.snapshot {detect?: true}`:** one main-thread C++ pass over `ProcessLists` high-process actors (up to 64; 95 us for 23 actors).
+  Returns `{us, count, actors[]}` where each actor carries `form_id`, `form_type`, `base_id`, `cell_id`, `pos`,
+  `heading`, `life_state`, `dead`, `in_combat`, `combat_target`, `killer`, `weapon_drawn`, `sit_sleep`, `package_id`,
+  `sneaking`, `hp`, `hp_max` (via `ActorValueOwner` vtable slot 8), `perception`, `sneak`, `limbs[6]` (head, torso, lArm, rArm, lLeg, rLeg), `dead_seen[]`
+  (`MiddleHighProcess::DeadDetectList`), and `detected[]` (`HighProcess +0x25C`). Zero script allocations.
+- **`line.follow {tile, actor, head_z?, ui_w?, ui_h?, wrap_w?, tile_h?, gap?, ms?}`:** registers a HUDMainMenu child
+  tile (`VSLine*`) to follow `actor` (looked up by FormID in `ProcessLists` each frame, never caching raw `Actor*` or
+  `Tile*`) at 60 Hz inside `OnMainGameLoop` via `Main_GetWorldSceneGraph` (`0x0045C670`) -> `SceneGraph::camera`
+  (`+0xAC`) -> `NiCamera::WorldPtToScreenPt3` (`0x00A6FDB0`) -> `Tile::SetFloatValue` (`0x00A012D0`). Auto-hides off
+  screen or when expired. Ack data includes `{following, on_screen, why, x, y, sx, sy, sz}` (`why`: `ok|no_tile|hidden|no_actor|no_cam|off_screen`).
+- **`line.clear {tile?, hidden?}`:** clears one or all followed tiles, or toggles temporary hiding (`hidden: true/false`)
+  while `vision.ts` takes clean screenshots.

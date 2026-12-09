@@ -13,8 +13,8 @@ namespace vs {
 
 constexpr int kProtocol = 3;
 // 0.2.0 script.run/eval; 0.3.0 input.watch -> input.key; 0.4.0 npc.detection;
-// 0.5.0 world events from JohnnyGuitar's plugin messages (npc.said, world.subtitle, actor.dying, actor.process)
-constexpr const char* kVersion = "0.6.2";
+// 0.5.0 world events; 0.6.0 game events + noise; 0.6.2 heap watch; 0.7.0 scene.snapshot + 60 Hz line.follow
+constexpr const char* kVersion = "0.7.1";
 
 // 0.5.0: something happened in the world (JohnnyGuitarNVSE messages, plugin.cpp). Strings are copied when the
 // message arrives; the event is written on the next main-loop frame.
@@ -53,11 +53,40 @@ struct DetectResult {
   int process = -1;  // -1 none, 0 high (only high has records), 1-3 lower
   std::vector<DetectEntry> detected, detecting;  // whom it detects; who detects it
 };
+// 0.7.0 scene.snapshot: one main-thread read of every high-process actor (ADR-006).
+struct SnapshotActor {
+  unsigned formId = 0, baseId = 0, cellId = 0, combatTarget = 0, killer = 0, packageId = 0;
+  int formType = 0, lifeState = 0, sitSleep = 0;
+  bool dead = false, inCombat = false, weaponDrawn = false, sneaking = false;
+  float x = 0, y = 0, z = 0, heading = 0;
+  float hp = 0, hpMax = 0, perception = 0, sneak = 0;
+  float limbs[6] = {100, 100, 100, 100, 100, 100};  // head, torso, lArm, rArm, lLeg, rLeg
+  std::vector<unsigned> deadSeen;
+  std::vector<DetectEntry> detected;
+};
+struct SnapshotResult {
+  std::vector<SnapshotActor> actors;
+};
+// 0.7.0 line.follow: 60 Hz head-following subtitle spec updated in OnMainGameLoop.
+struct LineFollowSpec {
+  std::string tile;
+  unsigned actorId = 0;
+  float headZ = 140.f, uiW = 1706.67f, uiH = 960.f, wrapW = 420.f, tileH = 36.f, gap = 8.f;
+  long long ms = 5000;
+};
+struct LineFollowResult {
+  bool onScreen = false;
+  float x = 0, y = 0, sx = 0, sy = 0, sz = 0;
+  std::string why;
+};
 struct ScriptHost {
   std::function<bool(const std::string& line, std::string& err)> run;
   std::function<bool(const std::string& expr, EvalResult& out, std::string& err)> eval;
   // expr names the actor (e.g. "(BuildRef 0 1068810)"); false + err if it isn't an actor or a read faults
   std::function<bool(const std::string& expr, DetectResult& out, std::string& err)> detect;
+  std::function<bool(bool withDetect, SnapshotResult& out, std::string& err)> snapshot;
+  std::function<bool(const LineFollowSpec& spec, LineFollowResult& out, std::string& err)> lineFollow;
+  std::function<bool(const std::string& tile, bool hasHidden, bool hidden, std::string& err)> lineClear;
 };
 
 // Key names Tower may ask VaultStage to watch -> Windows virtual-key codes (0 = unknown name).

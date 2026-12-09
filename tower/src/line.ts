@@ -60,21 +60,32 @@ export class Lines {
     this.tiles.add(name);
   }
 
-  /** Put a line above an actor's head for `ms`. Returns where it went, or why it didn't show. */
+  /** Put a line above an actor's head for `ms`. Uses VaultStage 0.7.0's 60 Hz in-engine `line.follow` when present
+   *  (falls back cleanly to static Tower projection on older plugins). Returns where it went, or why it didn't show. */
   async show(ref: string, text: string, ms: number): Promise<string> {
     const id = ref.toUpperCase(), name = this.tile(id), path = `HUDMainMenu/${name}`;
     await this.ensure(id);
+    await this.run(`SetUIString "${path}/string" "${this.esc(text)}"`);
+    const h0 = await evalNum(this.g, `GetUIFloat "${path}/height"`).catch(() => 36), h = h0 > 0 ? h0 : 36;
+    const old = this.up.get(id); if (old) clearTimeout(old.timer);
+    if (this.g.lineFollow) {
+      const f = await this.g.lineFollow({ tile: name, actor: id, head_z: HEAD, ui_w: this.ui!.w, ui_h: this.ui!.h, wrap_w: WRAP, tile_h: h, gap: GAP, ms }).catch(() => null);
+      if (f?.ok && f.data) {
+        const timer = setTimeout(() => { this.up.delete(id); this.g.lineClear?.({ tile: name }).catch(() => {}); }, ms + 250);
+        this.up.set(id, { until: Date.now() + ms, timer });
+        return f.data.on_screen
+          ? `following 60Hz at ${(f.data.x ?? 0).toFixed(0)},${(f.data.y ?? 0).toFixed(0)} of ${this.ui!.w.toFixed(0)}x${this.ui!.h.toFixed(0)}`
+          : `following 60Hz (${f.data.why ?? "off_screen"})`;
+      }
+    }
     const r = refExpr(id);
     const [x, y, z] = await Promise.all(["X", "Y", "Z"].map((a) => evalNum(this.g, `${r}.GetPos ${a}`)));
     const c = await this.camPose();
-    await this.run(`SetUIString "${path}/string" "${this.esc(text)}"`);
-    const h0 = await evalNum(this.g, `GetUIFloat "${path}/height"`).catch(() => 36), h = h0 > 0 ? h0 : 36;
     const p = place(c, { x: x!, y: y!, z: z! }, this.ui!, h);
     if (!p) return "off screen (logged, not shown)";
     await this.run(`SetUIFloat "${path}/x" ${p.x.toFixed(1)}`);
     await this.run(`SetUIFloat "${path}/y" ${p.y.toFixed(1)}`);
     if (!this.hiddenForShot) await this.run(`SetUIFloat "${path}/visible" 1`);
-    const old = this.up.get(id); if (old) clearTimeout(old.timer);
     const timer = setTimeout(() => { this.up.delete(id); this.run(`SetUIFloat "${path}/visible" 0`).catch(() => {}); }, ms);
     this.up.set(id, { until: Date.now() + ms, timer });
     return `at ${p.x.toFixed(0)},${p.y.toFixed(0)} of ${this.ui!.w.toFixed(0)}x${this.ui!.h.toFixed(0)}`;
@@ -99,9 +110,11 @@ export class Lines {
   async whileHidden<T>(fn: () => Promise<T>): Promise<T> {
     const showing = [...this.up.keys()];
     this.hiddenForShot = true;
+    await this.g.lineClear?.({ hidden: true }).catch(() => {});
     for (const id of showing) await this.run(`SetUIFloat "HUDMainMenu/${this.tile(id)}/visible" 0`).catch(() => {});
     try { return await fn(); } finally {
       this.hiddenForShot = false;
+      await this.g.lineClear?.({ hidden: false }).catch(() => {});
       for (const id of showing) if (this.up.has(id)) await this.run(`SetUIFloat "HUDMainMenu/${this.tile(id)}/visible" 1`).catch(() => {});
     }
   }

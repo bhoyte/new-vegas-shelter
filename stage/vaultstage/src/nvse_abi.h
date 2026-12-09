@@ -208,4 +208,53 @@ struct PluginInfo {  // PluginAPI.h:1306-1316
   UInt32 version;
 };
 
+// ---- 0.7.0: bulk scene snapshot + 60 Hz head-following subtitles (ADR-006, 2026-12-08) -------------------------
+// Every offset is cited from ref/fnv_decomp (include/*.h, build/units.json) and ref/xNVSE (nvse/nvse/*.h).
+// TESObjectREFR (fnv_decomp PlacedObjectInfo.h / TESObjectREFR.h; xNVSE GameObjects.h:139-142, STATIC_ASSERT baseForm==0x20):
+constexpr unsigned kTESObjectREFR_BaseForm = 0x20;    // TESForm* baseForm
+constexpr unsigned kTESObjectREFR_RotZ = 0x2C;        // float rotZ (radians)
+constexpr unsigned kTESObjectREFR_ParentCell = 0x40;  // TESObjectCELL* pParentCell
+
+// Actor (fnv_decomp Actor.h:99-129 XBOX_RETAIL_PDB; xNVSE GameObjects.h:486-494):
+constexpr unsigned kActor_AVOwner = 0xA4;        // ActorValueOwner avOwner (xNVSE GameForms.h:1325-1330: vtable slot 3 GetCurrentActorValue, slot 8 GetPermanentActorValue)
+constexpr unsigned kActor_MyKiller = 0xC0;       // Actor* pMyKiller
+constexpr unsigned kActor_InCombat = 0x104;      // bool bInCombat
+constexpr unsigned kActor_LifeState = 0x108;     // ACTOR_LIFE_STATE eLifeState (1=dying, 2=dead)
+constexpr unsigned kActor_CombatTarget = 0x128;  // Actor* pCurrentCombatTarget
+constexpr unsigned kFn_Actor_IsSneaking = 0x004997B0;  // bool __thiscall Actor::IsSneaking() (units.json)
+
+// BaseProcess / MiddleHighProcess (fnv_decomp MiddleHighProcess.h:75-108 XBOX_RETAIL_PDB; xNVSE GameProcess.h:97,705):
+constexpr unsigned kProcess_CurrentPackage = 0x04;   // PackageInfo.package (TESPackage*)
+constexpr unsigned kMidHigh_DeadDetectList = 0xC8;   // BSSimpleList<TESObjectREFR*> DeadDetectList (not a pointer: embedded head node!)
+constexpr unsigned kMidHigh_WeaponDrawn = 0x135;     // bool bWeaponDrawn
+constexpr unsigned kMidHigh_SitSleepState = 0x13D;   // unsigned char cSitSleepState
+
+// ActorValue::Index (fnv_decomp include/ActorValue.h:14-48):
+constexpr int kAV_Perception = 6;
+constexpr int kAV_Health = 16;
+constexpr int kAV_PerceptionCond = 25;   // head
+constexpr int kAV_EnduranceCond = 26;    // torso
+constexpr int kAV_LeftAttackCond = 27;   // left arm
+constexpr int kAV_RightAttackCond = 28;  // right arm
+constexpr int kAV_LeftMobilityCond = 29; // left leg
+constexpr int kAV_RightMobilityCond = 30;// right leg
+constexpr int kAV_Sneak = 42;
+
+// World camera & projection (fnv_decomp units.json, NiNode.h:22 size 0xAC, BSSceneGraph.h:5 5 members, SceneGraph.h:7 size 0xC0; xNVSE NiObjects.h:275,286):
+constexpr unsigned kFn_Main_GetWorldSceneGraph = 0x0045C670;  // SceneGraph* __cdecl Main_GetWorldSceneGraph()
+constexpr unsigned kSceneGraph_Camera = 0xAC;                 // NiCamera* camera (first of 5 BSSceneGraph members after 0xAC NiNode)
+constexpr unsigned kFn_NiCamera_WorldPtToScreenPt3 = 0x00A6FDB0;  // bool __thiscall(const float pt[3], float& x, float& y, float& z, float tol)
+
+// HUDMainMenu tile lookup & update (fnv_decomp Tile.h:228-230; xNVSE GameUI.cpp:45, GameUI.h:91-95, GameTiles.h:35-37,160,250-260, GameTiles.cpp:91):
+constexpr unsigned kAddr_TileMenuArray = 0x011F350C;  // TileMenu*** g_tileMenuArray
+constexpr unsigned kHUDMainMenuIdx = 3;               // kMenuType_HUDMain (1004) - kMenuType_Min (1001)
+constexpr unsigned kTile_ChildHead = 0x04;            // Tile::ChildNode* head (DList<Tile> / NiTPointerList<Tile*>)
+constexpr unsigned kTileNode_Next = 0x00;             // ChildNode* next
+constexpr unsigned kTileNode_Data = 0x08;             // Tile* data
+constexpr unsigned kTile_NamePtr = 0x20;              // BSStringT<char>::m_data (const char*)
+constexpr unsigned kFn_Tile_SetFloatValue = 0x00A012D0;  // void __thiscall(UInt32 traitID, float val, bool propagate)
+constexpr unsigned kTileVal_X = 0x0FA1;
+constexpr unsigned kTileVal_Y = 0x0FA2;
+constexpr unsigned kTileVal_Visible = 0x0FA3;
+
 }  // namespace nvse

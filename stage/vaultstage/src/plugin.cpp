@@ -272,6 +272,7 @@ void ListenGameEvents() {
 
 bool EvalElement(const std::string& expr, Element& r, bool* ok, std::string& err);  // below
 int SehReadForm(const void* form, unsigned* id, int* type);                         // below
+void TickFollowedLines();                                                           // below (0.7.0)
 
 // ---- 0.6.2 heap watch (2026-12-06; host: "Do what you need to with vaultstage") ----
 // Six crashes on 2026-12-06 were the main heap's allocator (top frame 0x00aaa60a, AbstractHeap code) tripping over
@@ -463,6 +464,7 @@ void OnMainGameLoop() {
   }
   ScanNoises();
   DrainWorld();
+  TickFollowedLines();
   // Watched keys (input.watch): report a press (up -> down) while the game is the front window. Win32 only, no game memory.
   {
     static std::map<int, bool> down;
@@ -688,6 +690,309 @@ bool ReadDetection(const std::string& expr, vs::DetectResult& out, std::string& 
   return true;
 }
 
+// ---- 0.7.0: bulk scene.snapshot + 60 Hz head-following subtitles (ADR-006, 2026-12-08) --------------------------
+// Pure POD buffers inside __try (no C++ destructors in SEH functions). Every offset is cited in nvse_abi.h.
+constexpr int kMaxSnapActors = 64;
+constexpr int kMaxDeadSeen = 16;
+struct RawSnapActor {
+  unsigned formId, baseId, cellId, combatTarget, killer, packageId;
+  int formType, lifeState, sitSleep;
+  unsigned char dead, inCombat, weaponDrawn, sneaking;
+  float x, y, z, heading;
+  float hp, hpMax, perception, sneak;
+  float limbs[6];
+  int nDeadSeen;
+  unsigned deadSeen[kMaxDeadSeen];
+  int nDet;
+  RawDet det[kMaxDet];
+};
+
+using GetAVFloatFn = float(__thiscall*)(void* avOwner, int av);
+using IsSneakingFn = bool(__thiscall*)(const void* actor);
+
+int SehReadSceneSnapshot(bool withDetect, RawSnapActor* out, int cap, int* nOut) {
+  *nOut = 0;
+  __try {
+    const char* pl = (const char*)(uintptr_t)kProcessLists;
+    const char* const* base = *(const char* const* const*)(pl + kPL_Base);
+    const unsigned max = *(const unsigned short*)(pl + kPL_Max);
+    const unsigned head = *(const unsigned*)(pl + kPL_HeadHigh), tail = *(const unsigned*)(pl + kPL_TailHigh);
+    if (!base) return 0;
+    auto isSneakFn = (IsSneakingFn)(uintptr_t)kFn_Actor_IsSneaking;
+    for (unsigned i = head; i <= tail && i < max && *nOut < cap; i++) {
+      const char* a = base[i];
+      if (!a) continue;
+      const unsigned char ft = *(const unsigned char*)(a + kTESForm_FormType);
+      if (ft != kFormType_ActorRef && ft != kFormType_CreatureRef) continue;
+      const char* proc = *(const char* const*)(a + kActor_Process);
+      if (!proc || *(const int*)(proc + kProcess_Level) != 0) continue;
+
+      RawSnapActor& r = out[(*nOut)++];
+      memset(&r, 0, sizeof r);
+      r.formId = *(const unsigned*)(a + kTESForm_FormID);
+      r.formType = ft;
+      const char* bf = *(const char* const*)(a + kTESObjectREFR_BaseForm);
+      r.baseId = bf ? *(const unsigned*)(bf + kTESForm_FormID) : 0;
+      const char* cell = *(const char* const*)(a + kTESObjectREFR_ParentCell);
+      r.cellId = cell ? *(const unsigned*)(cell + kTESForm_FormID) : 0;
+
+      const float* pos = (const float*)(a + kTESObjectREFR_Pos);
+      r.x = pos[0]; r.y = pos[1]; r.z = pos[2];
+      float deg = (*(const float*)(a + kTESObjectREFR_RotZ)) * 57.2957795f;
+      while (deg < 0.f) deg += 360.f;
+      while (deg >= 360.f) deg -= 360.f;
+      r.heading = deg;
+
+      r.inCombat = *(const unsigned char*)(a + kActor_InCombat) ? 1 : 0;
+      r.lifeState = *(const int*)(a + kActor_LifeState);
+      r.dead = (r.lifeState == 1 || r.lifeState == 2) ? 1 : 0;
+      const char* ct = *(const char* const*)(a + kActor_CombatTarget);
+      r.combatTarget = ct ? *(const unsigned*)(ct + kTESForm_FormID) : 0;
+      const char* kl = *(const char* const*)(a + kActor_MyKiller);
+      r.killer = kl ? *(const unsigned*)(kl + kTESForm_FormID) : 0;
+
+      const char* pkg = *(const char* const*)(proc + kProcess_CurrentPackage);
+      r.packageId = pkg ? *(const unsigned*)(pkg + kTESForm_FormID) : 0;
+      r.weaponDrawn = *(const unsigned char*)(proc + kMidHigh_WeaponDrawn) ? 1 : 0;
+      r.sitSleep = *(const unsigned char*)(proc + kMidHigh_SitSleepState);
+      r.sneaking = isSneakFn(a) ? 1 : 0;
+
+      void* avOwner = (void*)(a + kActor_AVOwner);
+      void* const* vtbl = *(void* const* const*)avOwner;
+      if (vtbl) {
+        auto getCur = (GetAVFloatFn)vtbl[3];   // xNVSE GameForms.h:1325 GetActorValue
+        auto getPerm = (GetAVFloatFn)vtbl[8];  // xNVSE GameForms.h:1330 GetPermanentActorValue
+        r.hp = getCur(avOwner, kAV_Health);
+        r.hpMax = getPerm(avOwner, kAV_Health);
+        r.perception = getCur(avOwner, kAV_Perception);
+        r.sneak = getCur(avOwner, kAV_Sneak);
+        const int limbAvs[6] = {kAV_PerceptionCond, kAV_EnduranceCond, kAV_LeftAttackCond,
+                                kAV_RightAttackCond, kAV_LeftMobilityCond, kAV_RightMobilityCond};
+        for (int k = 0; k < 6; k++) r.limbs[k] = getCur(avOwner, limbAvs[k]);
+      }
+
+      // Embedded BSSimpleList<TESObjectREFR*> DeadDetectList at MiddleHighProcess +0xC8
+      const char* dnode = proc + kMidHigh_DeadDetectList;
+      for (int steps = 0; dnode && steps < 128 && r.nDeadSeen < kMaxDeadSeen;
+           steps++, dnode = *(const char* const*)(dnode + kList_Next)) {
+        const char* body = *(const char* const*)(dnode + kList_Item);
+        if (!body) continue;
+        unsigned bid = *(const unsigned*)(body + kTESForm_FormID);
+        if (bid) r.deadSeen[r.nDeadSeen++] = bid;
+      }
+
+      if (withDetect) {
+        int nd = 0;
+        const char* node = *(const char* const*)(proc + kHigh_Detected);
+        for (int steps = 0; node && steps < 512 && nd < kMaxDet; steps++, node = *(const char* const*)(node + kList_Next)) {
+          const char* d = *(const char* const*)(node + kList_Item);
+          if (!d) continue;
+          const char* other = *(const char* const*)(d + kDet_Actor);
+          if (!other) continue;
+          RawDet& de = r.det[nd++];
+          de.formId = *(const unsigned*)(other + kTESForm_FormID);
+          de.level = *(const unsigned char*)(d + kDet_Level);
+          de.value = *(const int*)(d + kDet_Value);
+          de.x = *(const float*)(d + kDet_Location);
+          de.y = *(const float*)(d + kDet_Location + 4);
+          de.z = *(const float*)(d + kDet_Location + 8);
+          de.time = *(const float*)(d + kDet_Time);
+          de.los = *(const unsigned char*)(d + kDet_InLOS);
+        }
+        r.nDet = nd;
+      }
+    }
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+
+bool ReadSceneSnapshot(bool withDetect, vs::SnapshotResult& out, std::string& err) {
+  static RawSnapActor buf[kMaxSnapActors];
+  int n = 0;
+  if (int ex = SehReadSceneSnapshot(withDetect, buf, kMaxSnapActors, &n)) {
+    err = "exception " + Hex(ex) + " reading scene.snapshot";
+    g_bridge.log("scene.snapshot EXCEPTION " + Hex(ex));
+    return false;
+  }
+  out.actors.reserve(n);
+  for (int i = 0; i < n; i++) {
+    const RawSnapActor& r = buf[i];
+    vs::SnapshotActor a;
+    a.formId = r.formId; a.formType = r.formType; a.baseId = r.baseId; a.cellId = r.cellId;
+    a.x = r.x; a.y = r.y; a.z = r.z; a.heading = r.heading;
+    a.lifeState = r.lifeState; a.dead = r.dead != 0; a.inCombat = r.inCombat != 0;
+    a.combatTarget = r.combatTarget; a.killer = r.killer; a.packageId = r.packageId;
+    a.weaponDrawn = r.weaponDrawn != 0; a.sitSleep = r.sitSleep; a.sneaking = r.sneaking != 0;
+    a.hp = r.hp; a.hpMax = r.hpMax; a.perception = r.perception; a.sneak = r.sneak;
+    for (int k = 0; k < 6; k++) a.limbs[k] = r.limbs[k];
+    for (int k = 0; k < r.nDeadSeen; k++) a.deadSeen.push_back(r.deadSeen[k]);
+    for (int k = 0; k < r.nDet; k++) {
+      vs::DetectEntry d;
+      d.formId = r.det[k].formId; d.level = r.det[k].level; d.value = r.det[k].value;
+      d.x = r.det[k].x; d.y = r.det[k].y; d.z = r.det[k].z; d.time = r.det[k].time; d.los = r.det[k].los != 0;
+      a.detected.push_back(d);
+    }
+    out.actors.push_back(std::move(a));
+  }
+  return true;
+}
+
+// ---- 0.7.0: 60 Hz head-following subtitles (main thread only; never caches raw Actor* or Tile* across frames) ----
+struct ActiveFollow {
+  vs::LineFollowSpec spec;
+  long long expiresMs = 0;
+};
+std::map<std::string, ActiveFollow> g_follows;
+bool g_linesHidden = false;
+constexpr size_t kMaxFollows = 16;
+
+using GetSceneGraphFn = void*(__cdecl*)();
+using WorldToScreenFn = bool(__thiscall*)(void* cam, const float* pt, float* ox, float* oy, float* oz, float tol);
+using TileSetFloatFn = void(__thiscall*)(void* tile, unsigned traitId, float val, bool propagate);
+
+// Look up a child tile directly under HUDMainMenu by name; returns nullptr if missing or on fault.
+// xNVSE GameUI.cpp:45,67: 0x011F350C is TileMenu*** g_tileMenuArray -> *g_tileMenuArray is TileMenu** (NiTArray.m_pBase).
+void* SehFindHudTile(const char* tileName) {
+  __try {
+    void** arr = *(void***)(uintptr_t)kAddr_TileMenuArray;
+    if (!arr) return nullptr;
+    char* hud = (char*)arr[kHUDMainMenuIdx];
+    if (!hud) return nullptr;
+    const char* node = *(const char* const*)(hud + kTile_ChildHead);
+    for (int steps = 0; node && steps < 512; steps++, node = *(const char* const*)(node + kTileNode_Next)) {
+      char* child = *(char* const*)(node + kTileNode_Data);
+      if (!child) continue;
+      const char* nm = *(const char* const*)(child + kTile_NamePtr);
+      if (nm && _stricmp(nm, tileName) == 0) return child;
+    }
+    return nullptr;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+}
+
+int SehHideHudTile(const char* tileName) {
+  __try {
+    void* t = SehFindHudTile(tileName);
+    if (!t) return 0;
+    auto setF = (TileSetFloatFn)(uintptr_t)kFn_Tile_SetFloatValue;
+    setF(t, kTileVal_Visible, 0.f, true);
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+
+// Find actor by FormID in ProcessLists high band, project its head through NiCamera::WorldPtToScreenPt3, update HUD tile.
+// whyCode: 0=ok, 1=no_tile, 2=hidden, 3=no_actor, 4=no_cam, 5=off_screen
+int SehUpdateFollowOne(unsigned actorId, const char* tileName, float headZ, float uiW, float uiH, float wrapW,
+                       float tileH, float gap, bool hidden, bool* onScreen, float* outX, float* outY,
+                       float* outSx, float* outSy, float* outSz, int* whyCode) {
+  *onScreen = false; *outX = 0; *outY = 0; *outSx = 0; *outSy = 0; *outSz = 0; *whyCode = 0;
+  __try {
+    void* tile = SehFindHudTile(tileName);
+    if (!tile) { *whyCode = 1; return 0; }
+    auto setF = (TileSetFloatFn)(uintptr_t)kFn_Tile_SetFloatValue;
+    if (hidden) { setF(tile, kTileVal_Visible, 0.f, true); *whyCode = 2; return 0; }
+
+    // Find live Actor* in ProcessLists high-process band (zero stale pointers)
+    const char* actor = nullptr;
+    const char* pl = (const char*)(uintptr_t)kProcessLists;
+    const char* const* base = *(const char* const* const*)(pl + kPL_Base);
+    const unsigned max = *(const unsigned short*)(pl + kPL_Max);
+    const unsigned head = *(const unsigned*)(pl + kPL_HeadHigh), tail = *(const unsigned*)(pl + kPL_TailHigh);
+    if (base) {
+      for (unsigned i = head; i <= tail && i < max; i++) {
+        const char* a = base[i];
+        if (a && *(const unsigned*)(a + kTESForm_FormID) == actorId) { actor = a; break; }
+      }
+    }
+    if (!actor) { setF(tile, kTileVal_Visible, 0.f, true); *whyCode = 3; return 0; }
+
+    auto getSG = (GetSceneGraphFn)(uintptr_t)kFn_Main_GetWorldSceneGraph;
+    char* sg = (char*)getSG();
+    void* cam = sg ? *(void* const*)(sg + kSceneGraph_Camera) : nullptr;
+    if (!cam) { setF(tile, kTileVal_Visible, 0.f, true); *whyCode = 4; return 0; }
+
+    const float* p = (const float*)(actor + kTESObjectREFR_Pos);
+    float pt[3] = {p[0], p[1], p[2] + headZ};
+    float sx = 0, sy = 0, sz = 0;
+    auto proj = (WorldToScreenFn)(uintptr_t)kFn_NiCamera_WorldPtToScreenPt3;
+    bool ok = proj(cam, pt, &sx, &sy, &sz, 1e-5f);
+    *outSx = sx; *outSy = sy; *outSz = sz;
+    if (!ok || sz <= 0.f || sz >= 1.f || sx < 0.f || sx > 1.f || sy < 0.f || sy > 1.f) {
+      setF(tile, kTileVal_Visible, 0.f, true);
+      *whyCode = 5;
+      return 0;
+    }
+    float x = sx * uiW;
+    float minX = wrapW * 0.5f, maxX = uiW - minX;
+    if (x < minX) x = minX;
+    if (x > maxX) x = maxX;
+    float y = (1.f - sy) * uiH - tileH - gap;
+    if (y < 0.f) y = 0.f;
+    *onScreen = true; *outX = x; *outY = y;
+    setF(tile, kTileVal_X, x, true);
+    setF(tile, kTileVal_Y, y, true);
+    setF(tile, kTileVal_Visible, 1.f, true);
+    return 0;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return (int)GetExceptionCode(); }
+}
+
+void TickFollowedLines() {
+  if (g_follows.empty()) return;
+  long long now = UnixMs();
+  static bool warned = false;
+  for (auto it = g_follows.begin(); it != g_follows.end(); ) {
+    if (it->second.expiresMs > 0 && now >= it->second.expiresMs) {
+      SehHideHudTile(it->first.c_str());
+      it = g_follows.erase(it);
+      continue;
+    }
+    const auto& s = it->second.spec;
+    bool on = false; float x = 0, y = 0, sx = 0, sy = 0, sz = 0; int why = 0;
+    if (int ex = SehUpdateFollowOne(s.actorId, s.tile.c_str(), s.headZ, s.uiW, s.uiH, s.wrapW, s.tileH, s.gap,
+                                    g_linesHidden, &on, &x, &y, &sx, &sy, &sz, &why)) {
+      if (!warned) { warned = true; g_bridge.log("line.follow tick EXCEPTION " + Hex(ex) + " (reported once)"); }
+    }
+    ++it;
+  }
+}
+
+bool FollowLine(const vs::LineFollowSpec& spec, vs::LineFollowResult& out, std::string& err) {
+  if (g_follows.size() >= kMaxFollows && !g_follows.count(spec.tile)) { err = "too many followed lines"; return false; }
+  ActiveFollow f;
+  f.spec = spec;
+  f.expiresMs = spec.ms > 0 ? UnixMs() + spec.ms : 0;
+  g_follows[spec.tile] = f;
+  int why = 0;
+  if (int ex = SehUpdateFollowOne(spec.actorId, spec.tile.c_str(), spec.headZ, spec.uiW, spec.uiH, spec.wrapW,
+                                  spec.tileH, spec.gap, g_linesHidden, &out.onScreen, &out.x, &out.y,
+                                  &out.sx, &out.sy, &out.sz, &why)) {
+    err = "exception " + Hex(ex) + " in line.follow";
+    g_bridge.log("line.follow EXCEPTION " + Hex(ex) + ": " + spec.tile);
+    g_follows.erase(spec.tile);
+    return false;
+  }
+  static const char* kWhy[] = {"ok", "no_tile", "hidden", "no_actor", "no_cam", "off_screen"};
+  out.why = (why >= 0 && why <= 5) ? kWhy[why] : "unknown";
+  return true;
+}
+
+bool ClearLine(const std::string& tile, bool hasHidden, bool hidden, std::string&) {
+  if (hasHidden) {
+    g_linesHidden = hidden;
+    for (auto& kv : g_follows) {
+      if (hidden) SehHideHudTile(kv.first.c_str());
+    }
+    if (tile.empty()) return true;
+  }
+  if (tile.empty()) {
+    for (auto& kv : g_follows) SehHideHudTile(kv.first.c_str());
+    g_follows.clear();
+  } else {
+    SehHideHudTile(tile.c_str());
+    g_follows.erase(tile);
+  }
+  return true;
+}
+
 std::vector<std::string> ListPlugins(const std::wstring& pluginDir) {
   std::vector<std::string> out;
   WIN32_FIND_DATAW fd;
@@ -706,7 +1011,7 @@ extern "C" {
 bool NVSEPlugin_Query(const NVSEInterface* nvse, PluginInfo* info) {
   info->infoVersion = PluginInfo::kInfoVersion;
   info->name = "VaultStage";
-  info->version = 8;  // 0.6.2
+  info->version = 10;  // 0.7.1
   if (nvse->isEditor) return false;  // game only
   if (nvse->runtimeVersion != RUNTIME_VERSION_1_4_0_525) return false;  // the decomp's and our pinned exe
   if (nvse->isNogore) return false;
@@ -738,6 +1043,9 @@ bool NVSEPlugin_Load(const NVSEInterface* nvse) {
     g_stage->scripts.eval = ScriptEval;
     g_stage->scripts.detect = ReadDetection;
   }
+  g_stage->scripts.snapshot = ReadSceneSnapshot;
+  g_stage->scripts.lineFollow = FollowLine;
+  g_stage->scripts.lineClear = ClearLine;
   g_bridge.setTick(OnIoTick);
   if (!g_bridge.start(pluginDir + L"VaultStage\\")) return false;
   g_bridge.log(std::string("script.run ") + (g_console ? "on (console v" + std::to_string(g_console->version) + ")" : "OFF") +
