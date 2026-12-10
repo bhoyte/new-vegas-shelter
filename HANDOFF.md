@@ -1,12 +1,15 @@
-# Handoff: new-vegas-shelter -> Claude Code (updated 2026-12-08)
+# Handoff: new-vegas-shelter (updated 2026-12-09)
 
-You are picking up **new-vegas-shelter**: an interactive Fallout: New Vegas livestream (Twitch + YouTube) built on a
+You are picking up **new-vegas-shelter**: an interactive *Fallout: New Vegas* livestream (Twitch + YouTube) built on a
 Node 24 / TypeScript control plane (`tower/`) and a 32-bit x86 MSVC xNVSE plugin (`stage/vaultstage/`, `VaultStage.dll`
 `0.8.0` targeting Steam `FalloutNV.exe 1.4.0.525`). It reuses the shape of `../cp2077-live` (read-only reference).
 
 On **2026-12-07**, the host accepted **[`ADR-006`](wiki/decisions/ADR-006-living-mojave.md)**, evolving the pure-siege
 format (`ADR-005`) into a **Living Mojave** character-driven hub with rotating activities (Saloon Downtime, Wasteland
-Tribunals, Faction Shakedowns, Thorn Rookie Combine / Grudge Duels, Night Watch Horror, and Exterior Sieges).
+Tribunals, Faction Shakedowns, Thorn Rookie Combine / Grudge Duels, Night Watch Horror, and Exterior Sieges). Rough
+long-range backlog notes ("Passive Gaming" Two-Speed sim + Directive Compiler, Username-Indexed VODs, 4-rung onboarding,
+multi-species Silhouette Roster, 3-tier Mojave scale / A-B dual-stage) are archived and grounded in
+[`wiki/review-2026-12-09-aistudio-part2.md`](wiki/review-2026-12-09-aistudio-part2.md) (**not** an ADR-006 pivot).
 
 ## Read first (in this order)
 1. [`AGENTS.md`](AGENTS.md) — operating contract (wiki rules, engine ladder, x86 C++ rules, latency rules).
@@ -15,55 +18,55 @@ Tribunals, Faction Shakedowns, Thorn Rookie Combine / Grudge Duels, Night Watch 
    rules, economy, presentation, and build priority order.
 4. [`wiki/perception.md`](wiki/perception.md), [`wiki/detection-formula.md`](wiki/detection-formula.md),
    [`wiki/npc-direction.md`](wiki/npc-direction.md), [`wiki/engine-facts.md`](wiki/engine-facts.md),
-   [`wiki/host-stack.md`](wiki/host-stack.md).
+   [`wiki/places.md`](wiki/places.md), [`wiki/host-stack.md`](wiki/host-stack.md).
 
 The wiki is a notebook, not marching orders. Discovered truths (code, game, measurements) win: say so and update the
 page.
 
-## Completed in ADR-006 Steps 0–3 (2026-12-08, all live-proven)
+## Completed & live-proven (2026-12-08 – 2026-12-09)
 - **Step 0 (Alt-Tab QoL) — DONE:** `nvse_stewie_tweaks.ini` + `OneTweak.ini` keep FNV running live at 60 fps while unfocused (backup `s00-backup-14-before-alttab-fix`, manifest `15`).
 - **Step 1 (NVHR test) — REJECTED & ROLLED BACK:** GitHub NVHR `v4.1` (`ec85dc9`) crashed 2/2 soak runs at `0x004EFFEA` with marker X-coord float corruption into `NiNode`; rolled back cleanly (`-Undo`, back to manifest `15`, recorded in `wiki/dead-ends.md`).
-- **Step 2 (`VaultStage 0.7.1` -> `0.8.0`) — DONE & LIVE-PROVEN:**
-  - `scene.snapshot`: 23 high-process actors in **95 us**; wired into `awareness.ts`, cutting `perception_watch` from **350 ms / 149 cmds (9 actors)** to **46 ms / 1 cmd (12 actors, 132 pairs)**.
+- **Step 2 (`VaultStage 0.7.1` -> `0.8.0`) — DONE & LIVE-PROVEN (zero raw hooks):**
+  - `scene.snapshot`: 23 high-process actors in **95 µs**; wired into `awareness.ts`, cutting `perception_watch` from **350 ms / 149 cmds (9 actors)** to **46 ms / 1 cmd (12 actors, 132 pairs)**.
   - `line.follow` / `line.clear`: **60 Hz per-frame head-following subtitles** in `OnMainGameLoop` (`SceneGraph::camera +0xAC` -> `NiCamera::WorldPtToScreenPt3 0x00A6FDB0` -> `Tile::SetFloatValue 0x00A012D0`), auto-hiding off screen.
-  - Item 8 (`0.8.0`, zero raw hooks): `nav.cover` (live `NavMeshTriangle` cover bits `0x0FBE0000`, **153 us** across 24 navmeshes), `nav.path` (side-effect-free C++ A\* over live NavMeshes, **762–968 us**), `combat.cover` (live `CombatCoverMap` + `CombatProcedureBeInCover`, **1–3 us**), and `player.choice` (`DialogMenu` read-only observer).
+  - Item 8 (`0.8.0`): `nav.cover` (live `NavMeshTriangle` cover bits `0x0FBE0000`, **84–153 µs**), `nav.path` (side-effect-free C++ A\* over live NavMeshes, **762–1,180 µs**), `combat.cover` (live `CombatCoverMap` reservations & procedures, **1–3 µs**), and `player.choice` (`DialogMenu` read-only observer).
 - **Step 3 (Perception Gaps 1–8 & NPC Direction) — DONE:**
-  - NPC-to-NPC overheard speech (`heard_speech` + `maxSpeechChain` anti-loop guard), `world.hit` + friendly fire, crippled limbs/posture/activity, `DeadDetectList` corpse discovery, wall/cell hearing occlusion (`GetP2PRayCastRange`), richer scenery (`doors`, `FURN`, `staticHint`), decoupled/posture-anchored/archetype-cached vision, two-tier SQLite persistent character memory (`tower/src/memory-db.ts`), and live-proven NPC direction (`tower/src/direct.ts`, 9/10 `Loose*` gestures, `SetAlert`, `Look`, `DefaultSandboxLinkedMarker256`, 55 MCP tools total).
+  - NPC-to-NPC overheard speech (`heard_speech` + `maxSpeechChain` anti-loop guard), `world.hit` + friendly fire, crippled limbs/posture/activity, `DeadDetectList` corpse discovery, wall/cell hearing occlusion (`GetP2PRayCastRange`), richer scenery (`doors`, `FURN`, `staticHint`), decoupled/posture-anchored/archetype-cached vision, two-tier SQLite persistent character memory (`tower/src/memory-db.ts`), and live-proven NPC direction (`tower/src/direct.ts`, 9/10 `Loose*` gestures, `SetAlert`, `Look`, `DefaultSandboxLinkedMarker256`, **55 MCP tools** total).
+- **Firefight Polish & Cell-Centered Arena A (2026-12-08 – 2026-12-09) — `18/18` clean pooled trials:**
+  - **Camera safety (`tower/src/server.ts`):** `camOverhead` sets `player.SetGhost 1` (preventing crossfire kills on the invisible body that crashed F10 `camLeap` at `0x008B0290`); `camLeap` restores `SetGhost 0` + dead-body `Resurrect 1` guard.
+  - **Zero-`MarkForDelete` pooled cast rule:** spawning a fixed actor + marker pool ONCE and reusing via `StopCombat` + `SetPosEx` + `RestoreAV` + `Disable` eliminated the `0x009938BA` AI-thread UAF and ran **18/18 trials cleanly** across three 6-trial A/B runs (`2026-12-08-firefight-ab.json`, `2026-12-09-firefight-cover-ab.json`, `2026-12-09-arena-a-ab.json`).
+  - **Two more stability catches (recorded in `wiki/engine-facts.md`):**
+    1. Never call JIP `GetPointInNavMesh` (`nav_nearest`) right before `PlaceAtMe XMarker` (crashed 2/2 at `0.04 s`, including `0x0056F989` on `AI Linear Task Thread 2`); pre-verify coordinates and skip `GetPointInNavMesh` during setup.
+    2. Use a **clean 25-cell bookmark save** at the arena rather than spawning after a far `player_goto` (35–36 loaded cells). Keep off-camera spawns inside the same `4,096 × 4,096` cell and pace `PlaceAtMe` (250 ms) + settle (600+ ms) before `RemoveAllItems`.
+  - **Arena A — East Vegas Parking Lot & Pipe Terrace (`cell 0, 19`, `2246, 79908, 4341`):** table-flat (`relief 17`), `1,850–2,246 u` single-cell margin on all 4 sides, 24 baked cover spots around two horizontal wrecked cars (`Car03` / `Car01`) + stone retaining wall + fence, 0 nearby actors/creatures; host saved a clean 25-cell bookmark save and marked F11 overhead (`raw/camera-marks/20261210T030948-Wilderness.jpg`).
+  - **Mirror-match proof at Arena A (`10/10` DT, `50/50` Guns via `ForceAV`, `SetCombatStyle CSNCRTrooper`, off-camera walk-ins, free PG cover AI):** Frontal Hold hit **`0.91×`** symmetry (`59.3` vs `60.3` hits); `CombatCoverMap` reserved `2–4` live spots simultaneously; wrecked-car cover cut incoming damage **`5×–8×`** (`32–61` dmg behind cars vs `250–418` dmg in the open East lane), punishing an unsupported solo flanker (`0.91× -> 0.56×`).
 
-## Next up: Step 4 — First Living Mojave vertical slice (`ADR-006`)
-- One hub interior (Prospector Saloon — F10/F11 cutaway camera already proven) running Downtime (2–3 bound characters with autonomous NPC-to-NPC banter, 60 Hz subtitles, gestures, persistent SQLite memory) + Crisis Vote (`1`/`2`/`3`) / Faction Shakedown + Roman death vote + simple OBS AI Radio DJ sting, then Thorn Rookie Combine, then Exterior Sieges.
-- **Locked ADR-006 rules:**
-  - Paying members always return with debuffs, nemesis style.
-  - Non-payer deaths = Roman vote (no coin flip; >= 10 votes to live, else permadeath; multiple deaths = one group vote).
-  - Stream-expiring Caps, no betting at launch; free Crisis Votes (`1/2/3`), `!back`, `!tip`, dynamic `ActiveChatters`
-    scaling, `!cosign` Quorum.
-  - Above-head subtitles + simple Radio DJ; **no in-engine lip-sync**.
+## Next up (Host priority: Firefight Polish -> Living Mojave Vertical Slice)
+1. **Firefight polish on Arena A:**
+   - Covered/high-ground flanking (e.g., West pipe terrace `+80 u` or 2-man bounding flank) to prove when a flank beats dug-in cover.
+   - Squad roles & Silhouette readability (mixed loadouts: rifleman + shotgun breacher + heavy; contrasting silhouettes like Ghoul / Securitron / Super Mutant testing `0x3C` `ACRE` combat packages).
+   - Productize the proven zero-`MarkForDelete` off-camera-entry arena runner into `tower/src/firefight.ts` + MCP tools with structured phase/hit/damage logs.
+2. **ADR-006 Step 4 — First Living Mojave vertical slice:**
+   - Prospector Saloon interior (F10/F11 cutaway already proven) with 2–3 bound characters running autonomous NPC-to-NPC banter (`heard_speech` + 60 Hz subtitles + gestures + persistent SQLite memory) + Crisis Vote (`1`/`2`/`3`) / Faction Shakedown + Roman death vote + simple AI Radio DJ sting, then Thorn Rookie Combine, then Exterior Sieges.
+   - **Locked ADR-006 rules:** paying members return with debuffs (nemesis style); non-payer deaths = Roman vote (`>= 10` votes to live, else permadeath; group vote for multiple deaths, no coin flip); stream-expiring Caps, no betting at launch; 60 Hz above-head subtitles + Radio DJ, **no in-engine lip-sync**.
 
-## Where things stand on disk (2026-12-07)
-- **VaultStage:** `0.6.2` installed (`script.run`, `script.eval` with form addresses, `npc.detection`, JohnnyGuitar
-  `npc.said`/`world.subtitle`/`actor.dying`/`actor.process`, xNVSE `world.hit`/`world.combat`/`world.death`/
-  `world.open`/`world.close`, `HighProcess +0x3dc` `world.noise`, F8/F10/F11 key watches, `mem.heap` + `mem.trace`).
-- **Tower (`tower/`):** Node 24, zero runtime deps, port 7078, **49 MCP tools** at `POST /mcp` (`.mcp.json`,
-  `wiki/tools.md`). Full perception bench (`B-01`), detection formula (`detect.ts`), awareness map, perception log,
-  witness memory, engine descriptions + 189 map markers (`describe.ts`), 16,386-cell Mojave map (`places.ts`), vision
-  crops (`vision.ts`), OpenRouter mind (`mind.ts`, key in gitignored `tower/data/openrouter.json`), speech cues +
-  above-head HUD bubbles (`speech.ts`, `line.ts`), `game_settled` + F8 claim, `crash_check`.
-- **Database (`tower/src/vault.ts`):** still holds the old Vault schema; leave it alone until Perception + VaultStage
-  upgrades are done and we build the Living Mojave schema cleanly in one pass.
-- **Verification:** `bash tests/check.sh` runs offline checks (typecheck, unit tests, sim smoke, VaultStage build +
-  native tests, PowerShell parse checks).
+## Where things stand on disk (2026-12-09)
+- **VaultStage (`0.8.0`, installed `3E6CA8233723DC24`):** `script.run`, `script.eval` (with form addresses), `scene.snapshot`, `line.follow` / `line.clear`, `nav.cover`, `nav.path`, `combat.cover`, `player.choice`, `npc.detection`, JohnnyGuitar dialogue/subtitle/death events, xNVSE hit/combat/death/door events, `HighProcess +0x3dc` `world.noise`, F8/F10/F11 key watches, `mem.heap` + `mem.trace`.
+- **Tower (`tower/`):** Node 24, zero runtime deps, port `7078`, **55 MCP tools** at `POST /mcp` (`.mcp.json`, [`wiki/tools.md`](wiki/tools.md)). Full perception bench (`B-01`), detection formula (`detect.ts`), awareness map (`awareness.ts` on `scene.snapshot`), perception log, witness memory (`witness.ts`), engine descriptions + 189 map markers (`describe.ts`), 16,386-cell Mojave map (`places.ts`), vision crops (`vision.ts`), persistent SQLite character memory (`memory-db.ts`), OpenRouter mind (`mind.ts`), speech cues + 60 Hz head-following subtitles (`speech.ts`, `line.ts`), NPC direction (`direct.ts`), `game_settled` + F8 claim, `crash_check`.
+- **Show database (`tower/src/vault.ts`):** still holds the old Vault schema; leave it alone until we build the Living Mojave schema cleanly in one pass.
+- **Verification:** `bash tests/check.sh` runs offline checks (typecheck, unit tests, sim smoke, VaultStage build + native tests, PowerShell parse checks).
 
 ## Facts about this PC
 - FNV: `C:\Program Files (x86)\Steam\steamapps\common\Fallout New Vegas` (Steam `1.4.0.525`, all DLC, 4GB-patched,
-  xNVSE 6.4.9, JIP LN 57.30, JohnnyGuitar 5.28, ShowOff 1.84, Stewie Tweaks 10.05 + VNV INI, NVTF 10.61 + INI 1.06,
-  Crash Logger 5.17a, OneTweak 2.0.1.1, VaultStage 0.6.2; GECK + Extender).
+  xNVSE 6.4.9, JIP LN 57.30, JohnnyGuitar 5.28, ShowOff 1.84, Stewie Tweaks 10.05 + VNV INI + unfocused-run INI, NVTF
+  10.61 + INI 1.06, Crash Logger 5.17a, OneTweak 2.0.1.1, **VaultStage 0.8.0**; GECK + Extender; no NVHR).
 - User folder: `%USERPROFILE%\Documents\My Games\FalloutNV` (OneDrive removed 2026-11-28). `Fallout.ini` is read-only.
 - Build tools: Node 24.22.2, VS 2022 Build Tools (MSVC x86), CMake, Ninja, Windows PowerShell 5.1.
 - Reference sources (git-ignored, read-only): `ref/xNVSE` (6.4.9) and `ref/fnv_decomp` (`2b07cb3`, `include/` +
   `build/units.json`).
 
 ## How the host works
-- Plain, direct language. Bottom-up from what works; measure before/after (3-6 trials per arm); record dead ends and
+- Plain, direct language. Bottom-up from what works; measure before/after (3–6 trials per arm); record dead ends and
   observations, never hedge around unproven crash theories.
 - Ask before downloads, installs, or touching `../cp2077-live` or the game folder.
 - Never wait on the host mid-task: deliver, say what to do, stop. Keep `wiki/now.md` updated at the end of every
