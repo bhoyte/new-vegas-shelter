@@ -35,6 +35,9 @@ fov 70 for all. "Above ceiling" = camera height over the first ceiling straight 
 | Doc Mitchell's House (`GSDocMitchellHouse`) | 760 | 506 | 664 | 38.8 | [view](../raw/camera-marks/20261127T163119-GSDocMitchellHouse.jpg): whole house, living room to bedrooms |
 | Goodsprings General Store (`GSGeneralStore`) | 504 | 249 | 299 | 49.7 | [view](../raw/camera-marks/20261127T163624-GSGeneralStore.jpg): one room, counter and shopkeeper |
 | Goodsprings Home (`GSHouseInterior04`) | 792 | 602 | 456 | 47.6 | [view](../raw/camera-marks/20261127T165522-GSHouseInterior04.jpg): wide shot, corner to corner; the three largest of five rooms in view; dark, unlit |
+| **Arena A — East Vegas Parking Lot** (`cell 0, 19`, `2246, 79908`, exterior) | 2,314 | — | 1,540 | 55.0 | [view](../raw/camera-marks/20261210T030948-Wilderness.jpg): heading `180` (facing South), `fov 30` (`36` for combat); flat parking lot, two horizontal wrecked cars (`Car03` / `Car01`), stone retaining wall + pipe terrace, chain-link fence flank lane |
+
+*(Safety note, 2026-12-08: `camOverhead` now sets `player.SetGhost 1` so stray bullets during combat cannot kill the invisible player body; `camLeap` restores `player.SetGhost 0` plus a `GetDead` -> `Resurrect 1` backup guard.)*
 
 The first three came before the wide-shot guideline; Goodsprings Home is the first one framed by it.
 

@@ -36,6 +36,27 @@ Host, 2026-12-06: "i want you to be able to teleport me to places on the map thr
   within 5,000, nearest marker 9,306 away. North of it is flat out to 3,000 (the wave's run-in).
 - The first search without the water check ranked the Colorado River bed first (navmeshed, empty, 600 under water).
 
+## Cell-centered cover arenas (2026-12-09)
+- Each exterior cell is `4,096 × 4,096` units. At overhead `fov 36–40`, visible ground is `~1,400–1,800 u` across, so
+  placing off-camera spawn/staging points past the frame edges takes `1,000–1,500 u` from center. Scouting arenas near
+  the **center of a cell** (`1,600–2,048 u` margin on all 4 sides) keeps wide FOVs and N/S/E/W off-camera walk-ins
+  100% inside a single cell (zero cross-cell `SetPosEx` / cell-attach churn).
+- Scanned all 321 gentle cover-bearing exterior cells in `FalloutNV.esm` for baked `NAVM` cover triangles inside the
+  center `±900 u` and checked all residents across the full `3×3` cell ring:
+  - **Arena A — East Vegas Parking Lot & Pipe Terrace (`cell 0, 19`, `2246, 79908, 4341`, north-east of Aerotech):**
+    `relief 17` within 800 u, **`1,850–2,246 u` single-cell margin on all 4 sides**, **24 live baked cover spots**
+    around two horizontal wrecked cars (`Car03` / `Car01`) + stone retaining wall + elevated west pipe terrace (`+80 u`)
+    + chain-link fence, **0 creatures and 0 nearby NPCs** in the `3×3` ring. Live-proven `6/6` clean on a fresh 25-cell
+    bookmark save (`raw/camera-marks/20261210T030948-Wilderness.jpg`, `wiki/spikes/B-01-runs/2026-12-09-arena-a-ab.json`).
+  - **Arena B — Crashed Monorail & Barriers (`cell 0, 17`, `2048, 71680, 4340`):** `1,626 u` margin, `relief 256`,
+    0 creatures / 1 friendly NCR trooper in `3×3` ring, smoking `NVMonorailEngineBroken` + stone walls + checkpoint
+    barriers (not visited yet).
+  - **Arena C — Camp Golf Sandbag Post (`cell 7, 17`, `30413, 71521, 3543`):** `1,741 u` margin, `relief 336`,
+    `SandbagSingle ×15` + `SandbagStraight ×10` + concrete blocks (Camp Golf Rangers + 4 coyotes/molerats in adjacent
+    cells; not visited yet).
+- **Stability lesson (2026-12-09):** loading a fresh **bookmark save** directly at an arena (`25` loaded cells) is
+  dramatically more stable than spawning after a far `player_goto` (`35–36` loaded cells).
+
 ## Not known yet
 - Roaming NPCs (caravans, patrols on packages) aren't in the cell data; only who is placed there.
 - Navmesh is "some in the cell", not "under this spot".
