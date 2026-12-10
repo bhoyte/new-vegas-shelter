@@ -19,6 +19,7 @@ The wiki is a notebook, not marching orders. Discovered truths win; update the p
 - [`dead-ends.md`](dead-ends.md) — what we built, measured and stopped, and what still holds (bystander gunfire cues, 2026-12-05).
 - [`stage-protocol.md`](stage-protocol.md) — Tower ↔ VaultStage protocol v3 (draft).
 - [`host-stack.md`](host-stack.md) — install facts and the stack to pin.
+- [`review-2026-12-09-aistudio-part2.md`](review-2026-12-09-aistudio-part2.md) — preserved backlog insights from the 2026-12-09 AI Studio continuation ("Passive Gaming" Two-Speed sim + Directive Compiler, Username-Indexed VODs, 4-rung onboarding, multi-species Silhouette Roster, 3-tier Mojave scale / A-B dual-stage), grounded against `d7cbd4a` (not an ADR-006 pivot).
 - [`review-2026-12-07-aistudio.md`](review-2026-12-07-aistudio.md) — local-grounded review of the 2026-12-07 AI Studio evaluation & "Living Mojave" show direction, perception completion gaps, and open forks vs ADR-005.
 - [`review-2026-11-21-brief.md`](review-2026-11-21-brief.md) — review of the original brief (history; the design has moved on).
 - Superseded (history stubs): [`vault-rep.md`](vault-rep.md), [`missions.md`](missions.md), [`vault-rooms.md`](vault-rooms.md), [`dialogue.md`](dialogue.md).
