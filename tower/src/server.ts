@@ -39,6 +39,7 @@ import { World, siteLine } from "./places.ts";
 import { PerceptionLog, diff as plogDiff, diffCorpses, enrich as plogEnrich, line as plogLine } from "./perception-log.ts";
 import { CharacterMemory } from "./memory-db.ts";
 import { executeAction } from "./direct.ts";
+import { FirefightManager } from "./firefight.ts";
 import { readSettings, type Settings } from "./detect.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -771,10 +772,19 @@ async function feedSince(since: number, waitS: number) {
   while (wait && Date.now() < deadline && !feed.some((x) => x.seq > since)) await sleep(250);
   return { last: feedSeq, events: feed.filter((x) => x.seq > since) };
 }
+const firefight = new FirefightManager({
+  game,
+  world,
+  lines,
+  dataDir: DATA_DIR,
+  bootId: () => String(link.lastHb?.boot ?? ""),
+  onEvent: (ev) => pushFeed(ev),
+});
 const tools = buildTools({
   game,
   world,
   bench,
+  firefight,
   mindConfig: MIND_CONFIG,
   memory: { of: (ref, limit, since) => plog.of(ref, limit, since ?? (ref ? lifecycle.bornAt(ref) ?? undefined : undefined)), watch: (o) => plogSet(o), witness: () => witness.stats },
   crashCheck: (which) => crashCheck(GAME_DIR, lifecycle, which),

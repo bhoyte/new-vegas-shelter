@@ -1,0 +1,895 @@
+// Pooled, zero-MarkForDelete choreographed firefight runner for Tower (Arena A & custom single-cell sets).
+// Built from 27 live trials (2026-12-08 to 2026-12-10):
+//   - Fixed actor & XMarker pool reused via StopCombat + SetPosEx + RestoreAV + Disable (ZERO MarkForDelete).
+//   - ZERO GetPointInNavMesh calls during setup (pre-verified nav_path/nav_cover waypoints avoid 0x0056F989 crash).
+//   - Off-camera spawn & natural walk-in inside a single 4096x4096 cell (250 ms spawn spacing, 600 ms mesh settle).
+//   - Immortal real-damage tabulation (HP=5000, auto-topup below 2500) + exact world.hit & CombatCoverMap telemetry.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { type Game, evalForm, evalNum, refExpr } from "./tools.ts";
+import type { WorldLog } from "./world-events.ts";
+import type { Lines } from "./line.ts";
+
+export type V3 = [number, number, number];
+
+export interface ArenaDef {
+  id: string;
+  name: string;
+  cell: [number, number];
+  center: V3;
+  fov: number;
+  stage: Record<string, V3>;
+  marks: Record<string, V3>;
+}
+
+export interface LoadoutDef {
+  id: string;
+  weapon?: string;
+  ammo?: string;
+  ammoCount?: number;
+  armor?: string;
+  guns?: number;
+  combatStyle?: string;
+  stripInventory: boolean;
+}
+
+export interface FighterSpec {
+  role: string;
+  label: string;
+  side: "A" | "B";
+  base: string;
+  stage: string;
+  entryMark: string;
+  heading: number;
+  loadout: string;
+  /** "guard" = DefaultGuardLinkedRef512StayAtEdLoc400, "free" = unconstrained CSNCRTrooper cover AI. */
+  stance?: "guard" | "free";
+  /** Optional FNV faction EditorID to align mixed-species squads (e.g. "NCRFaction", "PowderGangerFaction"). */
+  faction?: string;
+  hp?: number;
+}
+
+export interface PhaseOrder {
+  atSec: number;
+  role: string;
+  moveToMark?: string;
+  mode: "run" | "guard" | "free";
+  plantAtDist?: number;
+  callout?: string;
+  plantCallout?: string;
+}
+
+export interface FirefightScenario {
+  name: string;
+  arena: string;
+  durationSec: number;
+  approachMaxSec?: number;
+  immortal?: boolean;
+  openingLine?: { role: string; text: string; secs?: number };
+  fighters: FighterSpec[];
+  phases: PhaseOrder[];
+}
+
+export interface FighterResult {
+  role: string;
+  label: string;
+  side: "A" | "B";
+  ref: string;
+  base: string;
+  loadout: string;
+  dt: number | null;
+  guns: number | null;
+  hitsDealt: number;
+  hitsTaken: number;
+  dmgTaken: number;
+  dmgPerHitTaken: number | null;
+  vKO: number;
+  distMoved: number;
+  maxZ: number | null;
+  maneuverMinDist: number | null;
+  maneuverArrivedSec: number | null;
+  procs: Record<string, number>;
+}
+
+export interface FirefightRun {
+  id: string;
+  name: string;
+  preset: string | null;
+  arena: string;
+  status: "running" | "done" | "error";
+  error?: string;
+  startedAt: number;
+  fightStartedAt: number | null;
+  endedAt: number | null;
+  durationSec: number;
+  sideA: { dmgTaken: number; hitsDealt: number; dmgPerHitTaken: number | null };
+  sideB: { dmgTaken: number; hitsDealt: number; dmgPerHitTaken: number | null };
+  /** Side B dmg taken divided by Side A dmg taken (> 1.0 favors Side A). */
+  ratioBOverA: number | null;
+  maxCoverReserved: number;
+  meanCoverReserved: number;
+  friendlyFire: number;
+  strayHits: number;
+  noiseBursts: number;
+  phaseLog: { atSec: number; role: string; text: string }[];
+  fighters: FighterResult[];
+}
+
+/** Pre-verified single-cell arenas (zero GetPointInNavMesh needed at runtime). */
+export const ARENAS: Record<string, ArenaDef> = {
+  arena_a: {
+    id: "arena_a",
+    name: "East Vegas Parking Lot & Pipe Terrace (cell 0, 19)",
+    cell: [0, 19],
+    center: [2246, 79908, 4341],
+    fov: 38,
+    stage: {
+      north_1: [2370.6, 80930.6, 4324.9],
+      north_2: [2528.4, 81007.2, 4326.3],
+      north_3: [2698.9, 80965.0, 4328.9],
+      terrace_ramp: [1853.5, 81084.6, 4416.3],
+      south_1: [2382.5, 78762.7, 4352.0],
+      south_2: [2548.6, 78651.8, 4371.5],
+      south_3: [2435.8, 78947.5, 4338.1],
+    },
+    marks: {
+      ncr_wall: [2251.8, 80386.2, 4338.8],
+      ncr_car: [2436.3, 80416.0, 4333.5],
+      ncr_east: [2656.7, 80522.1, 4336.2],
+      ncr_lane: [2829.0, 80307.6, 4334.0],
+      pg_car_w: [2372.4, 79520.8, 4339.9],
+      pg_car_e: [2526.9, 79528.2, 4338.5],
+      pg_east: [2829.0, 79800.5, 4337.4],
+      terrace_entry: [1978.0, 80464.7, 4423.6],
+      terrace_fire: [1985.9, 80033.0, 4425.9],
+      east_flank: [3236.8, 79732.9, 4333.6],
+    },
+  },
+};
+
+export const LOADOUTS: Record<string, LoadoutDef> = {
+  ncr_rifle: {
+    id: "ncr_rifle",
+    weapon: "WeapNVServiceRifle",
+    ammo: "Ammo556mm",
+    ammoCount: 2000,
+    armor: "ArmorNVNCRTrooper",
+    guns: 50,
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  pg_rifle: {
+    id: "pg_rifle",
+    weapon: "WeapNVServiceRifle",
+    ammo: "Ammo556mm",
+    ammoCount: 2000,
+    armor: "ArmorLeatherReinforced",
+    guns: 50,
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  ncr_lmg: {
+    id: "ncr_lmg",
+    weapon: "WeapNVLightMachineGun",
+    ammo: "Ammo556mm",
+    ammoCount: 2000,
+    armor: "ArmorNVNCRTrooper",
+    guns: 50,
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  ncr_marksman: {
+    id: "ncr_marksman",
+    weapon: "WeapNVMarksmanCarbine",
+    ammo: "Ammo556mm",
+    ammoCount: 1500,
+    armor: "ArmorNVNCRTrooper",
+    guns: 50,
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  ncr_carbine: {
+    id: "ncr_carbine",
+    weapon: "WeapNVAssaultCarbine",
+    ammo: "Ammo5mm",
+    ammoCount: 2000,
+    armor: "ArmorNVNCRTrooper",
+    guns: 50,
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  ncr_shotgun: {
+    id: "ncr_shotgun",
+    weapon: "WeapNVRiotShotgun",
+    ammo: "Ammo12Ga",
+    ammoCount: 600,
+    armor: "ArmorNVNCRTrooper",
+    guns: 50,
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  native: {
+    id: "native",
+    stripInventory: false,
+  },
+};
+
+export function presetScenario(preset: string, durationSec = 30): FirefightScenario | null {
+  const baseFighters = (a3Stage: string, a3Entry: string, aStance: "guard" | "free" = "free"): FighterSpec[] => [
+    { role: "a1", label: "NCR-1", side: "A", base: "VarNCRTrooper", stage: "north_1", entryMark: "ncr_wall", heading: 180, loadout: "ncr_rifle", stance: aStance },
+    { role: "a2", label: "NCR-2", side: "A", base: "VarNCRTrooper", stage: "north_2", entryMark: "ncr_car", heading: 180, loadout: "ncr_rifle", stance: aStance },
+    { role: "a3", label: "NCR-3", side: "A", base: "VarNCRTrooper", stage: a3Stage, entryMark: a3Entry, heading: 180, loadout: "ncr_rifle", stance: aStance },
+    { role: "b1", label: "PG-1", side: "B", base: "VarPowderGangerAll", stage: "south_1", entryMark: "pg_car_w", heading: 0, loadout: "pg_rifle", stance: "free" },
+    { role: "b2", label: "PG-2", side: "B", base: "VarPowderGangerAll", stage: "south_2", entryMark: "pg_car_e", heading: 0, loadout: "pg_rifle", stance: "free" },
+    { role: "b3", label: "PG-3", side: "B", base: "VarPowderGangerAll", stage: "south_3", entryMark: "pg_east", heading: 0, loadout: "pg_rifle", stance: "free" },
+  ];
+
+  if (preset === "hold") {
+    return {
+      name: "Arena A — Frontal Hold (Mirror 3v3)",
+      arena: "arena_a",
+      durationSec,
+      openingLine: { role: "a2", text: "Hold the wrecked cars — suppress south!", secs: 4 },
+      fighters: baseFighters("north_3", "ncr_east", "guard"),
+      phases: [],
+    };
+  }
+  if (preset === "high_ground") {
+    return {
+      name: "Arena A — High-Ground Terrace Flank",
+      arena: "arena_a",
+      durationSec,
+      openingLine: { role: "a2", text: "Pin the lot — NCR-3 push the high terrace!", secs: 4 },
+      fighters: baseFighters("terrace_ramp", "terrace_entry", "guard"),
+      phases: [
+        {
+          atSec: 3.5,
+          role: "a3",
+          moveToMark: "terrace_fire",
+          mode: "run",
+          plantAtDist: 140,
+          callout: "Bounding south along the high terrace!",
+          plantCallout: "High ground locked — firing over Car01!",
+        },
+      ],
+    };
+  }
+  if (preset === "east_flank") {
+    return {
+      name: "Arena A — East Flank Sweep",
+      arena: "arena_a",
+      durationSec,
+      openingLine: { role: "a2", text: "Pin center — NCR-3 swing east!", secs: 4 },
+      fighters: baseFighters("north_3", "ncr_lane", "guard"),
+      phases: [
+        {
+          atSec: 4,
+          role: "a3",
+          moveToMark: "east_flank",
+          mode: "run",
+          plantAtDist: 150,
+          callout: "Flanking east along the fence!",
+          plantCallout: "Flank set — opening enfilade fire!",
+        },
+      ],
+    };
+  }
+  if (preset === "mixed_roles") {
+    const fighters = baseFighters("north_3", "ncr_lane", "free");
+    fighters[0]!.label = "HEAVY (LMG)";
+    fighters[0]!.loadout = "ncr_lmg";
+    fighters[1]!.label = "MARKSMAN";
+    fighters[1]!.stage = "terrace_ramp";
+    fighters[1]!.entryMark = "terrace_entry";
+    fighters[1]!.loadout = "ncr_marksman";
+    fighters[2]!.label = "FLANKER (Carbine)";
+    fighters[2]!.loadout = "ncr_carbine";
+    return {
+      name: "Arena A — Combined Arms (LMG + Terrace Marksman + Carbine Flanker)",
+      arena: "arena_a",
+      durationSec,
+      openingLine: { role: "a1", text: "[HEAVY] Suppressing with the LMG!", secs: 4 },
+      fighters,
+      phases: [
+        { atSec: 3.5, role: "a2", moveToMark: "terrace_fire", mode: "guard", callout: "[MARKSMAN] Locking high-ground overwatch!" },
+        { atSec: 3.5, role: "a3", moveToMark: "east_flank", mode: "run", plantAtDist: 150, callout: "[FLANKER] Pushing the east lane!", plantCallout: "[FLANKER] On their flank!" },
+      ],
+    };
+  }
+  return null;
+}
+
+export const PRESET_NAMES = ["hold", "high_ground", "east_flank", "mixed_roles"] as const;
+
+const LIMB_AVS = [
+  "PerceptionCondition",
+  "EnduranceCondition",
+  "LeftAttackCondition",
+  "RightAttackCondition",
+  "LeftMobilityCondition",
+  "RightMobilityCondition",
+];
+
+interface PoolState {
+  boot: string;
+  arenaId: string;
+  markers: Map<string, { id: string; pos: V3 }>;
+  /** Actors keyed by `${role}:${base}` so reusing the same scenario spawns zero new actors. */
+  actors: Map<string, { id: string; base: string; loadout: string | null; disabled: boolean }>;
+}
+
+export interface FirefightDeps {
+  game: Game;
+  world?: WorldLog;
+  lines?: Lines;
+  dataDir: string;
+  bootId: () => string;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  onEvent?: (ev: Record<string, unknown>) => void;
+}
+
+const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Format a compact, readable scoreboard for MCP responses & logs. */
+export function formatRun(r: FirefightRun): string {
+  const head = `${r.name} (${r.id}): ${r.status}${r.error ? ` — ${r.error}` : ""}`;
+  if (r.status === "error" && !r.fighters.length) return head;
+  const lines = [
+    head,
+    `  Side A dmg taken: ${r.sideA.dmgTaken} (${r.sideB.hitsDealt} hits, ${r.sideA.dmgPerHitTaken ?? "-"} d/h) | Side B dmg taken: ${r.sideB.dmgTaken} (${r.sideA.hitsDealt} hits, ${r.sideB.dmgPerHitTaken ?? "-"} d/h) | ratio B/A: ${r.ratioBOverA ?? "inf"}x`,
+    `  CoverMap: max ${r.maxCoverReserved} reserved (mean ${r.meanCoverReserved}) | FF: ${r.friendlyFire}, stray: ${r.strayHits}, noise: ${r.noiseBursts}`,
+  ];
+  for (const f of r.fighters) {
+    lines.push(
+      `  [${f.side}] ${f.label.padEnd(18)} (${f.ref}): dealt ${String(f.hitsDealt).padStart(3)}h, taken ${String(f.hitsTaken).padStart(3)}h, dmg ${String(f.dmgTaken).padStart(5)}, vKO ${f.vKO}, moved ${f.distMoved}u` +
+        (f.maneuverMinDist !== null ? `, maneuver ${f.maneuverMinDist}u${f.maneuverArrivedSec !== null ? ` @${f.maneuverArrivedSec}s` : ""}` : ""),
+    );
+  }
+  return lines.join("\n");
+}
+
+/** Tabulate hits from WorldLog entries since `sinceMs` for a given set of fighter FormIDs. Pure. */
+export function tabulateHits(
+  entries: { at: number; kind: string; actor?: { ref?: string; name?: string | null } | null; other?: { ref?: string; name?: string | null } | null }[],
+  sinceMs: number,
+  refSet: Set<string>,
+  sideByRef: Map<string, "A" | "B">,
+) {
+  const by: Record<string, number> = {};
+  const on: Record<string, number> = {};
+  let ff = 0;
+  let stray = 0;
+  let noise = 0;
+  for (const e of entries) {
+    if (e.at < sinceMs) continue;
+    const aRef = e.actor?.ref?.toUpperCase();
+    if (e.kind === "noise" && aRef && refSet.has(aRef)) noise++;
+    if (e.kind !== "hit") continue;
+    const atk = e.other?.ref?.toUpperCase();
+    const vic = aRef;
+    if (!atk || !refSet.has(atk)) continue;
+    if (vic && refSet.has(vic)) {
+      by[atk] = (by[atk] ?? 0) + 1;
+      on[vic] = (on[vic] ?? 0) + 1;
+      if (sideByRef.get(atk) && sideByRef.get(atk) === sideByRef.get(vic)) ff++;
+    } else {
+      stray++;
+    }
+  }
+  return { by, on, ff, stray, noise };
+}
+
+export class FirefightManager {
+  private readonly d: FirefightDeps;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly now: () => number;
+  private readonly outDir: string;
+  private pool: PoolState | null = null;
+  private running: FirefightRun | null = null;
+  private runs: FirefightRun[] = [];
+  private seq = 0;
+
+  constructor(deps: FirefightDeps) {
+    this.d = deps;
+    this.sleep = deps.sleep ?? defaultSleep;
+    this.now = deps.now ?? (() => Date.now());
+    this.outDir = path.join(deps.dataDir, "firefights");
+  }
+
+  status() {
+    this.syncBoot();
+    return {
+      arenas: Object.values(ARENAS).map((a) => ({ id: a.id, name: a.name, cell: a.cell, marks: Object.keys(a.marks), stages: Object.keys(a.stage) })),
+      presets: [...PRESET_NAMES],
+      loadouts: Object.keys(LOADOUTS),
+      pool: this.pool
+        ? {
+            arena: this.pool.arenaId,
+            markers: this.pool.markers.size,
+            actors: [...this.pool.actors.entries()].map(([key, v]) => ({ key, ref: v.id, base: v.base, loadout: v.loadout, disabled: v.disabled })),
+          }
+        : null,
+      running: this.running ? { id: this.running.id, name: this.running.name, startedAt: this.running.startedAt } : null,
+      recent: this.runs.slice(-10).map((r) => ({ id: r.id, name: r.name, status: r.status, ratioBOverA: r.ratioBOverA, maxCoverReserved: r.maxCoverReserved })),
+    };
+  }
+
+  getRun(id: string): FirefightRun | null {
+    if (id === "latest") return this.running ?? this.runs[this.runs.length - 1] ?? null;
+    if (this.running?.id === id) return this.running;
+    return this.runs.find((r) => r.id === id) ?? null;
+  }
+
+  private syncBoot() {
+    const b = this.d.bootId();
+    if (this.pool && b && this.pool.boot && this.pool.boot !== b) this.pool = null;
+  }
+
+  private async runCmd(line: string) {
+    const r = await this.d.game.run(line);
+    if (!r.ok) throw new Error(`game.run (${line}): ${r.err ?? "failed"}`);
+  }
+
+  private async ensurePool(arena: ArenaDef): Promise<PoolState> {
+    this.syncBoot();
+    if (this.pool && this.pool.arenaId === arena.id) return this.pool;
+    this.pool = { boot: this.d.bootId(), arenaId: arena.id, markers: new Map(), actors: new Map() };
+    return this.pool;
+  }
+
+  private async ensureMarker(pool: PoolState, name: string, pos: V3): Promise<{ id: string; pos: V3 }> {
+    const existing = pool.markers.get(name);
+    if (existing) {
+      await this.runCmd(`${existing.id}.Enable`).catch(() => {});
+      return existing;
+    }
+    const form = await evalForm(this.d.game, "player.PlaceAtMe XMarker 1 0 0");
+    if (!form) throw new Error(`failed to place XMarker for ${name}`);
+    const norm = form.id.toUpperCase();
+    await evalNum(this.d.game, `${refExpr(norm)}.SetPosEx ${pos[0].toFixed(1)} ${pos[1].toFixed(1)} ${pos[2].toFixed(1)}`).catch(() => {});
+    await this.sleep(120);
+    const entry = { id: norm, pos };
+    pool.markers.set(name, entry);
+    return entry;
+  }
+
+  private async ensureActor(pool: PoolState, spec: FighterSpec, stageMk: { id: string; pos: V3 }): Promise<{ id: string; fresh: boolean; loadoutChanged: boolean }> {
+    const key = `${spec.role}:${spec.base}`;
+    const existing = pool.actors.get(key);
+    if (existing) {
+      if (existing.disabled) {
+        await this.runCmd(`${existing.id}.Enable`);
+        existing.disabled = false;
+      }
+      const loadoutChanged = existing.loadout !== spec.loadout;
+      return { id: existing.id, fresh: false, loadoutChanged };
+    }
+    const form = await evalForm(this.d.game, `${refExpr(stageMk.id)}.PlaceAtMe ${spec.base} 1 0 0`);
+    if (!form) throw new Error(`failed to spawn ${spec.base} for ${spec.role}`);
+    const norm = form.id.toUpperCase();
+    pool.actors.set(key, { id: norm, base: spec.base, loadout: null, disabled: false });
+    await this.sleep(250);
+    return { id: norm, fresh: true, loadoutChanged: true };
+  }
+
+  private async applyLoadout(pool: PoolState, spec: FighterSpec, ref: string) {
+    const lo = LOADOUTS[spec.loadout];
+    if (!lo) throw new Error(`unknown loadout "${spec.loadout}"`);
+    const hp = spec.hp ?? 5000;
+    await this.runCmd(`${ref}.SetAV Aggression 0`);
+    await this.runCmd(`${ref}.StopCombat`);
+    if (lo.stripInventory) {
+      await this.runCmd(`${ref}.RemoveAllItems`);
+      await this.sleep(100);
+    }
+    if (lo.combatStyle) await this.runCmd(`${ref}.SetCombatStyle ${lo.combatStyle}`);
+    await this.runCmd(`${ref}.SetAV Health ${hp}`);
+    if (lo.stripInventory) {
+      await this.runCmd(`${ref}.SetAV Perception 5`);
+      await this.runCmd(`${ref}.SetAV Agility 5`);
+      await this.runCmd(`${ref}.SetAV Endurance 5`);
+    }
+    if (lo.guns !== undefined) await this.runCmd(`${ref}.ForceAV Guns ${lo.guns}`);
+    if (spec.faction) {
+      await this.runCmd(`${ref}.RemoveFromAllFactions`);
+      await this.runCmd(`${ref}.AddToFaction ${spec.faction} 1`);
+    }
+    if (lo.armor) {
+      await this.runCmd(`${ref}.AddItem ${lo.armor} 1 1`);
+      await this.runCmd(`${ref}.EquipItem ${lo.armor} 1 1`);
+    }
+    if (lo.weapon) {
+      await this.runCmd(`${ref}.AddItem ${lo.weapon} 1 1`);
+      if (lo.ammo) await this.runCmd(`${ref}.AddItem ${lo.ammo} ${lo.ammoCount ?? 1500} 1`);
+      await this.runCmd(`${ref}.EquipItem ${lo.weapon} 1 1`);
+    }
+    const entry = pool.actors.get(`${spec.role}:${spec.base}`);
+    if (entry) entry.loadout = spec.loadout;
+    await this.sleep(80);
+  }
+
+  async park(): Promise<{ parkedActors: number; parkedMarkers: number }> {
+    this.syncBoot();
+    if (!this.pool) return { parkedActors: 0, parkedMarkers: 0 };
+    const arena = ARENAS[this.pool.arenaId];
+    const fallbackStage = arena ? Object.values(arena.stage)[0] : null;
+    let parkedActors = 0;
+    for (const a of this.pool.actors.values()) {
+      await this.runCmd(`${a.id}.SetAV Aggression 0`).catch(() => {});
+      await this.runCmd(`${a.id}.StopCombat`).catch(() => {});
+      await this.runCmd(`${a.id}.StopCombatAlarmOnActor`).catch(() => {});
+      await this.runCmd(`${a.id}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`).catch(() => {});
+      await this.runCmd(`${a.id}.RemoveScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`).catch(() => {});
+      await this.runCmd(`${a.id}.SetLinkedReference`).catch(() => {});
+      await this.runCmd(`${a.id}.EvaluatePackage`).catch(() => {});
+      if (fallbackStage) {
+        await evalNum(this.d.game, `${refExpr(a.id)}.SetPosEx ${fallbackStage[0].toFixed(1)} ${fallbackStage[1].toFixed(1)} ${fallbackStage[2].toFixed(1)}`).catch(() => {});
+      }
+      parkedActors++;
+    }
+    await this.sleep(400);
+    for (const a of this.pool.actors.values()) {
+      await this.runCmd(`${a.id}.Disable`).catch(() => {});
+      a.disabled = true;
+    }
+    let parkedMarkers = 0;
+    for (const m of this.pool.markers.values()) {
+      await this.runCmd(`${m.id}.Disable`).catch(() => {});
+      parkedMarkers++;
+    }
+    return { parkedActors, parkedMarkers };
+  }
+
+  async run(opts: { preset?: string; scenario?: FirefightScenario; durationSec?: number; parkAfter?: boolean }): Promise<FirefightRun> {
+    if (this.running) throw new Error(`firefight "${this.running.name}" (${this.running.id}) is already running`);
+    const sc = opts.scenario ?? (opts.preset ? presetScenario(opts.preset, opts.durationSec ?? 30) : null);
+    if (!sc) throw new Error(`unknown preset "${opts.preset ?? ""}" (valid: ${PRESET_NAMES.join(", ")})`);
+    const arena = ARENAS[sc.arena];
+    if (!arena) throw new Error(`unknown arena "${sc.arena}"`);
+
+    const id = `ff-${++this.seq}-${this.now().toString(36).slice(-4)}`;
+    const run: FirefightRun = {
+      id,
+      name: sc.name,
+      preset: opts.preset ?? null,
+      arena: arena.id,
+      status: "running",
+      startedAt: this.now(),
+      fightStartedAt: null,
+      endedAt: null,
+      durationSec: sc.durationSec,
+      sideA: { dmgTaken: 0, hitsDealt: 0, dmgPerHitTaken: null },
+      sideB: { dmgTaken: 0, hitsDealt: 0, dmgPerHitTaken: null },
+      ratioBOverA: null,
+      maxCoverReserved: 0,
+      meanCoverReserved: 0,
+      friendlyFire: 0,
+      strayHits: 0,
+      noiseBursts: 0,
+      phaseLog: [],
+      fighters: [],
+    };
+    this.running = run;
+    this.d.onEvent?.({ ev: "firefight.start", id, name: sc.name, arena: arena.id });
+
+    try {
+      await this.runCmd("player.SetGhost 1");
+      const pool = await this.ensurePool(arena);
+
+      // 1. Ensure needed staging & tactical markers (reused, zero GetPointInNavMesh)
+      const stageMarks = new Map<string, { id: string; pos: V3 }>();
+      const entryMarks = new Map<string, { id: string; pos: V3 }>();
+      for (const f of sc.fighters) {
+        const sp = arena.stage[f.stage];
+        if (!sp) throw new Error(`unknown stage "${f.stage}" in ${arena.id}`);
+        if (!stageMarks.has(f.stage)) stageMarks.set(f.stage, await this.ensureMarker(pool, `stage:${f.stage}`, sp));
+        const ep = arena.marks[f.entryMark];
+        if (!ep) throw new Error(`unknown entryMark "${f.entryMark}" in ${arena.id}`);
+        if (!entryMarks.has(f.entryMark)) entryMarks.set(f.entryMark, await this.ensureMarker(pool, `mark:${f.entryMark}`, ep));
+      }
+      for (const ph of sc.phases) {
+        if (ph.moveToMark && !entryMarks.has(ph.moveToMark)) {
+          const mp = arena.marks[ph.moveToMark];
+          if (!mp) throw new Error(`unknown moveToMark "${ph.moveToMark}" in ${arena.id}`);
+          entryMarks.set(ph.moveToMark, await this.ensureMarker(pool, `mark:${ph.moveToMark}`, mp));
+        }
+      }
+
+      // 2. Spawn or reuse pooled actors off-camera
+      const byRole = new Map<string, { spec: FighterSpec; ref: string; needsLoadout: boolean }>();
+      let anyFresh = false;
+      for (const f of sc.fighters) {
+        const sm = stageMarks.get(f.stage)!;
+        const { id: ref, fresh, loadoutChanged } = await this.ensureActor(pool, f, sm);
+        if (fresh) anyFresh = true;
+        byRole.set(f.role, { spec: f, ref, needsLoadout: fresh || loadoutChanged });
+      }
+      // Disable any leftover pooled actors not participating in this scenario
+      const activeIds = new Set([...byRole.values()].map((x) => x.ref));
+      for (const a of pool.actors.values()) {
+        if (!activeIds.has(a.id) && !a.disabled) {
+          await this.runCmd(`${a.id}.SetAV Aggression 0`).catch(() => {});
+          await this.runCmd(`${a.id}.StopCombat`).catch(() => {});
+          await this.runCmd(`${a.id}.Disable`).catch(() => {});
+          a.disabled = true;
+        }
+      }
+      if (anyFresh) await this.sleep(600);
+
+      // 3. Apply loadouts where fresh or changed, and read verified DT/Guns
+      const parity = new Map<string, { dt: number | null; guns: number | null }>();
+      for (const { spec, ref, needsLoadout } of byRole.values()) {
+        if (needsLoadout) await this.applyLoadout(pool, spec, ref);
+        const dt = await evalNum(this.d.game, `${refExpr(ref)}.GetAV DamageThreshold`).catch(() => NaN);
+        const guns = await evalNum(this.d.game, `${refExpr(ref)}.GetAV Guns`).catch(() => NaN);
+        parity.set(ref, { dt: Number.isFinite(dt) ? dt : null, guns: Number.isFinite(guns) ? guns : null });
+      }
+
+      // 4. Off-camera reset & natural jog-in to entry marks
+      for (const { spec, ref } of byRole.values()) {
+        const sp = arena.stage[spec.stage]!;
+        const em = entryMarks.get(spec.entryMark)!;
+        const hp = spec.hp ?? 5000;
+        await this.runCmd(`${ref}.SetAV Aggression 0`);
+        await this.runCmd(`${ref}.StopCombat`);
+        await this.runCmd(`${ref}.StopCombatAlarmOnActor`);
+        await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+        await this.runCmd(`${ref}.RemoveScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
+        await evalNum(this.d.game, `${refExpr(ref)}.SetPosEx ${sp[0].toFixed(1)} ${sp[1].toFixed(1)} ${sp[2].toFixed(1)}`).catch(() => {});
+        await this.runCmd(`${ref}.SetAngle Z ${spec.heading}`);
+        await this.runCmd(`${ref}.RestoreAV Health ${hp}`);
+        for (const av of LIMB_AVS) await this.runCmd(`${ref}.RestoreAV ${av} 100`);
+        await this.runCmd(`${ref}.SetLinkedReference ${em.id}`);
+        await this.runCmd(`${ref}.AddScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+        await this.runCmd(`${ref}.EvaluatePackage`);
+      }
+
+      const approachMs = (sc.approachMaxSec ?? 5.5) * 1000;
+      const tApp = this.now();
+      while (this.now() - tApp < approachMs) {
+        await this.sleep(350);
+        if (!this.d.game.snapshot) break;
+        const sn = await this.d.game.snapshot(false);
+        if (!sn.ok || !sn.data) throw new Error(`Stage lost during approach: ${sn.err ?? "no snapshot"}`);
+        const snapById = new Map(sn.data.actors.map((a) => [a.form_id.toUpperCase(), a]));
+        let maxD = 0;
+        for (const { spec, ref } of byRole.values()) {
+          const a = snapById.get(ref);
+          const mp = entryMarks.get(spec.entryMark)!.pos;
+          if (!a || a.pos[0] === null || a.pos[1] === null) { maxD = 9999; continue; }
+          const d = Math.hypot(a.pos[0] - mp[0], a.pos[1] - mp[1]);
+          if (d > maxD) maxD = d;
+        }
+        if (maxD < 190) break;
+      }
+
+      // 5. Switch to combat stance (Guard vs Free AI)
+      for (const { spec, ref } of byRole.values()) {
+        await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+        if (spec.stance === "guard") {
+          await this.runCmd(`${ref}.AddScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
+        } else {
+          await this.runCmd(`${ref}.SetLinkedReference`);
+        }
+        await this.runCmd(`${ref}.EvaluatePackage`);
+      }
+      await this.sleep(250);
+
+      // 6. Initialize live tracking state & ignite paired combat
+      const sn0 = this.d.game.snapshot ? await this.d.game.snapshot(false) : null;
+      if (sn0 && (!sn0.ok || !sn0.data)) throw new Error(`Stage lost before combat: ${sn0.err ?? "no snapshot"}`);
+      const actor0 = new Map((sn0?.data?.actors ?? []).map((a) => [a.form_id.toUpperCase(), a]));
+
+      const sideA = [...byRole.values()].filter((x) => x.spec.side === "A");
+      const sideB = [...byRole.values()].filter((x) => x.spec.side === "B");
+      const sideByRef = new Map<string, "A" | "B">();
+      const track = new Map<string, {
+        spec: FighterSpec;
+        lastHp: number;
+        lastPos: V3;
+        dmgTaken: number;
+        distMoved: number;
+        maxZ: number | null;
+        maneuverTarget: { markId: string; pos: V3; plantAtDist?: number; plantCallout?: string; planted: boolean } | null;
+        maneuverMinDist: number | null;
+        maneuverArrivedSec: number | null;
+        procs: Record<string, number>;
+      }>();
+
+      for (const { spec, ref } of byRole.values()) {
+        sideByRef.set(ref, spec.side);
+        const a = actor0.get(ref);
+        const p: V3 = a && a.pos[0] !== null && a.pos[1] !== null && a.pos[2] !== null
+          ? [a.pos[0], a.pos[1], a.pos[2]]
+          : entryMarks.get(spec.entryMark)!.pos;
+        track.set(ref, {
+          spec,
+          lastHp: a?.hp ?? (spec.hp ?? 5000),
+          lastPos: p,
+          dmgTaken: 0,
+          distMoved: 0,
+          maxZ: p[2],
+          maneuverTarget: null,
+          maneuverMinDist: null,
+          maneuverArrivedSec: null,
+          procs: {},
+        });
+      }
+
+      for (const { ref } of byRole.values()) {
+        await this.runCmd(`${ref}.SetAV Aggression 2`);
+        await this.runCmd(`${ref}.EvaluatePackage`);
+      }
+
+      const tFight = this.now();
+      run.fightStartedAt = tFight;
+      const pairs = Math.max(sideA.length, sideB.length);
+      for (let i = 0; i < pairs; i++) {
+        const a = sideA[i % sideA.length];
+        const b = sideB[i % sideB.length];
+        if (a && b) {
+          await this.runCmd(`${a.ref}.StartCombat ${b.ref}`);
+          await this.runCmd(`${b.ref}.StartCombat ${a.ref}`);
+        }
+      }
+      if (sc.openingLine && this.d.lines) {
+        const speaker = byRole.get(sc.openingLine.role);
+        if (speaker) {
+          await this.d.lines.show(speaker.ref, sc.openingLine.text, sc.openingLine.secs ?? 4).catch(() => {});
+          run.phaseLog.push({ atSec: 0, role: sc.openingLine.role, text: sc.openingLine.text });
+        }
+      }
+
+      // 7. Combat telemetry & timed phase loop
+      const firedPhases = new Set<number>();
+      let maxCov = 0;
+      let sumCov = 0;
+      let covPolls = 0;
+      const immortal = sc.immortal !== false;
+      const durMs = sc.durationSec * 1000;
+
+      while (this.now() - tFight < durMs) {
+        const elapsedSec = (this.now() - tFight) / 1000;
+        for (let idx = 0; idx < sc.phases.length; idx++) {
+          const ph = sc.phases[idx]!;
+          if (firedPhases.has(idx) || elapsedSec < ph.atSec) continue;
+          firedPhases.add(idx);
+          const target = byRole.get(ph.role);
+          if (!target) continue;
+          const mk = ph.moveToMark ? entryMarks.get(ph.moveToMark) : null;
+          await this.runCmd(`${target.ref}.RemoveScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
+          await this.runCmd(`${target.ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+          if (mk) await this.runCmd(`${target.ref}.SetLinkedReference ${mk.id}`);
+          else if (ph.mode === "free") await this.runCmd(`${target.ref}.SetLinkedReference`);
+          if (ph.mode === "run") await this.runCmd(`${target.ref}.AddScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+          else if (ph.mode === "guard") await this.runCmd(`${target.ref}.AddScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
+          await this.runCmd(`${target.ref}.EvaluatePackage`);
+          if (mk && ph.mode === "run") {
+            const tr = track.get(target.ref)!;
+            tr.maneuverTarget = { markId: mk.id, pos: mk.pos, plantAtDist: ph.plantAtDist, plantCallout: ph.plantCallout, planted: false };
+            tr.maneuverMinDist = Infinity;
+          }
+          if (ph.callout && this.d.lines) {
+            await this.d.lines.show(target.ref, ph.callout, 4).catch(() => {});
+          }
+          run.phaseLog.push({ atSec: Math.round(elapsedSec * 10) / 10, role: ph.role, text: ph.callout ?? `${ph.mode} -> ${ph.moveToMark ?? "free"}` });
+        }
+
+        await this.sleep(500);
+        const [sn, cc] = await Promise.all([
+          this.d.game.snapshot ? this.d.game.snapshot(false) : Promise.resolve(null),
+          this.d.game.combatCover ? this.d.game.combatCover() : Promise.resolve(null),
+        ]);
+        if (sn && (!sn.ok || !sn.data)) throw new Error(`Stage lost mid-fight: ${sn.err ?? "no snapshot"}`);
+        if (cc?.ok && cc.data) {
+          const r = cc.data.reserved_count;
+          if (r > maxCov) maxCov = r;
+          sumCov += r;
+          covPolls++;
+        }
+        const covById = new Map((cc?.ok && cc.data ? cc.data.actors : []).map((a) => [a.form_id.toUpperCase(), a]));
+
+        for (const a of sn?.data?.actors ?? []) {
+          const ref = a.form_id.toUpperCase();
+          const tr = track.get(ref);
+          if (!tr) continue;
+          if (a.pos[0] !== null && a.pos[1] !== null && a.pos[2] !== null) {
+            const d = Math.hypot(a.pos[0] - tr.lastPos[0], a.pos[1] - tr.lastPos[1]);
+            if (d < 600) tr.distMoved += d;
+            tr.lastPos = [a.pos[0], a.pos[1], a.pos[2]];
+            if (tr.maxZ === null || a.pos[2] > tr.maxZ) tr.maxZ = a.pos[2];
+            if (tr.maneuverTarget) {
+              const df = Math.hypot(a.pos[0] - tr.maneuverTarget.pos[0], a.pos[1] - tr.maneuverTarget.pos[1]);
+              if (tr.maneuverMinDist === null || df < tr.maneuverMinDist) tr.maneuverMinDist = df;
+              if (!tr.maneuverTarget.planted && tr.maneuverTarget.plantAtDist && df <= tr.maneuverTarget.plantAtDist) {
+                tr.maneuverTarget.planted = true;
+                const arrSec = Math.round(((this.now() - tFight) / 1000) * 10) / 10;
+                tr.maneuverArrivedSec = arrSec;
+                await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+                await this.runCmd(`${ref}.AddScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
+                await this.runCmd(`${ref}.EvaluatePackage`);
+                if (tr.maneuverTarget.plantCallout && this.d.lines) {
+                  await this.d.lines.show(ref, tr.maneuverTarget.plantCallout, 3).catch(() => {});
+                }
+                run.phaseLog.push({ atSec: arrSec, role: tr.spec.role, text: tr.maneuverTarget.plantCallout ?? "planted at maneuver mark" });
+              }
+            }
+          }
+          if (typeof a.hp === "number" && Number.isFinite(a.hp)) {
+            const delta = tr.lastHp - a.hp;
+            if (delta > 0.01 && delta < 1500) tr.dmgTaken += delta;
+            tr.lastHp = a.hp;
+            if (immortal && a.hp < 2500) {
+              await this.runCmd(`${ref}.RestoreAV Health 3000`);
+              tr.lastHp = Math.min(tr.spec.hp ?? 5000, a.hp + 3000);
+            }
+          }
+          const ca = covById.get(ref);
+          if (ca) tr.procs[ca.procedure] = (tr.procs[ca.procedure] ?? 0) + 1;
+        }
+      }
+
+      // 8. Finalize hit/damage tabulation
+      await this.sleep(250);
+      const hitData = tabulateHits(this.d.world?.entries ?? [], tFight, activeIds, sideByRef);
+      let aDmg = 0, bDmg = 0, aHits = 0, bHits = 0;
+      for (const [ref, tr] of track.entries()) {
+        const dealt = hitData.by[ref] ?? 0;
+        const taken = hitData.on[ref] ?? 0;
+        if (tr.spec.side === "A") { aDmg += tr.dmgTaken; aHits += dealt; }
+        else { bDmg += tr.dmgTaken; bHits += dealt; }
+        const p = parity.get(ref);
+        run.fighters.push({
+          role: tr.spec.role,
+          label: tr.spec.label,
+          side: tr.spec.side,
+          ref,
+          base: tr.spec.base,
+          loadout: tr.spec.loadout,
+          dt: p?.dt ?? null,
+          guns: p?.guns ?? null,
+          hitsDealt: dealt,
+          hitsTaken: taken,
+          dmgTaken: Math.round(tr.dmgTaken * 10) / 10,
+          dmgPerHitTaken: taken > 0 ? Math.round((tr.dmgTaken / taken) * 10) / 10 : null,
+          vKO: Math.floor(tr.dmgTaken / 50),
+          distMoved: Math.round(tr.distMoved),
+          maxZ: tr.maxZ !== null ? Math.round(tr.maxZ) : null,
+          maneuverMinDist: tr.maneuverMinDist !== null && Number.isFinite(tr.maneuverMinDist) ? Math.round(tr.maneuverMinDist) : null,
+          maneuverArrivedSec: tr.maneuverArrivedSec,
+          procs: tr.procs,
+        });
+      }
+      run.sideA = { dmgTaken: Math.round(aDmg * 10) / 10, hitsDealt: aHits, dmgPerHitTaken: bHits > 0 ? Math.round((aDmg / bHits) * 10) / 10 : null };
+      run.sideB = { dmgTaken: Math.round(bDmg * 10) / 10, hitsDealt: bHits, dmgPerHitTaken: aHits > 0 ? Math.round((bDmg / aHits) * 10) / 10 : null };
+      run.ratioBOverA = aDmg > 0 ? Math.round((bDmg / aDmg) * 100) / 100 : null;
+      run.maxCoverReserved = maxCov;
+      run.meanCoverReserved = covPolls > 0 ? Math.round((sumCov / covPolls) * 100) / 100 : 0;
+      run.friendlyFire = hitData.ff;
+      run.strayHits = hitData.stray;
+      run.noiseBursts = hitData.noise;
+      run.status = "done";
+      run.endedAt = this.now();
+
+      // Persist structured run log (git-ignored tower/data/firefights/)
+      fs.mkdirSync(this.outDir, { recursive: true });
+      fs.writeFileSync(path.join(this.outDir, `${run.id}.json`), JSON.stringify(run, null, 2));
+      this.d.onEvent?.({ ev: "firefight.done", id, name: sc.name, ratio: run.ratioBOverA, maxCov });
+
+      if (opts.parkAfter !== false) await this.park();
+      return run;
+    } catch (err) {
+      run.status = "error";
+      run.error = (err as Error).message;
+      run.endedAt = this.now();
+      this.d.onEvent?.({ ev: "firefight.error", id, name: sc.name, error: run.error });
+      throw err;
+    } finally {
+      this.runs.push(run);
+      if (this.runs.length > 30) this.runs.shift();
+      this.running = null;
+    }
+  }
+}

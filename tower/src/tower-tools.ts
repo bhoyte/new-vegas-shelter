@@ -19,6 +19,7 @@ import type { Settle } from "./settle.ts";
 import { type World, siteLine } from "./places.ts";
 import type { CharacterMemory } from "./memory-db.ts";
 import { executeAction, GESTURES } from "./direct.ts";
+import { type FirefightManager, formatRun, PRESET_NAMES } from "./firefight.ts";
 
 export interface Deps {
   game: Game;
@@ -26,6 +27,8 @@ export interface Deps {
   world?: WorldLog;
   /** The perception bench (B-01). Optional so tests can leave it out. */
   bench?: Bench;
+  /** Pooled, zero-MarkForDelete choreographed firefight runner (firefight.ts). Optional so tests can leave it out. */
+  firefight?: FirefightManager;
   /** tower/data/openrouter.json: {key, model}, filled in by the host (npc_mind). */
   mindConfig?: string;
   /** The perception log: what each actor noticed, saw and lost track of (perception-log.ts). Optional so tests can leave it out. */
@@ -608,6 +611,7 @@ export function buildTools(d: Deps): Toolbox {
       },
     }),
     ...benchTools(d),
+    ...firefightTools(d),
     game({
       name: "npc_packet", title: "What one NPC knows", scope: "host", readOnly: true,
       input: { type: "object", properties: { ref: { type: "string", description: "The NPC's ref id (hex)" }, minutes: { type: "integer", minimum: 1, maximum: 600, default: 30, description: "How far back its heard lines go" } }, required: ["ref"], additionalProperties: false },
@@ -783,6 +787,65 @@ function benchTools(d: Deps): Tool[] {
       name: "bench_reset", title: "Stop and reset the bench", scope: "host", readOnly: false, input: NO_ARGS,
       description: "Stop the run going now, then put every role back on its marks, full health, out of combat.",
       run: async () => { const r = await need().reset(); return { text: runText(r) }; },
+    },
+  ];
+}
+
+function firefightTools(d: Deps): Tool[] {
+  const need = () => { if (!d.firefight) throw new ToolError("this Tower has no firefight runner"); return d.firefight; };
+  const needGame = () => { if (!d.gameUp()) throw new ToolError("the game isn't connected (start it with VaultStage, load a save)"); };
+  return [
+    {
+      name: "firefight_status", title: "Firefight runner: arenas, presets, pool & recent runs", scope: "host", readOnly: true, input: NO_ARGS,
+      description: "Pooled, zero-MarkForDelete choreographed firefight runner: built-in single-cell arenas (arena_a), scenario presets (hold, high_ground, east_flank, mixed_roles), loadouts, active actor/marker pool, and recent runs.",
+      run: async () => {
+        const s = need().status();
+        const poolNote = s.pool ? `pool ${s.pool.arena}: ${s.pool.actors.length} actors, ${s.pool.markers} markers` : "pool empty";
+        return { text: `presets: ${s.presets.join(", ")}; ${poolNote}; running: ${s.running ? s.running.name : "nothing"}; ${s.recent.length} recent runs`, data: s as any };
+      },
+    },
+    {
+      name: "firefight_run", title: "Run a pooled choreographed firefight", scope: "host", readOnly: false, needsGame: true,
+      input: {
+        type: "object",
+        properties: {
+          preset: { type: "string", enum: [...PRESET_NAMES], description: "Built-in Arena A preset (hold, high_ground, east_flank, mixed_roles)" },
+          durationSec: { type: "integer", minimum: 5, maximum: 120, default: 30, description: "Combat duration in seconds (default 30)" },
+          parkAfter: { type: "boolean", default: true, description: "Park pool off-camera and disable after finishing (default true; false keeps actors ready for back-to-back runs)" },
+          scenario: { type: "object", description: "Optional custom FirefightScenario object (overrides preset)" },
+        },
+        additionalProperties: false,
+      },
+      description: "Runs a pooled, zero-MarkForDelete choreographed firefight with off-camera entry, immortal real-damage tabulation (HP=5000), exact world.hit counts, and live CombatCoverMap telemetry. Returns the full scoreboard and saves JSON to tower/data/firefights/.",
+      run: async (a) => {
+        needGame();
+        const r = await need().run({
+          preset: a.preset ? String(a.preset) : undefined,
+          scenario: a.scenario as any,
+          durationSec: a.durationSec ? Number(a.durationSec) : 30,
+          parkAfter: a.parkAfter !== false,
+        });
+        return { text: formatRun(r), data: r as any };
+      },
+    },
+    {
+      name: "firefight_result", title: "One firefight run scoreboard & data", scope: "host", readOnly: true,
+      input: { type: "object", properties: { id: { type: "string", default: "latest", description: "Run id or 'latest'" } }, additionalProperties: false },
+      description: "Returns a completed or active firefight run's tabulated damage, hits, ratio, CombatCoverMap stats, and phase log.",
+      run: async (a) => {
+        const r = need().getRun(String(a.id ?? "latest"));
+        if (!r) throw new ToolError(`no firefight run "${a.id ?? "latest"}"`);
+        return { text: formatRun(r), data: r as any };
+      },
+    },
+    {
+      name: "firefight_park", title: "Park active firefight pool off-camera", scope: "host", readOnly: false, needsGame: true, input: NO_ARGS,
+      description: "Calms combat, unlinks packages, moves all pooled firefight actors off-camera, and disables actors & markers (ZERO MarkForDelete).",
+      run: async () => {
+        needGame();
+        const res = await need().park();
+        return { text: `parked ${res.parkedActors} actors and ${res.parkedMarkers} markers off-camera (zero MarkForDelete)`, data: res };
+      },
     },
   ];
 }
