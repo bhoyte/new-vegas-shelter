@@ -45,9 +45,18 @@ export interface FighterSpec {
   loadout: string;
   /** "guard" = DefaultGuardLinkedRef512StayAtEdLoc400, "free" = unconstrained CSNCRTrooper cover AI. */
   stance?: "guard" | "free";
-  /** Optional FNV faction EditorID to align mixed-species squads (e.g. "NCRFaction", "PowderGangerFaction"). */
+  /** Optional FNV faction EditorID to align squads (e.g. "NCRFaction", "PowderGangerFaction"). */
   faction?: string;
   hp?: number;
+  /** Optional canonical per-fighter overrides (stat spread & gear variety). */
+  guns?: number;
+  per?: number;
+  agi?: number;
+  end?: number;
+  weapon?: string;
+  ammo?: string;
+  ammoCount?: number;
+  armor?: string;
 }
 
 export interface PhaseOrder {
@@ -78,6 +87,13 @@ export interface FighterResult {
   ref: string;
   base: string;
   loadout: string;
+  weapon: string | null;
+  armor: string | null;
+  hpStart: number;
+  hpEnd: number;
+  alive: boolean;
+  deathSec: number | null;
+  killer: string | null;
   dt: number | null;
   guns: number | null;
   hitsDealt: number;
@@ -97,12 +113,17 @@ export interface FirefightRun {
   name: string;
   preset: string | null;
   arena: string;
+  immortal: boolean;
   status: "running" | "done" | "error";
   error?: string;
   startedAt: number;
   fightStartedAt: number | null;
   endedAt: number | null;
+  elapsedSec: number | null;
   durationSec: number;
+  winner: "A" | "B" | "draw" | null;
+  survivorsA: number;
+  survivorsB: number;
   sideA: { dmgTaken: number; hitsDealt: number; dmgPerHitTaken: number | null };
   sideB: { dmgTaken: number; hitsDealt: number; dmgPerHitTaken: number | null };
   /** Side B dmg taken divided by Side A dmg taken (> 1.0 favors Side A). */
@@ -128,10 +149,12 @@ export const ARENAS: Record<string, ArenaDef> = {
       north_1: [2370.6, 80930.6, 4324.9],
       north_2: [2528.4, 81007.2, 4326.3],
       north_3: [2698.9, 80965.0, 4328.9],
+      north_4: [2334.8, 80780.1, 4326.2],
       terrace_ramp: [1853.5, 81084.6, 4416.3],
       south_1: [2382.5, 78762.7, 4352.0],
       south_2: [2548.6, 78651.8, 4371.5],
       south_3: [2435.8, 78947.5, 4338.1],
+      south_4: [2324.0, 79102.1, 4334.7],
     },
     marks: {
       ncr_wall: [2251.8, 80386.2, 4338.8],
@@ -141,6 +164,7 @@ export const ARENAS: Record<string, ArenaDef> = {
       pg_car_w: [2372.4, 79520.8, 4339.9],
       pg_car_e: [2526.9, 79528.2, 4338.5],
       pg_east: [2829.0, 79800.5, 4337.4],
+      pg_south_w: [2336.5, 79385.0, 4331.4],
       terrace_entry: [1978.0, 80464.7, 4423.6],
       terrace_fire: [1985.9, 80033.0, 4425.9],
       east_flank: [3236.8, 79732.9, 4333.6],
@@ -297,10 +321,72 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
       ],
     };
   }
+  if (preset === "canonical_4v4") {
+    return {
+      name: "Arena A — Canonical 4v4 Live Rounds (NCR Patrol vs Vault 19 Convict Crew)",
+      arena: "arena_a",
+      durationSec: Math.max(durationSec, 60),
+      immortal: false,
+      openingLine: { role: "a1", text: "Contact south! Spread out behind the wrecks — take 'em down!", secs: 4 },
+      fighters: [
+        // Side A: NCR Mojave Patrol (385 total HP, avg Guns 55.5, 10 DT) — all on lot for decisive wipes
+        {
+          role: "a1", label: "Cpl. Vance", side: "A", base: "VarNCRTrooper",
+          stage: "north_4", entryMark: "ncr_wall", heading: 180,
+          loadout: "ncr_marksman", armor: "ArmorNVNCRTrooper", weapon: "WeapNVMarksmanCarbine", ammo: "Ammo556mm", ammoCount: 300,
+          hp: 115, guns: 68, per: 6, agi: 6, end: 6, stance: "free",
+        },
+        {
+          role: "a2", label: "Pvt. Hollis", side: "A", base: "VarNCRTrooper",
+          stage: "north_1", entryMark: "ncr_car", heading: 180,
+          loadout: "ncr_lmg", armor: "ArmorNVNCRTrooperBandoleer", weapon: "WeapNVLightMachineGun", ammo: "Ammo556mm", ammoCount: 600,
+          hp: 105, guns: 58, per: 5, agi: 5, end: 7, stance: "free",
+        },
+        {
+          role: "a3", label: "Pvt. Ramirez", side: "A", base: "VarNCRTrooper",
+          stage: "north_2", entryMark: "ncr_east", heading: 180,
+          loadout: "ncr_rifle", armor: "ArmorNVNCRTrooper", weapon: "WeapNVServiceRifle", ammo: "Ammo556mm", ammoCount: 300,
+          hp: 90, guns: 54, per: 5, agi: 5, end: 5, stance: "free",
+        },
+        {
+          role: "a4", label: "Pvt. Reyes", side: "A", base: "VarNCRTrooper",
+          stage: "north_3", entryMark: "ncr_lane", heading: 180,
+          loadout: "ncr_rifle", armor: "ArmorNVNCRTrooperFaceWrap", weapon: "WeapNVServiceRifle", ammo: "Ammo556mm", ammoCount: 240,
+          hp: 75, guns: 42, per: 4, agi: 5, end: 4, stance: "free",
+        },
+        // Side B: Vault 19 / NCRCF Convict War Party (395 total HP, avg Guns 57.5, avg DT 9.5)
+        {
+          role: "b1", label: "Eddie 'Iron'", side: "B", base: "VarPowderGangerAll",
+          stage: "south_1", entryMark: "pg_car_w", heading: 0,
+          loadout: "pg_rifle", armor: "ArmorMetal", weapon: "WeapNVAssaultCarbine", ammo: "Ammo5mm", ammoCount: 600,
+          hp: 130, guns: 64, per: 5, agi: 5, end: 7, stance: "free",
+        },
+        {
+          role: "b2", label: "Machete Pete", side: "B", base: "VarPowderGangerAll",
+          stage: "south_2", entryMark: "pg_car_e", heading: 0,
+          loadout: "pg_rifle", armor: "ArmorLeatherReinforced", weapon: "WeapHuntingRifle", ammo: "Ammo308", ammoCount: 160,
+          hp: 95, guns: 62, per: 7, agi: 5, end: 5, stance: "free",
+        },
+        {
+          role: "b3", label: "Slick Tommy", side: "B", base: "VarPowderGangerAll",
+          stage: "south_3", entryMark: "pg_east", heading: 0,
+          loadout: "pg_rifle", armor: "ArmorLeather", weapon: "WeapNV9mmSubmachineGun", ammo: "Ammo9mm", ammoCount: 600,
+          hp: 85, guns: 54, per: 5, agi: 7, end: 5, stance: "free",
+        },
+        {
+          role: "b4", label: "Buster", side: "B", base: "VarPowderGangerAll",
+          stage: "south_4", entryMark: "pg_south_w", heading: 0,
+          loadout: "pg_rifle", armor: "ArmorLeatherReinforced", weapon: "WeapNVTrailCarbine", ammo: "Ammo44Magnum", ammoCount: 180,
+          hp: 85, guns: 50, per: 5, agi: 5, end: 5, stance: "free",
+        },
+      ],
+      phases: [],
+    };
+  }
   return null;
 }
 
-export const PRESET_NAMES = ["hold", "high_ground", "east_flank", "mixed_roles"] as const;
+export const PRESET_NAMES = ["hold", "high_ground", "east_flank", "mixed_roles", "canonical_4v4"] as const;
 
 const LIMB_AVS = [
   "PerceptionCondition",
@@ -334,16 +420,18 @@ const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** Format a compact, readable scoreboard for MCP responses & logs. */
 export function formatRun(r: FirefightRun): string {
-  const head = `${r.name} (${r.id}): ${r.status}${r.error ? ` — ${r.error}` : ""}`;
+  const modeTag = r.immortal ? "immortal" : `LIVE ROUNDS${r.winner ? ` — WINNER: Side ${r.winner}` : ""}`;
+  const head = `${r.name} (${r.id}): ${r.status} [${modeTag}]${r.elapsedSec !== null ? ` in ${r.elapsedSec}s` : ""}${r.error ? ` — ${r.error}` : ""}`;
   if (r.status === "error" && !r.fighters.length) return head;
   const lines = [
     head,
-    `  Side A dmg taken: ${r.sideA.dmgTaken} (${r.sideB.hitsDealt} hits, ${r.sideA.dmgPerHitTaken ?? "-"} d/h) | Side B dmg taken: ${r.sideB.dmgTaken} (${r.sideA.hitsDealt} hits, ${r.sideB.dmgPerHitTaken ?? "-"} d/h) | ratio B/A: ${r.ratioBOverA ?? "inf"}x`,
+    `  Side A (${r.survivorsA} alive) dmg taken: ${r.sideA.dmgTaken} (${r.sideB.hitsDealt} hits, ${r.sideA.dmgPerHitTaken ?? "-"} d/h) | Side B (${r.survivorsB} alive) dmg taken: ${r.sideB.dmgTaken} (${r.sideA.hitsDealt} hits, ${r.sideB.dmgPerHitTaken ?? "-"} d/h) | ratio B/A: ${r.ratioBOverA ?? "inf"}x`,
     `  CoverMap: max ${r.maxCoverReserved} reserved (mean ${r.meanCoverReserved}) | FF: ${r.friendlyFire}, stray: ${r.strayHits}, noise: ${r.noiseBursts}`,
   ];
   for (const f of r.fighters) {
+    const life = f.alive ? `ALIVE ${f.hpEnd}/${f.hpStart}` : `DEAD @${f.deathSec ?? "?"}s${f.killer ? ` by ${f.killer}` : ""}`;
     lines.push(
-      `  [${f.side}] ${f.label.padEnd(18)} (${f.ref}): dealt ${String(f.hitsDealt).padStart(3)}h, taken ${String(f.hitsTaken).padStart(3)}h, dmg ${String(f.dmgTaken).padStart(5)}, vKO ${f.vKO}, moved ${f.distMoved}u` +
+      `  [${f.side}] ${f.label.padEnd(16)} (${f.ref}, ${f.dt ?? "?"} DT, Guns ${f.guns ?? "?"}): ${life.padEnd(24)} | dealt ${String(f.hitsDealt).padStart(3)}h, taken ${String(f.hitsTaken).padStart(3)}h, dmg ${String(f.dmgTaken).padStart(5)}, moved ${f.distMoved}u` +
         (f.maneuverMinDist !== null ? `, maneuver ${f.maneuverMinDist}u${f.maneuverArrivedSec !== null ? ` @${f.maneuverArrivedSec}s` : ""}` : ""),
     );
   }
@@ -455,15 +543,27 @@ export class FirefightManager {
     return entry;
   }
 
+  private loadoutSig(spec: FighterSpec): string {
+    return JSON.stringify([spec.loadout, spec.weapon, spec.ammo, spec.armor, spec.guns, spec.per, spec.agi, spec.end, spec.hp, spec.faction]);
+  }
+
   private async ensureActor(pool: PoolState, spec: FighterSpec, stageMk: { id: string; pos: V3 }): Promise<{ id: string; fresh: boolean; loadoutChanged: boolean }> {
     const key = `${spec.role}:${spec.base}`;
+    const sig = this.loadoutSig(spec);
     const existing = pool.actors.get(key);
     if (existing) {
       if (existing.disabled) {
         await this.runCmd(`${existing.id}.Enable`);
         existing.disabled = false;
       }
-      const loadoutChanged = existing.loadout !== spec.loadout;
+      const isDead = await evalNum(this.d.game, `${refExpr(existing.id)}.GetDead`).catch(() => 0);
+      if (isDead === 1) {
+        // Use bare `Resurrect` (0 = instant full rebuild), NOT `Resurrect 1` (animated stand-up):
+        // Resurrect 1 fails on dismembered corpses and leaves actors frozen dead if SetPosEx interrupts the 2s stand-up.
+        await this.runCmd(`${existing.id}.Resurrect`);
+        await this.sleep(250);
+      }
+      const loadoutChanged = existing.loadout !== sig || isDead === 1;
       return { id: existing.id, fresh: false, loadoutChanged };
     }
     const form = await evalForm(this.d.game, `${refExpr(stageMk.id)}.PlaceAtMe ${spec.base} 1 0 0`);
@@ -478,6 +578,11 @@ export class FirefightManager {
     const lo = LOADOUTS[spec.loadout];
     if (!lo) throw new Error(`unknown loadout "${spec.loadout}"`);
     const hp = spec.hp ?? 5000;
+    const weapon = spec.weapon ?? lo.weapon;
+    const ammo = spec.ammo ?? lo.ammo;
+    const ammoCount = spec.ammoCount ?? lo.ammoCount ?? 1500;
+    const armor = spec.armor ?? lo.armor;
+    const guns = spec.guns ?? lo.guns;
     await this.runCmd(`${ref}.SetAV Aggression 0`);
     await this.runCmd(`${ref}.StopCombat`);
     if (lo.stripInventory) {
@@ -487,26 +592,26 @@ export class FirefightManager {
     if (lo.combatStyle) await this.runCmd(`${ref}.SetCombatStyle ${lo.combatStyle}`);
     await this.runCmd(`${ref}.SetAV Health ${hp}`);
     if (lo.stripInventory) {
-      await this.runCmd(`${ref}.SetAV Perception 5`);
-      await this.runCmd(`${ref}.SetAV Agility 5`);
-      await this.runCmd(`${ref}.SetAV Endurance 5`);
+      await this.runCmd(`${ref}.SetAV Perception ${spec.per ?? 5}`);
+      await this.runCmd(`${ref}.SetAV Agility ${spec.agi ?? 5}`);
+      await this.runCmd(`${ref}.SetAV Endurance ${spec.end ?? 5}`);
     }
-    if (lo.guns !== undefined) await this.runCmd(`${ref}.ForceAV Guns ${lo.guns}`);
+    if (guns !== undefined) await this.runCmd(`${ref}.ForceAV Guns ${guns}`);
     if (spec.faction) {
       await this.runCmd(`${ref}.RemoveFromAllFactions`);
       await this.runCmd(`${ref}.AddToFaction ${spec.faction} 1`);
     }
-    if (lo.armor) {
-      await this.runCmd(`${ref}.AddItem ${lo.armor} 1 1`);
-      await this.runCmd(`${ref}.EquipItem ${lo.armor} 1 1`);
+    if (armor) {
+      await this.runCmd(`${ref}.AddItem ${armor} 1 1`);
+      await this.runCmd(`${ref}.EquipItem ${armor} 1 1`);
     }
-    if (lo.weapon) {
-      await this.runCmd(`${ref}.AddItem ${lo.weapon} 1 1`);
-      if (lo.ammo) await this.runCmd(`${ref}.AddItem ${lo.ammo} ${lo.ammoCount ?? 1500} 1`);
-      await this.runCmd(`${ref}.EquipItem ${lo.weapon} 1 1`);
+    if (weapon) {
+      await this.runCmd(`${ref}.AddItem ${weapon} 1 1`);
+      if (ammo) await this.runCmd(`${ref}.AddItem ${ammo} ${ammoCount} 1`);
+      await this.runCmd(`${ref}.EquipItem ${weapon} 1 1`);
     }
     const entry = pool.actors.get(`${spec.role}:${spec.base}`);
-    if (entry) entry.loadout = spec.loadout;
+    if (entry) entry.loadout = this.loadoutSig(spec);
     await this.sleep(80);
   }
 
@@ -517,6 +622,7 @@ export class FirefightManager {
     const fallbackStage = arena ? Object.values(arena.stage)[0] : null;
     let parkedActors = 0;
     for (const a of this.pool.actors.values()) {
+      await this.runCmd(`${a.id}.SetGhost 0`).catch(() => {});
       await this.runCmd(`${a.id}.SetAV Aggression 0`).catch(() => {});
       await this.runCmd(`${a.id}.StopCombat`).catch(() => {});
       await this.runCmd(`${a.id}.StopCombatAlarmOnActor`).catch(() => {});
@@ -550,16 +656,22 @@ export class FirefightManager {
     if (!arena) throw new Error(`unknown arena "${sc.arena}"`);
 
     const id = `ff-${++this.seq}-${this.now().toString(36).slice(-4)}`;
+    const immortal = sc.immortal !== false;
     const run: FirefightRun = {
       id,
       name: sc.name,
       preset: opts.preset ?? null,
       arena: arena.id,
+      immortal,
       status: "running",
       startedAt: this.now(),
       fightStartedAt: null,
       endedAt: null,
+      elapsedSec: null,
       durationSec: sc.durationSec,
+      winner: null,
+      survivorsA: 0,
+      survivorsB: 0,
       sideA: { dmgTaken: 0, hitsDealt: 0, dmgPerHitTaken: null },
       sideB: { dmgTaken: 0, hitsDealt: 0, dmgPerHitTaken: null },
       ratioBOverA: null,
@@ -627,11 +739,12 @@ export class FirefightManager {
         parity.set(ref, { dt: Number.isFinite(dt) ? dt : null, guns: Number.isFinite(guns) ? guns : null });
       }
 
-      // 4. Off-camera reset & natural jog-in to entry marks
+      // 4. Off-camera reset & natural jog-in to entry marks (SetGhost 1 prevents early walk-in casualties)
       for (const { spec, ref } of byRole.values()) {
         const sp = arena.stage[spec.stage]!;
         const em = entryMarks.get(spec.entryMark)!;
         const hp = spec.hp ?? 5000;
+        await this.runCmd(`${ref}.SetGhost 1`);
         await this.runCmd(`${ref}.SetAV Aggression 0`);
         await this.runCmd(`${ref}.StopCombat`);
         await this.runCmd(`${ref}.StopCombatAlarmOnActor`);
@@ -665,7 +778,7 @@ export class FirefightManager {
         if (maxD < 190) break;
       }
 
-      // 5. Switch to combat stance (Guard vs Free AI)
+      // 5. Switch to combat stance, clear walk-in ghosting, and top off HP so all fighters enter t=0 at 100% HP
       for (const { spec, ref } of byRole.values()) {
         await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
         if (spec.stance === "guard") {
@@ -673,6 +786,8 @@ export class FirefightManager {
         } else {
           await this.runCmd(`${ref}.SetLinkedReference`);
         }
+        await this.runCmd(`${ref}.SetGhost 0`);
+        await this.runCmd(`${ref}.RestoreAV Health ${spec.hp ?? 5000}`);
         await this.runCmd(`${ref}.EvaluatePackage`);
       }
       await this.sleep(250);
@@ -685,9 +800,14 @@ export class FirefightManager {
       const sideA = [...byRole.values()].filter((x) => x.spec.side === "A");
       const sideB = [...byRole.values()].filter((x) => x.spec.side === "B");
       const sideByRef = new Map<string, "A" | "B">();
+      const labelByRef = new Map<string, string>();
       const track = new Map<string, {
         spec: FighterSpec;
+        hpStart: number;
         lastHp: number;
+        alive: boolean;
+        deathSec: number | null;
+        killer: string | null;
         lastPos: V3;
         dmgTaken: number;
         distMoved: number;
@@ -700,13 +820,19 @@ export class FirefightManager {
 
       for (const { spec, ref } of byRole.values()) {
         sideByRef.set(ref, spec.side);
+        labelByRef.set(ref, spec.label);
         const a = actor0.get(ref);
         const p: V3 = a && a.pos[0] !== null && a.pos[1] !== null && a.pos[2] !== null
           ? [a.pos[0], a.pos[1], a.pos[2]]
           : entryMarks.get(spec.entryMark)!.pos;
+        const hp0 = a?.hp ?? (spec.hp ?? 5000);
         track.set(ref, {
           spec,
-          lastHp: a?.hp ?? (spec.hp ?? 5000),
+          hpStart: hp0,
+          lastHp: hp0,
+          alive: !(a?.dead),
+          deathSec: null,
+          killer: null,
           lastPos: p,
           dmgTaken: 0,
           distMoved: 0,
@@ -747,10 +873,11 @@ export class FirefightManager {
       let maxCov = 0;
       let sumCov = 0;
       let covPolls = 0;
-      const immortal = sc.immortal !== false;
+      let wipeAtMs: number | null = null;
       const durMs = sc.durationSec * 1000;
 
       while (this.now() - tFight < durMs) {
+        if (wipeAtMs !== null && this.now() - wipeAtMs >= 2500) break;
         const elapsedSec = (this.now() - tFight) / 1000;
         for (let idx = 0; idx < sc.phases.length; idx++) {
           const ph = sc.phases[idx]!;
@@ -818,29 +945,43 @@ export class FirefightManager {
             }
           }
           if (typeof a.hp === "number" && Number.isFinite(a.hp)) {
-            const delta = tr.lastHp - a.hp;
+            const clampedHp = Math.max(0, a.hp);
+            const delta = tr.lastHp - clampedHp;
             if (delta > 0.01 && delta < 1500) tr.dmgTaken += delta;
-            tr.lastHp = a.hp;
+            tr.lastHp = clampedHp;
             if (immortal && a.hp < 2500) {
               await this.runCmd(`${ref}.RestoreAV Health 3000`);
               tr.lastHp = Math.min(tr.spec.hp ?? 5000, a.hp + 3000);
             }
           }
+          if (a.dead && tr.alive) {
+            tr.alive = false;
+            tr.deathSec = Math.round(((this.now() - tFight) / 1000) * 10) / 10;
+            const kRef = a.killer?.toUpperCase() ?? null;
+            tr.killer = kRef ? (labelByRef.get(kRef) ?? kRef) : null;
+            run.phaseLog.push({ atSec: tr.deathSec, role: tr.spec.role, text: `${tr.spec.label} KIA${tr.killer ? ` (by ${tr.killer})` : ""}` });
+          }
           const ca = covById.get(ref);
           if (ca) tr.procs[ca.procedure] = (tr.procs[ca.procedure] ?? 0) + 1;
+        }
+        if (!immortal && wipeAtMs === null) {
+          const aliveA = [...track.values()].filter((t) => t.spec.side === "A" && t.alive).length;
+          const aliveB = [...track.values()].filter((t) => t.spec.side === "B" && t.alive).length;
+          if (aliveA === 0 || aliveB === 0) wipeAtMs = this.now();
         }
       }
 
       // 8. Finalize hit/damage tabulation
       await this.sleep(250);
       const hitData = tabulateHits(this.d.world?.entries ?? [], tFight, activeIds, sideByRef);
-      let aDmg = 0, bDmg = 0, aHits = 0, bHits = 0;
+      let aDmg = 0, bDmg = 0, aHits = 0, bHits = 0, survA = 0, survB = 0;
       for (const [ref, tr] of track.entries()) {
         const dealt = hitData.by[ref] ?? 0;
         const taken = hitData.on[ref] ?? 0;
-        if (tr.spec.side === "A") { aDmg += tr.dmgTaken; aHits += dealt; }
-        else { bDmg += tr.dmgTaken; bHits += dealt; }
+        if (tr.spec.side === "A") { aDmg += tr.dmgTaken; aHits += dealt; if (tr.alive) survA++; }
+        else { bDmg += tr.dmgTaken; bHits += dealt; if (tr.alive) survB++; }
         const p = parity.get(ref);
+        const lo = LOADOUTS[tr.spec.loadout];
         run.fighters.push({
           role: tr.spec.role,
           label: tr.spec.label,
@@ -848,6 +989,13 @@ export class FirefightManager {
           ref,
           base: tr.spec.base,
           loadout: tr.spec.loadout,
+          weapon: tr.spec.weapon ?? lo?.weapon ?? null,
+          armor: tr.spec.armor ?? lo?.armor ?? null,
+          hpStart: Math.round(tr.hpStart * 10) / 10,
+          hpEnd: tr.alive ? Math.round(tr.lastHp * 10) / 10 : 0,
+          alive: tr.alive,
+          deathSec: tr.deathSec,
+          killer: tr.killer,
           dt: p?.dt ?? null,
           guns: p?.guns ?? null,
           hitsDealt: dealt,
@@ -862,6 +1010,10 @@ export class FirefightManager {
           procs: tr.procs,
         });
       }
+      run.survivorsA = survA;
+      run.survivorsB = survB;
+      run.winner = !immortal ? (survA > survB ? "A" : survB > survA ? "B" : "draw") : null;
+      run.elapsedSec = Math.round(((this.now() - tFight) / 1000) * 10) / 10;
       run.sideA = { dmgTaken: Math.round(aDmg * 10) / 10, hitsDealt: aHits, dmgPerHitTaken: bHits > 0 ? Math.round((aDmg / bHits) * 10) / 10 : null };
       run.sideB = { dmgTaken: Math.round(bDmg * 10) / 10, hitsDealt: bHits, dmgPerHitTaken: aHits > 0 ? Math.round((bDmg / aHits) * 10) / 10 : null };
       run.ratioBOverA = aDmg > 0 ? Math.round((bDmg / aDmg) * 100) / 100 : null;

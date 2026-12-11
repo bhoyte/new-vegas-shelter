@@ -115,7 +115,7 @@ test("presets and Arena A coordinates stay strictly inside cell (0, 19)", () => 
   for (const name of PRESET_NAMES) {
     const sc = presetScenario(name, 20);
     assert.ok(sc, `preset ${name} exists`);
-    assert.equal(sc.fighters.length, 6);
+    assert.equal(sc.fighters.length, name === "canonical_4v4" ? 8 : 6);
     for (const f of sc.fighters) assert.ok(LOADOUTS[f.loadout], `loadout ${f.loadout} exists`);
   }
 });
@@ -172,7 +172,7 @@ test("FirefightManager runs with ZERO MarkForDelete, ZERO GetPointInNavMesh, reu
     assert.ok(fake.ran.includes("player.SetGhost 1"), "enforces player.SetGhost 1");
     assert.ok(fake.ran.some((l) => l.includes(".ForceAV Guns 50")), "uses ForceAV Guns 50");
     assert.ok(fs.existsSync(path.join(tmp, "firefights", `${r1.id}.json`)), "persisted JSON artifact");
-    assert.ok(formatRun(r1).includes("Side A dmg taken:"));
+    assert.ok(formatRun(r1).includes("Side A (3 alive) dmg taken:"));
 
     // Second run on SAME boot reuses pool (zero new PlaceAtMe actor spawns!)
     const spawnsBefore = fake.spawned.length;
