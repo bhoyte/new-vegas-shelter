@@ -18,6 +18,7 @@ import type { Lines } from "./line.ts";
 import type { Settle } from "./settle.ts";
 import { type World, siteLine } from "./places.ts";
 import type { CharacterMemory } from "./memory-db.ts";
+import { listSigns, SIGN_IDS } from "./persona.ts";
 import { executeAction, GESTURES } from "./direct.ts";
 import { type FirefightManager, formatRun, PRESET_NAMES } from "./firefight.ts";
 
@@ -474,15 +475,19 @@ export function buildTools(d: Deps): Toolbox {
       },
     }),
     {
-      name: "npc_character", title: "Inspect or update persistent SQLite character memory", scope: "host", readOnly: false,
+      name: "npc_character", title: "Inspect or update persistent SQLite character memory & Wasteland Sign", scope: "host", readOnly: false,
       input: {
         type: "object",
         properties: {
-          op: { type: "string", enum: ["recall", "bind", "remember", "relate", "death"], default: "recall" },
+          op: { type: "string", enum: ["recall", "bind", "persona", "signs", "remember", "relate", "death"], default: "recall" },
           ref: { type: "string", description: "Runtime FormID (hex)" },
           charId: { type: "string", description: "Durable character ID (survives save reloads/respawns)" },
           name: { type: "string" },
           role: { type: "string" },
+          sign: { type: "string", description: `Wasteland Zodiac sign (${SIGN_IDS.join(", ")}) or 'auto'` },
+          bio: { type: "string", description: "Short 1-line character background" },
+          voice: { type: "string", description: "Optional custom speech cadence override" },
+          mood: { type: "string", description: "Current carry-over emotional mood" },
           text: { type: "string" },
           importance: { type: "integer", minimum: 1, maximum: 3, default: 2 },
           otherId: { type: "string" },
@@ -495,17 +500,43 @@ export function buildTools(d: Deps): Toolbox {
         },
         additionalProperties: false,
       },
-      description: "Persistent two-tier character memory in SQLite (survives save reloads & FFxxxxxx respawns): bind runtime ref to durable charId, record memories/relationships/nemesis scars, or recall lasting memory lines.",
+      description: "Persistent two-tier character memory in SQLite (survives save reloads & FFxxxxxx respawns): bind runtime ref to durable charId, set Wasteland Zodiac sign/bio/voice/mood, list all 12 signs, record memories/relationships/nemesis scars, or recall lasting memory & journal lines.",
       run: async (a) => {
         if (!d.charMem) throw new ToolError("character memory isn't wired in");
         const op = String(a.op ?? "recall");
+        if (op === "signs") {
+          const signs = listSigns();
+          return {
+            text: signs.map((s) => `${s.id.padEnd(13)} ${s.name} (${s.title}, ${s.isotope}) — ${s.archetype}`).join("\n"),
+            data: { signs } as any,
+          };
+        }
         const ref = a.ref ? String(a.ref).toUpperCase() : undefined;
         const cid = a.charId ? String(a.charId) : (ref ? (d.charMem.charOf(ref) ?? ref) : "");
         if (!cid) throw new ToolError("give ref or charId");
         if (op === "bind") {
           if (!ref) throw new ToolError("bind requires ref and charId");
           d.charMem.bind(ref, cid, a.name ? String(a.name) : undefined, a.role ? String(a.role) : null);
+          if (a.sign || a.bio || a.voice || a.mood) {
+            d.charMem.setPersona(cid, {
+              ...(a.sign ? { sign: String(a.sign) } : {}),
+              ...(a.bio ? { bio: String(a.bio) } : {}),
+              ...(a.voice ? { voice: String(a.voice) } : {}),
+              ...(a.mood ? { mood: String(a.mood) } : {}),
+            });
+          }
           return { text: `bound ${ref} -> ${cid}`, data: d.charMem.getCharacter(cid) as any };
+        }
+        if (op === "persona") {
+          const ch = d.charMem.setPersona(cid, {
+            ...(a.name ? { name: String(a.name) } : {}),
+            ...(a.role !== undefined ? { role: String(a.role) } : {}),
+            ...(a.sign !== undefined ? { sign: String(a.sign) } : {}),
+            ...(a.bio !== undefined ? { bio: String(a.bio) } : {}),
+            ...(a.voice !== undefined ? { voice: String(a.voice) } : {}),
+            ...(a.mood !== undefined ? { mood: String(a.mood) } : {}),
+          });
+          return { text: d.charMem.personaBlock(cid).join("\n") || `updated ${cid}`, data: ch as any };
         }
         if (op === "remember") {
           if (!a.text) throw new ToolError("remember requires text");
@@ -521,8 +552,10 @@ export function buildTools(d: Deps): Toolbox {
           d.charMem.recordDeath(cid, { killer: a.killer ? String(a.killer) : null, scar: a.scar ? String(a.scar) : null, revived: !!a.revived });
           return { text: `recorded death for ${cid}`, data: d.charMem.getCharacter(cid) as any };
         }
+        const persona = d.charMem.personaBlock(ref ?? cid);
         const lines = d.charMem.recallLines(ref ?? cid);
-        return { text: lines.length ? lines.join("\n") : `no lasting memories for ${cid}`, data: { charId: cid, character: d.charMem.getCharacter(cid), lines } as any };
+        const all = [...persona, ...lines];
+        return { text: all.length ? all.join("\n") : `no lasting memories for ${cid}`, data: { charId: cid, character: d.charMem.getCharacter(cid), persona, lines } as any };
       },
     },
     {
@@ -616,7 +649,18 @@ export function buildTools(d: Deps): Toolbox {
       name: "npc_packet", title: "What one NPC knows", scope: "host", readOnly: true,
       input: { type: "object", properties: { ref: { type: "string", description: "The NPC's ref id (hex)" }, minutes: { type: "integer", minimum: 1, maximum: 600, default: 30, description: "How far back its heard lines go" } }, required: ["ref"], additionalProperties: false },
       description: "Everything one NPC could know right now, and nothing else, in plain words: itself (gear, health, fight), the place (cell, hour, weather, light, named things around it), who it sees and senses (the engine's detection values), its memories (npc_memory), the lines it said or heard. Everyone is labelled Name [id]. As plain lines (what npc_mind gives a model) plus the data.",
-      run: async (a) => { const p = await packet(g, String(a.ref), { world: d.world, minutes: a.minutes, memory: d.memory ? (r) => d.memory!.of(r, 200) : undefined, looks: d.looks }); return { text: p.text, data: p as any }; },
+      run: async (a) => {
+        const ref = String(a.ref);
+        const p = await packet(g, ref, {
+          world: d.world,
+          minutes: a.minutes,
+          memory: d.memory ? (r) => d.memory!.of(r, 200) : undefined,
+          looks: d.looks,
+          longTerm: d.charMem?.recallLines(ref),
+          persona: d.charMem?.personaBlock(ref),
+        });
+        return { text: p.text, data: p as any };
+      },
     }),
     game({
       name: "npc_mind", title: "Ask a model what the NPC thinks", scope: "host", readOnly: true,
@@ -624,7 +668,14 @@ export function buildTools(d: Deps): Toolbox {
       description: "Builds the NPC's packet (npc_packet) and sends it to a model through OpenRouter, which answers in character with an inner thought and a line it would say, using only the packet. A check on perception: does it sound aware? Needs the host's key in tower/data/openrouter.json.",
       run: async (a) => {
         if (!d.mindConfig) throw new ToolError("this Tower has no model config");
-        const p = await packet(g, String(a.ref), { world: d.world, memory: d.memory ? (r) => d.memory!.of(r, 200) : undefined, looks: d.looks });
+        const ref = String(a.ref);
+        const p = await packet(g, ref, {
+          world: d.world,
+          memory: d.memory ? (r) => d.memory!.of(r, 200) : undefined,
+          looks: d.looks,
+          longTerm: d.charMem?.recallLines(ref),
+          persona: d.charMem?.personaBlock(ref),
+        });
         const r = await think(p, { configFile: d.mindConfig, model: a.model });
         return { text: [`${p.name ?? p.ref} (${r.model}, ${r.ms} ms)`, `thinks: ${r.thought}`, `says: ${r.says ?? "(nothing)"}`].join("\n"), data: { thought: r, packet: p.text } as any };
       },
@@ -809,14 +860,15 @@ function firefightTools(d: Deps): Tool[] {
       input: {
         type: "object",
         properties: {
-          preset: { type: "string", enum: [...PRESET_NAMES], description: "Built-in Arena A preset (hold, high_ground, east_flank, mixed_roles)" },
+          preset: { type: "string", enum: [...PRESET_NAMES], description: "Built-in Arena A preset (hold, high_ground, east_flank, mixed_roles, canonical_4v4)" },
           durationSec: { type: "integer", minimum: 5, maximum: 120, default: 30, description: "Combat duration in seconds (default 30)" },
           parkAfter: { type: "boolean", default: true, description: "Park pool off-camera and disable after finishing (default true; false keeps actors ready for back-to-back runs)" },
+          experience: { type: "boolean", default: true, description: "Enable Wasteland Zodiac mid-battle thoughts/shouts & post-battle survivor journals in SQLite memory (default true; false for pure mechanical A/B benchmarks)" },
           scenario: { type: "object", description: "Optional custom FirefightScenario object (overrides preset)" },
         },
         additionalProperties: false,
       },
-      description: "Runs a pooled, zero-MarkForDelete choreographed firefight with off-camera entry, immortal real-damage tabulation (HP=5000), exact world.hit counts, and live CombatCoverMap telemetry. Returns the full scoreboard and saves JSON to tower/data/firefights/.",
+      description: "Runs a pooled, zero-MarkForDelete choreographed firefight with off-camera entry, real-damage/live-rounds tabulation, exact world.hit counts, live CombatCoverMap telemetry, and Wasteland Zodiac experienced-battle thoughts/shouts & survivor journals saved to SQLite memory.",
       run: async (a) => {
         needGame();
         const r = await need().run({
@@ -824,6 +876,7 @@ function firefightTools(d: Deps): Tool[] {
           scenario: a.scenario as any,
           durationSec: a.durationSec ? Number(a.durationSec) : 30,
           parkAfter: a.parkAfter !== false,
+          experience: a.experience !== false,
         });
         return { text: formatRun(r), data: r as any };
       },

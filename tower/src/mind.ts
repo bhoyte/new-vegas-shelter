@@ -61,7 +61,11 @@ export async function packet(g: Game, ref: string, o: { world?: WorldLog; minute
   /** Lines this NPC said lately through Tower (speech.ts), so it doesn't repeat itself. */
   said?: (ref: string) => string[];
   /** Persistent character-ID memories & relationships from SQLite (survives reloads/respawns). */
-  longTerm?: string[] } = {}): Promise<Packet> {
+  longTerm?: string[];
+  /** Character persona lines (Wasteland Sign, voice, bio, current mood). */
+  persona?: string[];
+  /** Live somatic/emotional state computed from combat telemetry (persona.ts computeAffect). */
+  affect?: string | null } = {}): Promise<Packet> {
   const id = ref.toUpperCase();
   const snapRes = g.snapshot ? await g.snapshot(true).catch(() => null) : null;
   const snapMap = snapRes?.ok && snapRes.data ? new Map(snapRes.data.actors.map((a) => [a.form_id.toUpperCase(), a] as const)) : null;
@@ -116,6 +120,8 @@ export async function packet(g: Game, ref: string, o: { world?: WorldLog; minute
   }
   const text = [
     `You: ${me ? actorLine(me) : label(null, id)}.`,
+    o.persona?.length ? o.persona.join("\n") : null,
+    o.affect ? `How you feel right now: ${o.affect}.` : null,
     `Where: ${place ? placeLine(place) : "?"}.`,
     coverLine,
     (() => { const l = place && o.looks?.place(placeKey(place.cell, place.inside, me?.pos ?? null, place.hour)); return l ? `It looks like: ${l}` : null; })(),
@@ -133,7 +139,9 @@ export interface Thought { model: string; thought: string; says: string | null; 
 
 const SYSTEM = [
   "You are a character in Fallout: New Vegas. You will be given what you perceive and remember right now, as plain lines",
-  "written by the game engine's sensors. That is ALL you know: never invent people, places or events that aren't in it.",
+  "written by the game engine's sensors, along with your Wasteland Sign (personality & voice) and how your body feels.",
+  "That is ALL you know: never invent people, places or events that aren't in it. Inhabit your sign's temperament and",
+  "voice naturally without naming the sign like a quiz label unless it fits Wasteland superstition.",
   "If you don't detect someone, you don't know they're there. If your record places someone somewhere, that's where you",
   "believe they are, even if it is out of date. People are labelled \"Name [id]\": the id only tells apart people with the",
   "same name; never say it out loud. Answer in JSON only: {\"thought\": \"one or two sentences of inner",
@@ -141,13 +149,16 @@ const SYSTEM = [
   "\"action\": \"optional physical verb or null: draw | holster | look <id> | gesture wave|salute|angry|laugh|cheer|cower|hands_up|smoke | walk_to <id> | follow <id> | stop_combat | flee\"}.",
 ].join(" ");
 
-/** The model's take on a packet. `key` and `model` come from tower/data/openrouter.json unless given. */
-/** `now`: what just happened, when something started this line (speech.ts); the NPC reacts to it. */
-export async function think(pk: Packet, o: { configFile: string; model?: string; fetchImpl?: typeof fetch; now?: string[] }): Promise<Thought> {
+async function callOpenRouter(
+  system: string,
+  user: string,
+  o: { configFile: string; model?: string; fetchImpl?: typeof fetch; temperature?: number; maxTokens?: number; reasoning?: string },
+): Promise<{ model: string; raw: string; parsed: any; ms: number }> {
   let cfg: { key?: string; model?: string; reasoning?: string } = {};
   try { cfg = JSON.parse(fs.readFileSync(o.configFile, "utf8")); } catch { /* checked below */ }
   if (!cfg.key) throw new ToolError(`no OpenRouter key: put {"key": "...", "model": "..."} in ${o.configFile} (host only; it stays out of git)`);
   const model = o.model || cfg.model || "openrouter/auto";
+  const eff = o.reasoning ?? cfg.reasoning;
   const t0 = Date.now();
   const r = await (o.fetchImpl ?? fetch)("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -155,28 +166,158 @@ export async function think(pk: Packet, o: { configFile: string; model?: string;
     body: JSON.stringify({
       model,
       messages: [
-        { role: "system", content: SYSTEM },
-        { role: "user", content: `You are ${label(pk.name, pk.ref)}.\n${pk.text}${o.now?.length ? `\nJust now (react to this; a short line, or null if you would keep quiet):\n${o.now.map((l) => "  " + l).join("\n")}` : ""}` },
+        { role: "system", content: system },
+        { role: "user", content: user },
       ],
-      temperature: 0.7,
-      // Reasoning effort (host 2026-12-04: GPT-6 Luna, low). Reasoning tokens count against max_tokens, hence 1500.
-      ...(cfg.reasoning === "none" ? {} : { reasoning: { effort: cfg.reasoning || "low" } }),
-      max_tokens: 1500,
+      temperature: o.temperature ?? 0.7,
+      // Reasoning effort (host 2026-12-04: GPT-6 Luna, low). Reasoning tokens count against max_tokens.
+      ...(eff === "none" ? {} : { reasoning: { effort: eff || "low" } }),
+      max_tokens: o.maxTokens ?? 1500,
     }),
   });
   const j: any = await r.json().catch(() => ({}));
   if (!r.ok) throw new ToolError(`OpenRouter ${r.status}: ${String(j?.error?.message ?? "no reply").slice(0, 200)}`);
   const raw = String(j?.choices?.[0]?.message?.content ?? "");
   const used = String(j?.model ?? model);
-  let thought = raw, says: string | null = null, action: string | null = null;
+  let parsed: any = null;
   const m = raw.match(/\{[\s\S]*\}/);
   if (m) {
-    try {
-      const o2 = JSON.parse(m[0]);
-      thought = String(o2.thought ?? raw);
-      says = o2.says == null || o2.says === "null" ? null : String(o2.says);
-      action = o2.action == null || o2.action === "null" ? null : String(o2.action).trim() || null;
-    } catch { /* keep raw */ }
+    try { parsed = JSON.parse(m[0]); } catch { /* keep null */ }
   }
-  return { model: used, thought, says, ...(action ? { action } : {}), raw, ms: Date.now() - t0 };
+  return { model: used, raw, parsed, ms: Date.now() - t0 };
+}
+
+/** The model's take on a packet. `key` and `model` come from tower/data/openrouter.json unless given. */
+/** `now`: what just happened, when something started this line (speech.ts); the NPC reacts to it. */
+export async function think(pk: Packet, o: { configFile: string; model?: string; fetchImpl?: typeof fetch; now?: string[] }): Promise<Thought> {
+  const user = `You are ${label(pk.name, pk.ref)}.\n${pk.text}${o.now?.length ? `\nJust now (react to this; a short line, or null if you would keep quiet):\n${o.now.map((l) => "  " + l).join("\n")}` : ""}`;
+  const res = await callOpenRouter(SYSTEM, user, o);
+  let thought = res.raw, says: string | null = null, action: string | null = null;
+  if (res.parsed && typeof res.parsed === "object") {
+    thought = String(res.parsed.thought ?? res.raw);
+    says = res.parsed.says == null || res.parsed.says === "null" ? null : String(res.parsed.says);
+    action = res.parsed.action == null || res.parsed.action === "null" ? null : String(res.parsed.action).trim() || null;
+  }
+  return { model: res.model, thought, says, ...(action ? { action } : {}), raw: res.raw, ms: res.ms };
+}
+
+export interface CombatBeatInput {
+  name: string;
+  side: string;
+  persona: string[];
+  affectSummary: string;
+  eventText: string;
+  situation: string;
+  memories?: string[];
+}
+
+export interface CombatBeatOutput {
+  model: string;
+  thought: string;
+  says: string | null;
+  ms: number;
+}
+
+const BEAT_SYSTEM = [
+  "You are a fighter in the middle of a live Fallout: New Vegas gunfight.",
+  "React authentically to the exact moment given, filtered through your Wasteland Sign temperament, voice, and live physical/emotional state.",
+  "Never invent people, weapons, or events not mentioned in the prompt. Never quote stat numbers verbatim.",
+  "Answer in JSON only: {\"thought\": \"one punchy sentence of raw inner thought in your voice\",",
+  "\"says\": \"a short shouted callout under 12 words, or null if your temperament stays quiet\"}.",
+].join(" ");
+
+/** Fast mid-battle reaction for a single high-salience combat beat (squadmate KIA, critical wound, kill, last stand). */
+export async function reactCombatBeat(
+  input: CombatBeatInput,
+  o: { configFile: string; model?: string; fetchImpl?: typeof fetch },
+): Promise<CombatBeatOutput> {
+  const user = [
+    `Fighter: ${input.name} (${input.side}).`,
+    ...input.persona,
+    `Right now you feel: ${input.affectSummary}.`,
+    `Battlefield: ${input.situation}`,
+    input.memories?.length ? `What you carry from before:\n${input.memories.slice(-4).map((l) => "  " + l).join("\n")}` : null,
+    `Just happened: ${input.eventText}`,
+  ].filter(Boolean).join("\n");
+  const res = await callOpenRouter(BEAT_SYSTEM, user, { ...o, temperature: 0.8, maxTokens: 700 });
+  let thought = res.raw.trim();
+  let says: string | null = null;
+  if (res.parsed && typeof res.parsed === "object") {
+    thought = String(res.parsed.thought ?? res.raw).trim();
+    const rawSays = res.parsed.says;
+    says = rawSays == null || rawSays === "null" ? null : String(rawSays).trim() || null;
+  }
+  return { model: res.model, thought, says, ms: res.ms };
+}
+
+export interface BattleReflectionInput {
+  name: string;
+  side: string;
+  persona: string[];
+  longTerm: string[];
+  battleName: string;
+  outcome: string;
+  personalSummary: string;
+  squadEvents: string[];
+  midBattleThoughts: string[];
+  participants: string[];
+}
+
+export interface BattleReflectionOutput {
+  model: string;
+  journal: string;
+  mood: string;
+  relationships: { who: string; delta: number; reason: string }[];
+  ms: number;
+}
+
+const REFLECT_SYSTEM = [
+  "You just survived a Fallout: New Vegas firefight. Write a brief, grounded first-person reflection for your memory.",
+  "Stay strictly faithful to what actually happened — never invent people, wounds, or kills not in the facts.",
+  "Never quote raw HP numbers, damage counts, or game stats — translate injuries into plain physical reality (grazed, bleeding, aching, lucky to walk away).",
+  "Let your Wasteland Sign's temperament and voice shape HOW you interpret the fight (a Gecko is relieved to be breathing;",
+  "a Bighorner grieves lost squadmates; a Radscorpion nurses a bitter grudge; a Deathclaw respects or scorns prey).",
+  "Answer in JSON only: {\"journal\": \"2 to 3 vivid first-person sentences about what happened and how it felt\",",
+  "\"mood\": \"short 2 to 6 word carry-over mood\",",
+  "\"relationships\": [{\"who\": \"exact participant name from the roster\", \"delta\": -30 to +30 integer, \"reason\": \"short reason\"}]}.",
+  "Use positive delta for respect, loyalty, gratitude, or fond grief; negative delta ONLY for anger, grudge, betrayal, or hatred.",
+  "Include 1 to 3 relationship shifts (for surviving allies, fallen squadmates, or foes you fought/dropped), ONLY using exact names from the participant roster.",
+].join(" ");
+
+/** Post-battle survivor reflection: produces a lasting journal entry, carry-over mood, and relationship shifts. */
+export async function reflectBattle(
+  input: BattleReflectionInput,
+  o: { configFile: string; model?: string; fetchImpl?: typeof fetch },
+): Promise<BattleReflectionOutput> {
+  const user = [
+    `Survivor: ${input.name} (${input.side}).`,
+    ...input.persona,
+    input.longTerm.length ? `Your past memories & grudges:\n${input.longTerm.slice(-6).map((l) => "  " + l).join("\n")}` : null,
+    `Fight: ${input.battleName} — ${input.outcome}`,
+    `Your own fight: ${input.personalSummary}`,
+    input.squadEvents.length ? `What happened during the fight:\n${input.squadEvents.map((l) => "  " + l).join("\n")}` : null,
+    input.midBattleThoughts.length ? `What ran through your head mid-fight:\n${input.midBattleThoughts.map((l) => "  " + l).join("\n")}` : null,
+    `Participants you may form feelings about: ${input.participants.join(", ")}`,
+  ].filter(Boolean).join("\n");
+  const res = await callOpenRouter(REFLECT_SYSTEM, user, { ...o, temperature: 0.75, maxTokens: 1100 });
+  let journal = res.raw.trim();
+  let mood = "shaken from the firefight";
+  const relationships: { who: string; delta: number; reason: string }[] = [];
+  if (res.parsed && typeof res.parsed === "object") {
+    if (res.parsed.journal) journal = String(res.parsed.journal).trim();
+    if (res.parsed.mood) mood = String(res.parsed.mood).trim().slice(0, 80);
+    if (Array.isArray(res.parsed.relationships)) {
+      for (const item of res.parsed.relationships.slice(0, 3)) {
+        if (!item || typeof item !== "object" || !item.who) continue;
+        const delta = Math.max(-50, Math.min(50, Math.round(Number(item.delta) || 0)));
+        if (delta === 0) continue;
+        relationships.push({
+          who: String(item.who).trim(),
+          delta,
+          reason: String(item.reason ?? "").trim().slice(0, 120),
+        });
+      }
+    }
+  }
+  return { model: res.model, journal, mood, relationships, ms: res.ms };
 }

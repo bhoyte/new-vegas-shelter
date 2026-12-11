@@ -10,6 +10,26 @@ import * as path from "node:path";
 import { type Game, evalForm, evalNum, refExpr } from "./tools.ts";
 import type { WorldLog } from "./world-events.ts";
 import type { Lines } from "./line.ts";
+import type { CharacterMemory } from "./memory-db.ts";
+import {
+  reactCombatBeat,
+  reflectBattle,
+  type BattleReflectionInput,
+  type BattleReflectionOutput,
+  type CombatBeatInput,
+  type CombatBeatOutput,
+} from "./mind.ts";
+import {
+  detectCombatBeat,
+  getSign,
+  newBeatTracker,
+  personaLines,
+  signFor,
+  type BeatKind,
+  type BeatTracker,
+  type Emotion,
+  type WastelandSign,
+} from "./persona.ts";
 
 export type V3 = [number, number, number];
 
@@ -57,6 +77,14 @@ export interface FighterSpec {
   ammo?: string;
   ammoCount?: number;
   armor?: string;
+  /** Durable character ID for persistent SQLite memory & Wasteland Zodiac identity. */
+  charId?: string;
+  /** Wasteland Zodiac sign ID (e.g. "bighorner", "deathclaw"); deterministic from charId when omitted. */
+  sign?: string;
+  /** Short 1-line character background fed to mind.ts. */
+  bio?: string;
+  /** Optional custom speech cadence override (defaults to the Wasteland Sign's voice). */
+  voice?: string;
 }
 
 export interface PhaseOrder {
@@ -83,6 +111,8 @@ export interface FirefightScenario {
 export interface FighterResult {
   role: string;
   label: string;
+  charId: string;
+  sign: string;
   side: "A" | "B";
   ref: string;
   base: string;
@@ -94,6 +124,7 @@ export interface FighterResult {
   alive: boolean;
   deathSec: number | null;
   killer: string | null;
+  kills: number;
   dt: number | null;
   guns: number | null;
   hitsDealt: number;
@@ -106,6 +137,30 @@ export interface FighterResult {
   maneuverMinDist: number | null;
   maneuverArrivedSec: number | null;
   procs: Record<string, number>;
+}
+
+export interface FirefightBeat {
+  atSec: number;
+  role: string;
+  label: string;
+  charId: string;
+  sign: string;
+  kind: BeatKind;
+  emotion: Emotion;
+  stress: number;
+  morale: number;
+  thought: string;
+  says: string | null;
+}
+
+export interface FirefightReflection {
+  role: string;
+  label: string;
+  charId: string;
+  sign: string;
+  mood: string;
+  journal: string;
+  relationships: { who: string; delta: number; reason: string }[];
 }
 
 export interface FirefightRun {
@@ -134,6 +189,8 @@ export interface FirefightRun {
   strayHits: number;
   noiseBursts: number;
   phaseLog: { atSec: number; role: string; text: string }[];
+  beats: FirefightBeat[];
+  reflections: FirefightReflection[];
   fighters: FighterResult[];
 }
 
@@ -329,52 +386,68 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
       immortal: false,
       openingLine: { role: "a1", text: "Contact south! Spread out behind the wrecks — take 'em down!", secs: 4 },
       fighters: [
-        // Side A: NCR Mojave Patrol (385 total HP, avg Guns 55.5, 10 DT) — all on lot for decisive wipes
+        // Side A: NCR Mojave Patrol (385 total HP, avg Guns 55.5, 10 DT) — 4 distinct Wasteland Signs
         {
           role: "a1", label: "Cpl. Vance", side: "A", base: "VarNCRTrooper",
+          charId: "ncr_vance", sign: "bighorner",
+          bio: "Veteran NCR corporal from Shady Sands; two tours on the I-15 and refuses to leave a rookie behind.",
           stage: "north_4", entryMark: "ncr_wall", heading: 180,
           loadout: "ncr_marksman", armor: "ArmorNVNCRTrooper", weapon: "WeapNVMarksmanCarbine", ammo: "Ammo556mm", ammoCount: 300,
           hp: 115, guns: 68, per: 6, agi: 6, end: 6, stance: "free",
         },
         {
           role: "a2", label: "Pvt. Hollis", side: "A", base: "VarNCRTrooper",
+          charId: "ncr_hollis", sign: "brahmin",
+          bio: "Heavy-weapons trooper hauling a 20-pound LMG; grumbles about his knees and holds the lane anyway.",
           stage: "north_1", entryMark: "ncr_car", heading: 180,
           loadout: "ncr_lmg", armor: "ArmorNVNCRTrooperBandoleer", weapon: "WeapNVLightMachineGun", ammo: "Ammo556mm", ammoCount: 600,
           hp: 105, guns: 58, per: 5, agi: 5, end: 7, stance: "free",
         },
         {
           role: "a3", label: "Pvt. Ramirez", side: "A", base: "VarNCRTrooper",
+          charId: "ncr_ramirez", sign: "coyote",
+          bio: "Freeside scrapper who enlisted for three hots and a cot; talks trash the second the shooting starts.",
           stage: "north_2", entryMark: "ncr_east", heading: 180,
           loadout: "ncr_rifle", armor: "ArmorNVNCRTrooper", weapon: "WeapNVServiceRifle", ammo: "Ammo556mm", ammoCount: 300,
           hp: 90, guns: 54, per: 5, agi: 5, end: 5, stance: "free",
         },
         {
           role: "a4", label: "Pvt. Reyes", side: "A", base: "VarNCRTrooper",
+          charId: "ncr_reyes", sign: "gecko",
+          bio: "Nineteen-year-old draftee fresh off the train from Boneyard; first real gunfight and terrified of dying in the dirt.",
           stage: "north_3", entryMark: "ncr_lane", heading: 180,
           loadout: "ncr_rifle", armor: "ArmorNVNCRTrooperFaceWrap", weapon: "WeapNVServiceRifle", ammo: "Ammo556mm", ammoCount: 240,
           hp: 75, guns: 42, per: 4, agi: 5, end: 4, stance: "free",
         },
-        // Side B: Vault 19 / NCRCF Convict War Party (395 total HP, avg Guns 57.5, avg DT 9.5)
+        // Side B: Vault 19 / NCRCF Convict War Party (395 total HP, avg Guns 57.5, avg DT 9.5) — 4 distinct Wasteland Signs
         {
           role: "b1", label: "Eddie 'Iron'", side: "B", base: "VarPowderGangerAll",
+          charId: "v19_eddie", sign: "deathclaw",
+          bio: "Hulking NCRCF breakout leader in riveted metal plate; treats NCR patrols like bloodsport.",
           stage: "south_1", entryMark: "pg_car_w", heading: 0,
           loadout: "pg_rifle", armor: "ArmorMetal", weapon: "WeapNVAssaultCarbine", ammo: "Ammo5mm", ammoCount: 600,
           hp: 130, guns: 64, per: 5, agi: 5, end: 7, stance: "free",
         },
         {
           role: "b2", label: "Machete Pete", side: "B", base: "VarPowderGangerAll",
+          charId: "v19_pete", sign: "nightstalker",
+          bio: "Quiet Vault 19 rifleman who grew up hunting in the sulfur flats; prefers clean angles over loud talk.",
           stage: "south_2", entryMark: "pg_car_e", heading: 0,
           loadout: "pg_rifle", armor: "ArmorLeatherReinforced", weapon: "WeapHuntingRifle", ammo: "Ammo308", ammoCount: 160,
           hp: 95, guns: 62, per: 7, agi: 5, end: 5, stance: "free",
         },
         {
           role: "b3", label: "Slick Tommy", side: "B", base: "VarPowderGangerAll",
+          charId: "v19_tommy", sign: "cazador",
+          bio: "Jet-twitchy highway runner spraying a 9mm SMG; laughs loud when rounds fly and never sits still.",
           stage: "south_3", entryMark: "pg_east", heading: 0,
           loadout: "pg_rifle", armor: "ArmorLeather", weapon: "WeapNV9mmSubmachineGun", ammo: "Ammo9mm", ammoCount: 600,
           hp: 85, guns: 54, per: 5, agi: 7, end: 5, stance: "free",
         },
         {
           role: "b4", label: "Buster", side: "B", base: "VarPowderGangerAll",
+          charId: "v19_buster", sign: "radscorpion",
+          bio: "Bitter ex-railroad powder monkey who did five years in NCRCF; hates the Bear with a cold, patient grudge.",
           stage: "south_4", entryMark: "pg_south_w", heading: 0,
           loadout: "pg_rifle", armor: "ArmorLeatherReinforced", weapon: "WeapNVTrailCarbine", ammo: "Ammo44Magnum", ammoCount: 180,
           hp: 85, guns: 50, per: 5, agi: 5, end: 5, stance: "free",
@@ -396,6 +469,7 @@ const LIMB_AVS = [
   "LeftMobilityCondition",
   "RightMobilityCondition",
 ];
+const LIMB_NAMES = ["head", "torso", "left arm", "right arm", "left leg", "right leg"];
 
 interface PoolState {
   boot: string;
@@ -409,6 +483,10 @@ export interface FirefightDeps {
   game: Game;
   world?: WorldLog;
   lines?: Lines;
+  charMem?: CharacterMemory;
+  mindConfig?: string;
+  beatFn?: (input: CombatBeatInput) => Promise<CombatBeatOutput>;
+  reflectFn?: (input: BattleReflectionInput) => Promise<BattleReflectionOutput>;
   dataDir: string;
   bootId: () => string;
   sleep?: (ms: number) => Promise<void>;
@@ -418,7 +496,17 @@ export interface FirefightDeps {
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** Format a compact, readable scoreboard for MCP responses & logs. */
+const slugId = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "fighter";
+
+function fighterCharId(spec: FighterSpec): string {
+  return spec.charId || `ff_${spec.role}_${slugId(spec.label)}`;
+}
+
+function fighterSign(spec: FighterSpec, charId: string): WastelandSign {
+  return getSign(spec.sign) ?? signFor(charId);
+}
+
+/** Format a compact, readable scoreboard + experienced-battle beats & survivor journals. */
 export function formatRun(r: FirefightRun): string {
   const modeTag = r.immortal ? "immortal" : `LIVE ROUNDS${r.winner ? ` — WINNER: Side ${r.winner}` : ""}`;
   const head = `${r.name} (${r.id}): ${r.status} [${modeTag}]${r.elapsedSec !== null ? ` in ${r.elapsedSec}s` : ""}${r.error ? ` — ${r.error}` : ""}`;
@@ -429,11 +517,29 @@ export function formatRun(r: FirefightRun): string {
     `  CoverMap: max ${r.maxCoverReserved} reserved (mean ${r.meanCoverReserved}) | FF: ${r.friendlyFire}, stray: ${r.strayHits}, noise: ${r.noiseBursts}`,
   ];
   for (const f of r.fighters) {
+    const signObj = getSign(f.sign);
+    const signTag = signObj ? signObj.name.replace(/^The /, "") : f.sign;
     const life = f.alive ? `ALIVE ${f.hpEnd}/${f.hpStart}` : `DEAD @${f.deathSec ?? "?"}s${f.killer ? ` by ${f.killer}` : ""}`;
     lines.push(
-      `  [${f.side}] ${f.label.padEnd(16)} (${f.ref}, ${f.dt ?? "?"} DT, Guns ${f.guns ?? "?"}): ${life.padEnd(24)} | dealt ${String(f.hitsDealt).padStart(3)}h, taken ${String(f.hitsTaken).padStart(3)}h, dmg ${String(f.dmgTaken).padStart(5)}, moved ${f.distMoved}u` +
+      `  [${f.side}] ${f.label.padEnd(14)} <${signTag.padEnd(12)}> (${f.dt ?? "?"} DT, G${f.guns ?? "?"}): ${life.padEnd(24)} | dealt ${String(f.hitsDealt).padStart(3)}h, taken ${String(f.hitsTaken).padStart(3)}h, dmg ${String(f.dmgTaken).padStart(5)}, kills ${f.kills}` +
         (f.maneuverMinDist !== null ? `, maneuver ${f.maneuverMinDist}u${f.maneuverArrivedSec !== null ? ` @${f.maneuverArrivedSec}s` : ""}` : ""),
     );
+  }
+  if (r.beats.length) {
+    lines.push("  Mid-Battle Thoughts & Shouts:");
+    for (const b of r.beats) {
+      lines.push(`    @${b.atSec}s ${b.label} (${b.sign}, ${b.kind} / ${b.emotion}): thinks "${b.thought}"${b.says ? ` | shouts "${b.says}"` : ""}`);
+    }
+  }
+  if (r.reflections.length) {
+    lines.push("  Survivor Journals:");
+    for (const ref of r.reflections) {
+      const rels = ref.relationships.length
+        ? ` [bonds: ${ref.relationships.map((x) => `${x.who} ${x.delta >= 0 ? "+" : ""}${x.delta}`).join(", ")}]`
+        : "";
+      lines.push(`    ${ref.label} (${ref.sign}) — mood: ${ref.mood}${rels}`);
+      lines.push(`      "${ref.journal}"`);
+    }
   }
   return lines.join("\n");
 }
@@ -648,7 +754,7 @@ export class FirefightManager {
     return { parkedActors, parkedMarkers };
   }
 
-  async run(opts: { preset?: string; scenario?: FirefightScenario; durationSec?: number; parkAfter?: boolean }): Promise<FirefightRun> {
+  async run(opts: { preset?: string; scenario?: FirefightScenario; durationSec?: number; parkAfter?: boolean; experience?: boolean }): Promise<FirefightRun> {
     if (this.running) throw new Error(`firefight "${this.running.name}" (${this.running.id}) is already running`);
     const sc = opts.scenario ?? (opts.preset ? presetScenario(opts.preset, opts.durationSec ?? 30) : null);
     if (!sc) throw new Error(`unknown preset "${opts.preset ?? ""}" (valid: ${PRESET_NAMES.join(", ")})`);
@@ -657,6 +763,8 @@ export class FirefightManager {
 
     const id = `ff-${++this.seq}-${this.now().toString(36).slice(-4)}`;
     const immortal = sc.immortal !== false;
+    const hasModel = !!(this.d.beatFn || this.d.reflectFn || (this.d.mindConfig && fs.existsSync(this.d.mindConfig)));
+    const experienceOn = opts.experience !== false && hasModel;
     const run: FirefightRun = {
       id,
       name: sc.name,
@@ -681,6 +789,8 @@ export class FirefightManager {
       strayHits: 0,
       noiseBursts: 0,
       phaseLog: [],
+      beats: [],
+      reflections: [],
       fighters: [],
     };
     this.running = run;
@@ -801,13 +911,19 @@ export class FirefightManager {
       const sideB = [...byRole.values()].filter((x) => x.spec.side === "B");
       const sideByRef = new Map<string, "A" | "B">();
       const labelByRef = new Map<string, string>();
+      const charIdByLabel = new Map<string, string>();
       const track = new Map<string, {
         spec: FighterSpec;
+        charId: string;
+        sign: WastelandSign;
         hpStart: number;
         lastHp: number;
         alive: boolean;
         deathSec: number | null;
         killer: string | null;
+        killerRef: string | null;
+        kills: number;
+        lastVictim: string | null;
         lastPos: V3;
         dmgTaken: number;
         distMoved: number;
@@ -816,11 +932,26 @@ export class FirefightManager {
         maneuverMinDist: number | null;
         maneuverArrivedSec: number | null;
         procs: Record<string, number>;
+        beatTracker: BeatTracker;
+        inFlightBeat: boolean;
       }>();
 
       for (const { spec, ref } of byRole.values()) {
+        const charId = fighterCharId(spec);
+        const sign = fighterSign(spec, charId);
         sideByRef.set(ref, spec.side);
         labelByRef.set(ref, spec.label);
+        charIdByLabel.set(spec.label.toLowerCase(), charId);
+        if (this.d.charMem) {
+          this.d.charMem.bind(ref, charId, spec.label, spec.role, this.now());
+          this.d.charMem.setPersona(charId, {
+            name: spec.label,
+            role: spec.role,
+            sign: sign.id,
+            ...(spec.bio !== undefined ? { bio: spec.bio } : {}),
+            ...(spec.voice !== undefined ? { voice: spec.voice } : {}),
+          }, this.now());
+        }
         const a = actor0.get(ref);
         const p: V3 = a && a.pos[0] !== null && a.pos[1] !== null && a.pos[2] !== null
           ? [a.pos[0], a.pos[1], a.pos[2]]
@@ -828,11 +959,16 @@ export class FirefightManager {
         const hp0 = a?.hp ?? (spec.hp ?? 5000);
         track.set(ref, {
           spec,
+          charId,
+          sign,
           hpStart: hp0,
           lastHp: hp0,
           alive: !(a?.dead),
           deathSec: null,
           killer: null,
+          killerRef: null,
+          kills: 0,
+          lastVictim: null,
           lastPos: p,
           dmgTaken: 0,
           distMoved: 0,
@@ -841,6 +977,8 @@ export class FirefightManager {
           maneuverMinDist: null,
           maneuverArrivedSec: null,
           procs: {},
+          beatTracker: newBeatTracker(),
+          inFlightBeat: false,
         });
       }
 
@@ -863,18 +1001,79 @@ export class FirefightManager {
       if (sc.openingLine && this.d.lines) {
         const speaker = byRole.get(sc.openingLine.role);
         if (speaker) {
-          await this.d.lines.show(speaker.ref, sc.openingLine.text, sc.openingLine.secs ?? 4).catch(() => {});
+          await this.d.lines.show(speaker.ref, sc.openingLine.text, (sc.openingLine.secs ?? 4) * 1000).catch(() => {});
           run.phaseLog.push({ atSec: 0, role: sc.openingLine.role, text: sc.openingLine.text });
         }
       }
 
-      // 7. Combat telemetry & timed phase loop
+      // 7. Combat telemetry, timed phases & non-blocking mid-battle experience beats
       const firedPhases = new Set<number>();
+      const pendingBeats: Promise<void>[] = [];
+      let fightEnded = false;
       let maxCov = 0;
       let sumCov = 0;
       let covPolls = 0;
       let wipeAtMs: number | null = null;
       const durMs = sc.durationSec * 1000;
+      const recentLossBySide: Record<"A" | "B", { name: string; atMs: number } | null> = { A: null, B: null };
+      const totalA = sideA.length;
+      const totalB = sideB.length;
+
+      const triggerBeat = (
+        ref: string,
+        tr: NonNullable<ReturnType<typeof track.get>>,
+        beat: { kind: BeatKind; eventText: string; affect: { emotion: Emotion; stress: number; morale: number; summary: string } },
+        situation: string,
+      ) => {
+        const atSec = Math.round(((this.now() - tFight) / 1000) * 10) / 10;
+        const persona = this.d.charMem?.personaBlock(tr.charId) ?? personaLines({ sign: tr.sign.id, bio: tr.spec.bio, voice: tr.spec.voice });
+        const memories = this.d.charMem?.recallLines(tr.charId, 4) ?? [];
+        const input: CombatBeatInput = {
+          name: tr.spec.label,
+          side: tr.spec.side === "A" ? "Side A" : "Side B",
+          persona,
+          affectSummary: beat.affect.summary,
+          eventText: beat.eventText,
+          situation,
+          memories,
+        };
+        tr.inFlightBeat = true;
+        const p = (async () => {
+          try {
+            const res = this.d.beatFn
+              ? await this.d.beatFn(input)
+              : await reactCombatBeat(input, { configFile: this.d.mindConfig! });
+            const entry: FirefightBeat = {
+              atSec,
+              role: tr.spec.role,
+              label: tr.spec.label,
+              charId: tr.charId,
+              sign: tr.sign.id,
+              kind: beat.kind,
+              emotion: beat.affect.emotion,
+              stress: beat.affect.stress,
+              morale: beat.affect.morale,
+              thought: res.thought,
+              says: res.says,
+            };
+            run.beats.push(entry);
+            this.d.charMem?.recordThought(tr.charId, res.thought, res.says, {
+              context: `${sc.name} @${atSec}s (${beat.kind}, ${beat.affect.emotion})`,
+              tags: ["battle", run.id, beat.kind, beat.affect.emotion],
+              at: this.now(),
+            });
+            if (res.says && this.d.lines && tr.alive && !fightEnded) {
+              await this.d.lines.show(ref, res.says, 4000).catch(() => {});
+            }
+            this.d.onEvent?.({ ev: "firefight.beat", id, ...entry });
+          } catch {
+            // Never let an LLM hiccup disturb live combat telemetry.
+          } finally {
+            tr.inFlightBeat = false;
+          }
+        })();
+        pendingBeats.push(p);
+      };
 
       while (this.now() - tFight < durMs) {
         if (wipeAtMs !== null && this.now() - wipeAtMs >= 2500) break;
@@ -899,7 +1098,7 @@ export class FirefightManager {
             tr.maneuverMinDist = Infinity;
           }
           if (ph.callout && this.d.lines) {
-            await this.d.lines.show(target.ref, ph.callout, 4).catch(() => {});
+            await this.d.lines.show(target.ref, ph.callout, 4000).catch(() => {});
           }
           run.phaseLog.push({ atSec: Math.round(elapsedSec * 10) / 10, role: ph.role, text: ph.callout ?? `${ph.mode} -> ${ph.moveToMark ?? "free"}` });
         }
@@ -917,11 +1116,19 @@ export class FirefightManager {
           covPolls++;
         }
         const covById = new Map((cc?.ok && cc.data ? cc.data.actors : []).map((a) => [a.form_id.toUpperCase(), a]));
+        const crippledByRef = new Map<string, string[]>();
+        const tickNow = this.now();
 
         for (const a of sn?.data?.actors ?? []) {
           const ref = a.form_id.toUpperCase();
           const tr = track.get(ref);
           if (!tr) continue;
+          const crippled: string[] = [];
+          for (let li = 0; li < Math.min(a.limbs?.length ?? 0, LIMB_NAMES.length); li++) {
+            const lv = a.limbs[li];
+            if (typeof lv === "number" && lv <= 0) crippled.push(LIMB_NAMES[li]!);
+          }
+          crippledByRef.set(ref, crippled);
           if (a.pos[0] !== null && a.pos[1] !== null && a.pos[2] !== null) {
             const d = Math.hypot(a.pos[0] - tr.lastPos[0], a.pos[1] - tr.lastPos[1]);
             if (d < 600) tr.distMoved += d;
@@ -938,7 +1145,7 @@ export class FirefightManager {
                 await this.runCmd(`${ref}.AddScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
                 await this.runCmd(`${ref}.EvaluatePackage`);
                 if (tr.maneuverTarget.plantCallout && this.d.lines) {
-                  await this.d.lines.show(ref, tr.maneuverTarget.plantCallout, 3).catch(() => {});
+                  await this.d.lines.show(ref, tr.maneuverTarget.plantCallout, 3500).catch(() => {});
                 }
                 run.phaseLog.push({ atSec: arrSec, role: tr.spec.role, text: tr.maneuverTarget.plantCallout ?? "planted at maneuver mark" });
               }
@@ -956,19 +1163,72 @@ export class FirefightManager {
           }
           if (a.dead && tr.alive) {
             tr.alive = false;
-            tr.deathSec = Math.round(((this.now() - tFight) / 1000) * 10) / 10;
+            tr.deathSec = Math.round(((tickNow - tFight) / 1000) * 10) / 10;
             const kRef = a.killer?.toUpperCase() ?? null;
+            tr.killerRef = kRef;
             tr.killer = kRef ? (labelByRef.get(kRef) ?? kRef) : null;
+            if (kRef && track.has(kRef)) {
+              const kt = track.get(kRef)!;
+              kt.kills++;
+              kt.lastVictim = tr.spec.label;
+            }
+            recentLossBySide[tr.spec.side] = { name: tr.spec.label, atMs: tickNow };
             run.phaseLog.push({ atSec: tr.deathSec, role: tr.spec.role, text: `${tr.spec.label} KIA${tr.killer ? ` (by ${tr.killer})` : ""}` });
           }
           const ca = covById.get(ref);
           if (ca) tr.procs[ca.procedure] = (tr.procs[ca.procedure] ?? 0) + 1;
         }
-        if (!immortal && wipeAtMs === null) {
-          const aliveA = [...track.values()].filter((t) => t.spec.side === "A" && t.alive).length;
-          const aliveB = [...track.values()].filter((t) => t.spec.side === "B" && t.alive).length;
-          if (aliveA === 0 || aliveB === 0) wipeAtMs = this.now();
+
+        const aliveA = [...track.values()].filter((t) => t.spec.side === "A" && t.alive).length;
+        const aliveB = [...track.values()].filter((t) => t.spec.side === "B" && t.alive).length;
+
+        // Evaluate non-blocking mid-battle beats (capped <= 2 per fighter, async so telemetry loop never stalls)
+        if (experienceOn && (this.d.beatFn || this.d.mindConfig)) {
+          const liveHits = tabulateHits(this.d.world?.entries ?? [], tFight, activeIds, sideByRef);
+          for (const [ref, tr] of track.entries()) {
+            if (!tr.alive || tr.inFlightBeat) continue;
+            const alliesAlive = tr.spec.side === "A" ? aliveA : aliveB;
+            const alliesTotal = tr.spec.side === "A" ? totalA : totalB;
+            const enemiesAlive = tr.spec.side === "A" ? aliveB : aliveA;
+            const loss = recentLossBySide[tr.spec.side];
+            const recentAllyLost = loss && tickNow - loss.atMs <= 3000 ? loss.name : null;
+            const inCover = covById.get(ref)?.procedure === "be_in_cover";
+            const beat = detectCombatBeat(tr.sign, tr.beatTracker, {
+              alive: tr.alive,
+              nowMs: tickNow,
+              hp: tr.lastHp,
+              hpMax: tr.hpStart,
+              limbsCrippled: crippledByRef.get(ref) ?? [],
+              dmgTaken: tr.dmgTaken,
+              hitsTaken: liveHits.on[ref] ?? 0,
+              hitsDealt: liveHits.by[ref] ?? 0,
+              kills: tr.kills,
+              alliesAlive,
+              alliesTotal,
+              enemiesAlive,
+              inCover,
+              recentAllyLost,
+              lastKillerOrVictim: tr.lastVictim,
+              immortal,
+            });
+            if (beat) {
+              const allyNames = [...track.values()].filter((x) => x.spec.side === tr.spec.side && x.alive && x !== tr).map((x) => x.spec.label);
+              const foeNames = [...track.values()].filter((x) => x.spec.side !== tr.spec.side && x.alive).map((x) => x.spec.label);
+              const sit = `${arena.name}. Allies still up: ${allyNames.length ? allyNames.join(", ") : "none"}. Hostiles still up: ${foeNames.length ? foeNames.join(", ") : "none"}.`;
+              triggerBeat(ref, tr, beat, sit);
+            }
+          }
         }
+
+        if (!immortal && wipeAtMs === null && (aliveA === 0 || aliveB === 0)) {
+          wipeAtMs = this.now();
+        }
+      }
+      fightEnded = true;
+
+      // Wait briefly (up to 4s) for any in-flight mid-battle beats to land before debriefing.
+      if (pendingBeats.length) {
+        await Promise.race([Promise.allSettled(pendingBeats), this.sleep(4000)]);
       }
 
       // 8. Finalize hit/damage tabulation
@@ -985,6 +1245,8 @@ export class FirefightManager {
         run.fighters.push({
           role: tr.spec.role,
           label: tr.spec.label,
+          charId: tr.charId,
+          sign: tr.sign.id,
           side: tr.spec.side,
           ref,
           base: tr.spec.base,
@@ -996,6 +1258,7 @@ export class FirefightManager {
           alive: tr.alive,
           deathSec: tr.deathSec,
           killer: tr.killer,
+          kills: tr.kills,
           dt: p?.dt ?? null,
           guns: p?.guns ?? null,
           hitsDealt: dealt,
@@ -1022,6 +1285,72 @@ export class FirefightManager {
       run.friendlyFire = hitData.ff;
       run.strayHits = hitData.stray;
       run.noiseBursts = hitData.noise;
+
+      // 9. Persistent character memory: record KIA deaths & generate post-battle survivor journals
+      if (this.d.charMem) {
+        for (const f of run.fighters) {
+          if (!f.alive) {
+            this.d.charMem.recordDeath(f.charId, { killer: f.killer, revived: false, at: this.now() });
+          }
+        }
+      }
+      if (experienceOn && (this.d.reflectFn || this.d.mindConfig)) {
+        const survivors = run.fighters.filter((f) => f.alive);
+        const allParticipants = run.fighters.map((f) => f.label);
+        const squadEvents = run.phaseLog.map((e) => `@${e.atSec}s ${e.text}`);
+        const outcome = immortal
+          ? `Skirmish ended after ${run.elapsedSec}s (Side A dealt ${run.sideA.hitsDealt} hits, Side B dealt ${run.sideB.hitsDealt} hits).`
+          : `Side ${run.winner} won in ${run.elapsedSec}s (Side A: ${survA}/${totalA} left, Side B: ${survB}/${totalB} left).`;
+
+        const reflectTasks = survivors.map(async (f) => {
+          const persona = this.d.charMem?.personaBlock(f.charId) ?? personaLines({ sign: f.sign });
+          const longTerm = this.d.charMem?.recallLines(f.charId, 6) ?? [];
+          const myBeats = run.beats
+            .filter((b) => b.charId === f.charId)
+            .map((b) => `@${b.atSec}s (${b.kind}, felt ${b.emotion}): thought "${b.thought}"${b.says ? `; shouted "${b.says}"` : ""}`);
+          const personalSummary = `Finished at ${f.hpEnd}/${f.hpStart} HP, landed ${f.hitsDealt} hits, took ${f.hitsTaken} hits (${f.dmgTaken} dmg), scored ${f.kills} kill${f.kills === 1 ? "" : "s"}.`;
+          const input: BattleReflectionInput = {
+            name: f.label,
+            side: f.side === "A" ? "Side A" : "Side B",
+            persona,
+            longTerm,
+            battleName: sc.name,
+            outcome,
+            personalSummary,
+            squadEvents,
+            midBattleThoughts: myBeats,
+            participants: allParticipants.filter((n) => n !== f.label),
+          };
+          const out = this.d.reflectFn
+            ? await this.d.reflectFn(input)
+            : await reflectBattle(input, { configFile: this.d.mindConfig! });
+          const entry: FirefightReflection = {
+            role: f.role,
+            label: f.label,
+            charId: f.charId,
+            sign: f.sign,
+            mood: out.mood,
+            journal: out.journal,
+            relationships: out.relationships,
+          };
+          run.reflections.push(entry);
+          this.d.charMem?.recordReflection(f.charId, {
+            journal: out.journal,
+            mood: out.mood,
+            battleId: run.id,
+            at: this.now(),
+            relationships: out.relationships.map((rel) => ({
+              otherId: charIdByLabel.get(rel.who.toLowerCase()) ?? slugId(rel.who),
+              otherName: rel.who,
+              delta: rel.delta,
+              reason: rel.reason,
+            })),
+          });
+          this.d.onEvent?.({ ev: "firefight.reflection", id, ...entry });
+        });
+        await Promise.allSettled(reflectTasks);
+      }
+
       run.status = "done";
       run.endedAt = this.now();
 

@@ -612,8 +612,17 @@ const lines: Lines = new Lines(game, () => vision.pose(), () => (link.lastHb?.bo
 const speech = new Speech({
   members: () => vision.members,
   speak: async (ref, now, said) => {
-    const pk = await packet(game, ref, { world, memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined), looks, said: () => said, longTerm: charMem.recallLines(ref) });
+    const pk = await packet(game, ref, {
+      world,
+      memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined),
+      looks,
+      said: () => said,
+      longTerm: charMem.recallLines(ref),
+      persona: charMem.personaBlock(ref),
+    });
     const t = await think(pk, { configFile: MIND_CONFIG, now });
+    const cid = charMem.charOf(ref);
+    if (cid && (t.thought || t.says)) charMem.recordThought(cid, t.thought, t.says, { context: now[0]?.slice(0, 60) });
     return { says: t.says, thought: t.thought, ms: t.ms, action: t.action ?? null };
   },
   show: (ref, text, ms) => lines.show(ref, text, ms),
@@ -634,7 +643,7 @@ const bench = createBench({
   shot: (out) => takeShot(out),
   cam: { pose: (p) => camPose(p), leap: () => camLeap() },
   boot: () => (link.lastHb?.boot as string | undefined) ?? null,
-  think: async (ref, model) => think(await packet(game, ref, { world, memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined), looks, longTerm: charMem.recallLines(ref) }), { configFile: MIND_CONFIG, model }),
+  think: async (ref, model) => think(await packet(game, ref, { world, memory: (r) => plog.of(r, 200, lifecycle.bornAt(r) ?? undefined), looks, longTerm: charMem.recallLines(ref), persona: charMem.personaBlock(ref) }), { configFile: MIND_CONFIG, model }),
   lifecycle,
   dataDir: path.join(DATA_DIR, "bench"),
   recipeDir: path.join(ROOT, "bench"),
@@ -776,6 +785,8 @@ const firefight = new FirefightManager({
   game,
   world,
   lines,
+  charMem,
+  mindConfig: MIND_CONFIG,
   dataDir: DATA_DIR,
   bootId: () => String(link.lastHb?.boot ?? ""),
   onEvent: (ev) => pushFeed(ev),

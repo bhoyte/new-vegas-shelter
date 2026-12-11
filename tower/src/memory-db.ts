@@ -5,11 +5,16 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { line as memLine, type LogEntry } from "./perception-log.ts";
+import { getSign, personaLines, signFor } from "./persona.ts";
 
 export interface CharacterRow {
   id: string;
   name: string;
   role: string | null;
+  sign: string | null;
+  bio: string | null;
+  voice: string | null;
+  mood: string | null;
   alive: boolean;
   deaths: number;
   scars: string[];
@@ -47,6 +52,10 @@ export class CharacterMemory {
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         role TEXT,
+        sign TEXT,
+        bio TEXT,
+        voice TEXT,
+        mood TEXT,
         alive INTEGER NOT NULL DEFAULT 1,
         deaths INTEGER NOT NULL DEFAULT 0,
         scars TEXT NOT NULL DEFAULT '[]',
@@ -72,6 +81,11 @@ export class CharacterMemory {
         PRIMARY KEY (char_id, other_id)
       );
     `);
+    // Safe idempotent migration for existing character-memory.db files created before persona/mood columns.
+    const cols = new Set((this.db.prepare("PRAGMA table_info(characters)").all() as any[]).map((c) => String(c.name)));
+    for (const col of ["sign", "bio", "voice", "mood"]) {
+      if (!cols.has(col)) this.db.exec(`ALTER TABLE characters ADD COLUMN ${col} TEXT`);
+    }
   }
 
   close() { this.db.close(); }
@@ -82,8 +96,9 @@ export class CharacterMemory {
     this.refToChar.set(r, charId);
     const existing = this.getCharacter(charId);
     if (!existing) {
-      this.db.prepare("INSERT INTO characters (id, name, role, alive, deaths, scars, updated_at) VALUES (?, ?, ?, 1, 0, '[]', ?)")
-        .run(charId, name || charId, role ?? null, now);
+      const sign = signFor(charId).id;
+      this.db.prepare("INSERT INTO characters (id, name, role, sign, bio, voice, mood, alive, deaths, scars, updated_at) VALUES (?, ?, ?, ?, NULL, NULL, NULL, 1, 0, '[]', ?)")
+        .run(charId, name || charId, role ?? null, sign, now);
     } else if (name && name !== existing.name) {
       this.db.prepare("UPDATE characters SET name = ?, updated_at = ? WHERE id = ?").run(name, now, charId);
     }
@@ -96,9 +111,101 @@ export class CharacterMemory {
     const r = this.db.prepare("SELECT * FROM characters WHERE id = ?").get(charId) as any;
     if (!r) return null;
     return {
-      id: r.id, name: r.name, role: r.role ?? null, alive: r.alive === 1,
-      deaths: r.deaths, scars: JSON.parse(r.scars || "[]"), updatedAt: r.updated_at,
+      id: r.id, name: r.name, role: r.role ?? null,
+      sign: r.sign ?? null, bio: r.bio ?? null, voice: r.voice ?? null, mood: r.mood ?? null,
+      alive: r.alive === 1, deaths: r.deaths, scars: JSON.parse(r.scars || "[]"), updatedAt: r.updated_at,
     };
+  }
+
+  /** Set or update a character's Wasteland Sign, bio, voice, and/or mood (creates the character if new). */
+  setPersona(
+    charId: string,
+    o: { name?: string; role?: string | null; sign?: string | null; bio?: string | null; voice?: string | null; mood?: string | null },
+    now = Date.now(),
+  ): CharacterRow {
+    const cur = this.getCharacter(charId);
+    const resolveSign = (s: string | null | undefined, fallback: string | null): string | null => {
+      if (s === undefined) return fallback ?? signFor(charId).id;
+      if (s === null || s === "") return null;
+      if (s === "auto") return signFor(charId).id;
+      const found = getSign(s);
+      return found ? found.id : s;
+    };
+    if (!cur) {
+      const sign = resolveSign(o.sign, null);
+      this.db.prepare(
+        "INSERT INTO characters (id, name, role, sign, bio, voice, mood, alive, deaths, scars, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, '[]', ?)"
+      ).run(charId, o.name || charId, o.role ?? null, sign, o.bio ?? null, o.voice ?? null, o.mood ?? null, now);
+    } else {
+      const nextName = o.name ?? cur.name;
+      const nextRole = o.role !== undefined ? o.role : cur.role;
+      const nextSign = resolveSign(o.sign, cur.sign);
+      const nextBio = o.bio !== undefined ? o.bio : cur.bio;
+      const nextVoice = o.voice !== undefined ? o.voice : cur.voice;
+      const nextMood = o.mood !== undefined ? o.mood : cur.mood;
+      this.db.prepare(
+        "UPDATE characters SET name = ?, role = ?, sign = ?, bio = ?, voice = ?, mood = ?, updated_at = ? WHERE id = ?"
+      ).run(nextName, nextRole, nextSign, nextBio, nextVoice, nextMood, now, charId);
+    }
+    return this.getCharacter(charId)!;
+  }
+
+  setMood(charId: string, mood: string | null, now = Date.now()) {
+    const cur = this.getCharacter(charId);
+    if (!cur) this.setPersona(charId, { mood }, now);
+    else this.db.prepare("UPDATE characters SET mood = ?, updated_at = ? WHERE id = ?").run(mood, now, charId);
+  }
+
+  /** Save a mid-battle inner thought & optional spoken callout as a notable memory (`importance = 2`). */
+  recordThought(charId: string, thought: string, says: string | null, o: { context?: string; tags?: string[]; at?: number } = {}) {
+    const t = thought.trim();
+    const s = says?.trim() || null;
+    if (!t && !s) return;
+    const prefix = o.context ? `[${o.context}] ` : "";
+    const text = t && s ? `${prefix}Thought: "${t}" — shouted: "${s}"` : t ? `${prefix}Thought: "${t}"` : `${prefix}Shouted: "${s}"`;
+    this.remember(charId, text, { importance: 2, kind: "thought", tags: o.tags ?? ["thought"], at: o.at });
+  }
+
+  /** Save a post-battle first-person survivor journal (`importance = 3`), carry-over mood, and relationship updates. */
+  recordReflection(
+    charId: string,
+    o: {
+      journal: string;
+      mood?: string | null;
+      relationships?: { otherId: string; otherName?: string | null; delta: number; reason?: string | null }[];
+      battleId?: string;
+      at?: number;
+    },
+  ) {
+    const at = o.at ?? Date.now();
+    const cur = this.getCharacter(charId);
+    if (!cur) this.setPersona(charId, { mood: o.mood ?? null }, at);
+    if (o.journal.trim()) {
+      this.remember(charId, o.journal.trim(), {
+        importance: 3,
+        kind: "journal",
+        tags: o.battleId ? ["journal", "battle", o.battleId] : ["journal", "battle"],
+        at,
+      });
+    }
+    if (o.mood !== undefined) this.setMood(charId, o.mood, at);
+    for (const r of o.relationships ?? []) {
+      if (!r.otherId) continue;
+      this.relate(charId, r.otherId, {
+        otherName: r.otherName ?? r.otherId,
+        delta: Math.max(-50, Math.min(50, Math.round(r.delta || 0))),
+        note: r.reason ?? null,
+        at,
+      });
+    }
+  }
+
+  /** Format the character's Wasteland Sign, voice, bio, and current mood for `mind.ts` `packet({ persona })`. */
+  personaBlock(refOrCharId: string): string[] {
+    const charId = this.refToChar.get(refOrCharId.toUpperCase()) ?? refOrCharId;
+    const c = this.getCharacter(charId);
+    if (!c) return [];
+    return personaLines({ sign: c.sign, bio: c.bio, voice: c.voice, mood: c.mood });
   }
 
   remember(charId: string, text: string, o: { importance?: number; kind?: string; tags?: string[]; at?: number } = {}) {

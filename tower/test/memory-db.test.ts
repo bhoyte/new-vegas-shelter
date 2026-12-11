@@ -46,3 +46,55 @@ test("memory-db: distillFromLog promotes deaths, friendly fire hits, and corpses
     db.close();
   }
 });
+
+test("memory-db: Wasteland Sign persona, mid-battle thoughts, post-battle journals, and legacy schema migration", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nvs-mem-"));
+  const dbPath = path.join(tmp, "legacy.db");
+  try {
+    // Create a legacy pre-persona database file without sign/bio/voice/mood columns
+    const legacy = new DatabaseSync(dbPath);
+    legacy.exec(`
+      CREATE TABLE characters (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT,
+        alive INTEGER NOT NULL DEFAULT 1, deaths INTEGER NOT NULL DEFAULT 0,
+        scars TEXT NOT NULL DEFAULT '[]', updated_at INTEGER NOT NULL
+      );
+      INSERT INTO characters (id, name, role, alive, deaths, scars, updated_at)
+      VALUES ('ncr_vance', 'Cpl. Vance', 'a1', 1, 0, '[]', 1000);
+    `);
+    legacy.close();
+
+    // Open with CharacterMemory -> must migrate cleanly and preserve existing row
+    const db = new CharacterMemory(dbPath);
+    try {
+      const ch = db.setPersona("ncr_vance", { sign: "bighorner", bio: "Shady Sands corporal" }, 2000);
+      assert.equal(ch.sign, "bighorner");
+      assert.equal(ch.bio, "Shady Sands corporal");
+
+      db.recordThought("ncr_vance", "Hold the line for the rookies.", "Stay behind the wreck!", { context: "Arena A @4s", at: 3000 });
+      db.recordReflection("ncr_vance", {
+        journal: "We lost Reyes by the east fence. I am not forgetting Eddie's face.",
+        mood: "grieving Pvt. Reyes",
+        battleId: "ff-1",
+        relationships: [{ otherId: "v19_eddie", otherName: "Eddie 'Iron'", delta: -30, reason: "gunned down my squad" }],
+        at: 4000,
+      });
+
+      const persona = db.personaBlock("ncr_vance");
+      assert.ok(persona.some((l) => l.includes("The Bighorner")));
+      assert.ok(persona.some((l) => l.includes("grieving Pvt. Reyes")));
+
+      const recall = db.recallLines("ncr_vance");
+      assert.ok(recall.some((l) => l.includes("We lost Reyes")));
+      assert.ok(recall.some((l) => l.includes("Eddie 'Iron': bitter grudge (-30)")));
+    } finally {
+      db.close();
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

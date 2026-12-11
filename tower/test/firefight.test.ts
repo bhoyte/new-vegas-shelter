@@ -200,3 +200,138 @@ test("FirefightManager runs with ZERO MarkForDelete, ZERO GetPointInNavMesh, reu
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("FirefightManager wires Wasteland Zodiac, mid-battle beats, KIA deaths, and post-battle journals into SQLite memory", async () => {
+  const { CharacterMemory } = await import("../src/memory-db.ts");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nvs-ff-exp-"));
+  const charMem = new CharacterMemory(":memory:");
+  try {
+    let nextId = 0x2000;
+    let combatStarted = false;
+    let combatTick = 0;
+    const spawned: { id: string; base: string; hp: number; dead: boolean; killer: string | null }[] = [];
+    const shownLines: { ref: string; text: string; ms: number }[] = [];
+
+    const game: Game = {
+      async run(line: string) {
+        if (line.includes(".StartCombat ")) combatStarted = true;
+        return { ok: true };
+      },
+      async eval(expr: string) {
+        if (expr.includes(".PlaceAtMe ")) {
+          const id = `FF00${(nextId++).toString(16).toUpperCase().padStart(4, "0")}`;
+          const base = expr.split(".PlaceAtMe ")[1]!.split(" ")[0]!;
+          if (base !== "XMarker") spawned.push({ id, base, hp: 100, dead: false, killer: null });
+          return { ok: true, data: { type: "form", form_id: id } };
+        }
+        return { ok: true, data: { type: "num", num: 10 } };
+      },
+      async snapshot() {
+        if (combatStarted) combatTick++;
+        // On combatTick 2, Side A kills Side B's first fighter; Side A's rookie drops to 25 HP (critical wound)
+        if (combatTick >= 2 && spawned.length >= 4) {
+          spawned[2]!.hp = 0;
+          spawned[2]!.dead = true;
+          spawned[2]!.killer = spawned[0]!.id; // a1 kills b1
+          spawned[1]!.hp = 25;                 // a2 critical wound
+        }
+        if (combatTick >= 4 && spawned.length >= 4) {
+          spawned[3]!.hp = 0;
+          spawned[3]!.dead = true;
+          spawned[3]!.killer = spawned[0]!.id; // a1 kills b2 -> Side A wins!
+        }
+        return {
+          ok: true,
+          data: {
+            us: 40,
+            count: spawned.length,
+            actors: spawned.map((a) => ({
+              form_id: a.id, form_type: 59, base_id: "001543DF", cell_id: "000DAC00",
+              pos: [2400, 80400, 4335], heading: 180, life_state: a.dead ? 2 : 0, dead: a.dead,
+              in_combat: !a.dead, combat_target: null, killer: a.killer, weapon_drawn: true,
+              sit_sleep: 0, package_id: null, sneaking: false, hp: a.hp, hp_max: 100,
+              perception: 5, sneak: 15, limbs: [100, 100, 100, 100, 100, 100], dead_seen: [], detected: [],
+            })),
+          },
+        };
+      },
+      async combatCover() {
+        return { ok: true, data: { us: 2, reserved_count: 1, actors: [] } };
+      },
+    };
+
+    let clock = 50_000;
+    const sleep = async (ms: number) => { clock += ms; };
+    const linesMock = {
+      async show(ref: string, text: string, ms: number) {
+        shownLines.push({ ref, text, ms });
+        return "ok";
+      },
+    } as any;
+
+    const mgr = new FirefightManager({
+      game,
+      lines: linesMock,
+      charMem,
+      beatFn: async (input) => ({
+        model: "test-model",
+        thought: `[${input.name}] ${input.eventText}`,
+        says: `${input.name}: Hold fast!`,
+        ms: 5,
+      }),
+      reflectFn: async (input) => ({
+        model: "test-model",
+        journal: `${input.name} survived ${input.battleName} and will never forget it.`,
+        mood: "wired from survival",
+        relationships: input.participants[0] ? [{ who: input.participants[0], delta: 15, reason: "fought together" }] : [],
+        ms: 5,
+      }),
+      dataDir: tmp,
+      bootId: () => "boot-exp",
+      sleep,
+      now: () => clock,
+    });
+
+    const sc: FirefightScenario = {
+      name: "Zodiac Experience Test",
+      arena: "arena_a",
+      durationSec: 12,
+      immortal: false,
+      fighters: [
+        { role: "a1", label: "Cpl. Vance", charId: "ncr_vance", sign: "bighorner", side: "A", base: "VarNCRTrooper", stage: "north_1", entryMark: "ncr_wall", heading: 180, loadout: "ncr_rifle", hp: 100 },
+        { role: "a2", label: "Pvt. Reyes", charId: "ncr_reyes", sign: "gecko", side: "A", base: "VarNCRTrooper", stage: "north_2", entryMark: "ncr_car", heading: 180, loadout: "ncr_rifle", hp: 100 },
+        { role: "b1", label: "Eddie 'Iron'", charId: "v19_eddie", sign: "deathclaw", side: "B", base: "VarPowderGangerAll", stage: "south_1", entryMark: "pg_car_w", heading: 0, loadout: "pg_rifle", hp: 100 },
+        { role: "b2", label: "Buster", charId: "v19_buster", sign: "radscorpion", side: "B", base: "VarPowderGangerAll", stage: "south_2", entryMark: "pg_car_e", heading: 0, loadout: "pg_rifle", hp: 100 },
+      ],
+      phases: [],
+    };
+
+    const run = await mgr.run({ scenario: sc, parkAfter: true, experience: true });
+    assert.equal(run.winner, "A");
+    assert.equal(run.survivorsA, 2);
+    assert.equal(run.survivorsB, 0);
+    assert.ok(run.beats.length >= 2, `expected mid-battle beats (got ${run.beats.length})`);
+    assert.ok(run.beats.some((b) => b.charId === "ncr_vance" && b.kind === "scored_kill"));
+    assert.ok(run.beats.some((b) => b.charId === "ncr_reyes" && b.kind === "wounded_critical" && b.emotion === "panicked"));
+    assert.ok(shownLines.every((l) => l.ms >= 3000), "lines.show receives milliseconds (not seconds)");
+    assert.equal(run.reflections.length, 2, "both survivors wrote journals");
+
+    // Verify SQLite persistence: survivors have journals + mood + relationships; KIA fighters marked dead with killer
+    const vance = charMem.getCharacter("ncr_vance")!;
+    assert.equal(vance.sign, "bighorner");
+    assert.equal(vance.mood, "wired from survival");
+    assert.ok(charMem.recallLines("ncr_vance").some((l) => l.includes("survived Zodiac Experience Test")));
+
+    const eddie = charMem.getCharacter("v19_eddie")!;
+    assert.equal(eddie.alive, false);
+    assert.equal(eddie.deaths, 1);
+    assert.ok(charMem.recallLines("v19_eddie").some((l) => l.includes("Killed by Cpl. Vance")));
+
+    const report = formatRun(run);
+    assert.ok(report.includes("Mid-Battle Thoughts & Shouts:"));
+    assert.ok(report.includes("Survivor Journals:"));
+  } finally {
+    charMem.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
