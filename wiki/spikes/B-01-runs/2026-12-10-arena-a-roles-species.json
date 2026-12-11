@@ -1,0 +1,163 @@
+{
+  "at": "2026-12-11T02:42:08.323Z",
+  "arena": "Arena A — Mixed Roles (2A) & Multi-Species Silhouettes (2B) (cell 0, 19)",
+  "mixedRolesSummary": [
+    {
+      "trial": 1,
+      "pgDmg": 218,
+      "ncrDmg": 534,
+      "ratio": 0.41,
+      "covMap": 5,
+      "lmg": {
+        "dealt": 31,
+        "taken": 21,
+        "dmg": 71.6
+      },
+      "marksman": {
+        "dealt": 13,
+        "taken": 2,
+        "dmg": 6.6
+      },
+      "breacherRiot": {
+        "dealt": 0,
+        "taken": 65,
+        "dmg": 455.5
+      }
+    },
+    {
+      "trial": 2,
+      "pgDmg": 95,
+      "ncrDmg": 574,
+      "ratio": 0.16,
+      "covMap": 4,
+      "lmg": {
+        "dealt": 20,
+        "taken": 7,
+        "dmg": 47
+      },
+      "marksman": {
+        "dealt": 13,
+        "taken": 0,
+        "dmg": 0
+      },
+      "breacherRiot": {
+        "dealt": 0,
+        "taken": 77,
+        "dmg": 527
+      }
+    }
+  ],
+  "speciesShowdown": {
+    "capabilities": {
+      "ghoul": {
+        "ref": "FF001324",
+        "base": "CampSearchlightGhoul",
+        "formType": 59,
+        "inSnapshot": true,
+        "hpRead": "5000/5000",
+        "walkedFromOffCam": true,
+        "distMoved": 533,
+        "distToMark": 24,
+        "looseSalutePlayed": true,
+        "weaponOutAfterSetAlert": true,
+        "headLineOk": true
+      },
+      "securitron": {
+        "ref": "FF001326",
+        "base": "VStreetSecuritron",
+        "formType": 60,
+        "inSnapshot": true,
+        "hpRead": "5000/5000",
+        "walkedFromOffCam": false,
+        "distMoved": 0,
+        "distToMark": 598,
+        "looseSalutePlayed": true,
+        "weaponOutAfterSetAlert": true,
+        "headLineOk": true
+      },
+      "mutant": {
+        "ref": "FF00132B",
+        "base": "CrSuperMutant1GunB",
+        "formType": 60,
+        "inSnapshot": true,
+        "hpRead": "5000/5000",
+        "walkedFromOffCam": true,
+        "distMoved": 461,
+        "distToMark": 16,
+        "looseSalutePlayed": true,
+        "weaponOutAfterSetAlert": true,
+        "headLineOk": true
+      }
+    },
+    "maxCov": 3,
+    "ff": 0,
+    "fighters": [
+      {
+        "label": "GHOUL FLANKER",
+        "side": "SPECIES",
+        "ref": "FF001324",
+        "hitsDealt": 78,
+        "hitsTaken": 15,
+        "dmgTaken": 236.8,
+        "procs": {
+          "attack_ranged": 59
+        }
+      },
+      {
+        "label": "SECURITRON MK1",
+        "side": "SPECIES",
+        "ref": "FF001326",
+        "hitsDealt": 15,
+        "hitsTaken": 83,
+        "dmgTaken": 4611.7,
+        "procs": {
+          "attack_ranged": 59
+        }
+      },
+      {
+        "label": "SUPER MUTANT",
+        "side": "SPECIES",
+        "ref": "FF00132B",
+        "hitsDealt": 7,
+        "hitsTaken": 93,
+        "dmgTaken": 561.5,
+        "procs": {
+          "attack_ranged": 59
+        }
+      },
+      {
+        "label": "PG-1",
+        "side": "PG",
+        "ref": "FF001321",
+        "hitsDealt": 41,
+        "hitsTaken": 3,
+        "dmgTaken": 0,
+        "procs": {
+          "attack_ranged": 59
+        }
+      },
+      {
+        "label": "PG-2",
+        "side": "PG",
+        "ref": "FF001322",
+        "hitsDealt": 10,
+        "hitsTaken": 3,
+        "dmgTaken": 139.5,
+        "procs": {
+          "attack_ranged": 59
+        }
+      },
+      {
+        "label": "PG-3",
+        "side": "PG",
+        "ref": "FF001323",
+        "hitsDealt": 47,
+        "hitsTaken": 1,
+        "dmgTaken": 0,
+        "procs": {
+          "attack_ranged": 59
+        }
+      }
+    ]
+  }
+}

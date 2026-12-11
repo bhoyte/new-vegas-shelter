@@ -1,0 +1,709 @@
+{
+  "at": "2026-12-11T02:37:40.830Z",
+  "arena": "Arena A — High-Ground Covered Flank vs Frontal Hold (cell 0, 19)",
+  "parity": {
+    "ab_ncr1": {
+      "ref": "FF00131E",
+      "dt": 10,
+      "guns": 50
+    },
+    "ab_ncr2": {
+      "ref": "FF00131F",
+      "dt": 10,
+      "guns": 50
+    },
+    "ab_ncr3": {
+      "ref": "FF001320",
+      "dt": 10,
+      "guns": 50
+    },
+    "ab_pg1": {
+      "ref": "FF001321",
+      "dt": 10,
+      "guns": 50
+    },
+    "ab_pg2": {
+      "ref": "FF001322",
+      "dt": 10,
+      "guns": 50
+    },
+    "ab_pg3": {
+      "ref": "FF001323",
+      "dt": 10,
+      "guns": 50
+    }
+  },
+  "stage": {
+    "ncr": [
+      [
+        2370.6,
+        80930.6,
+        4324.9
+      ],
+      [
+        2528.4,
+        81007.2,
+        4326.3
+      ],
+      [
+        2698.9,
+        80965,
+        4328.9
+      ]
+    ],
+    "ncr_terrace": [
+      1853.5,
+      81084.6,
+      4416.3
+    ],
+    "pg": [
+      [
+        2382.5,
+        78762.7,
+        4352
+      ],
+      [
+        2548.6,
+        78651.8,
+        4371.5
+      ],
+      [
+        2435.8,
+        78947.5,
+        4338.1
+      ]
+    ]
+  },
+  "positions": {
+    "ab_ncr1": [
+      2251.8,
+      80386.2,
+      4338.8
+    ],
+    "ab_ncr2": [
+      2436.3,
+      80416,
+      4333.5
+    ],
+    "ab_ncr3": [
+      2656.7,
+      80522.1,
+      4336.2
+    ],
+    "ab_pg1": [
+      2372.4,
+      79520.8,
+      4339.9
+    ],
+    "ab_pg2": [
+      2526.9,
+      79528.2,
+      4338.5
+    ],
+    "ab_pg3": [
+      2829,
+      79800.5,
+      4337.4
+    ],
+    "terrace_entry": [
+      1978,
+      80464.7,
+      4423.6
+    ],
+    "terrace_fire": [
+      1985.9,
+      80033,
+      4425.9
+    ]
+  },
+  "trials": [
+    {
+      "arm": "hold",
+      "trial": 1,
+      "ncrDmgTaken": 521,
+      "pgDmgTaken": 472.5,
+      "ratioPgOverNcr": 0.91,
+      "ncrHitsDealt": 69,
+      "pgHitsDealt": 98,
+      "maxCoverReserved": 4,
+      "meanCoverReserved": 2.53,
+      "friendlyFire": 0,
+      "strayHits": 0,
+      "ncr3HitsDealt": 18,
+      "ncr3DmgTaken": 260,
+      "ncr3MaxZ": 4340,
+      "ncr3MinFlankDist": 782,
+      "ncr3FlankArrivedSec": null,
+      "fighters": [
+        {
+          "label": "NCR-1",
+          "side": "NCR",
+          "ref": "FF00131E",
+          "hitsDealt": 29,
+          "hitsTaken": 46,
+          "dmgTaken": 250.5,
+          "dmgPerHitTaken": 5.4,
+          "distMoved": 1068,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-2",
+          "side": "NCR",
+          "ref": "FF00131F",
+          "hitsDealt": 22,
+          "hitsTaken": 3,
+          "dmgTaken": 10.5,
+          "dmgPerHitTaken": 3.5,
+          "distMoved": 1337,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-3",
+          "side": "NCR",
+          "ref": "FF001320",
+          "hitsDealt": 18,
+          "hitsTaken": 49,
+          "dmgTaken": 260,
+          "dmgPerHitTaken": 5.3,
+          "distMoved": 1366,
+          "maxZ": 4340,
+          "minFlankDist": 782,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-1",
+          "side": "PG",
+          "ref": "FF001321",
+          "hitsDealt": 32,
+          "hitsTaken": 32,
+          "dmgTaken": 243,
+          "dmgPerHitTaken": 7.6,
+          "distMoved": 4103,
+          "maxZ": 4422,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-2",
+          "side": "PG",
+          "ref": "FF001322",
+          "hitsDealt": 27,
+          "hitsTaken": 32,
+          "dmgTaken": 212,
+          "dmgPerHitTaken": 6.6,
+          "distMoved": 2096,
+          "maxZ": 4347,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-3",
+          "side": "PG",
+          "ref": "FF001323",
+          "hitsDealt": 39,
+          "hitsTaken": 5,
+          "dmgTaken": 17.5,
+          "dmgPerHitTaken": 3.5,
+          "distMoved": 2411,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        }
+      ]
+    },
+    {
+      "arm": "high_ground",
+      "trial": 1,
+      "ncrDmgTaken": 344,
+      "pgDmgTaken": 239,
+      "ratioPgOverNcr": 0.69,
+      "ncrHitsDealt": 55,
+      "pgHitsDealt": 72,
+      "maxCoverReserved": 3,
+      "meanCoverReserved": 2.06,
+      "friendlyFire": 0,
+      "strayHits": 0,
+      "ncr3HitsDealt": 39,
+      "ncr3DmgTaken": 193.5,
+      "ncr3MaxZ": 4430,
+      "ncr3MinFlankDist": 61,
+      "ncr3FlankArrivedSec": 8.8,
+      "fighters": [
+        {
+          "label": "NCR-1",
+          "side": "NCR",
+          "ref": "FF00131E",
+          "hitsDealt": 0,
+          "hitsTaken": 35,
+          "dmgTaken": 150.5,
+          "dmgPerHitTaken": 4.3,
+          "distMoved": 1092,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-2",
+          "side": "NCR",
+          "ref": "FF00131F",
+          "hitsDealt": 16,
+          "hitsTaken": 0,
+          "dmgTaken": 0,
+          "dmgPerHitTaken": null,
+          "distMoved": 219,
+          "maxZ": 4421,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-3",
+          "side": "NCR",
+          "ref": "FF001320",
+          "hitsDealt": 39,
+          "hitsTaken": 37,
+          "dmgTaken": 193.5,
+          "dmgPerHitTaken": 5.2,
+          "distMoved": 1540,
+          "maxZ": 4430,
+          "minFlankDist": 61,
+          "flankArrivedSec": 8.8
+        },
+        {
+          "label": "PG-1",
+          "side": "PG",
+          "ref": "FF001321",
+          "hitsDealt": 21,
+          "hitsTaken": 5,
+          "dmgTaken": 21,
+          "dmgPerHitTaken": 4.2,
+          "distMoved": 3137,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-2",
+          "side": "PG",
+          "ref": "FF001322",
+          "hitsDealt": 37,
+          "hitsTaken": 42,
+          "dmgTaken": 183,
+          "dmgPerHitTaken": 4.4,
+          "distMoved": 475,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-3",
+          "side": "PG",
+          "ref": "FF001323",
+          "hitsDealt": 14,
+          "hitsTaken": 8,
+          "dmgTaken": 35,
+          "dmgPerHitTaken": 4.4,
+          "distMoved": 2710,
+          "maxZ": 4342,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        }
+      ]
+    },
+    {
+      "arm": "hold",
+      "trial": 2,
+      "ncrDmgTaken": 428.5,
+      "pgDmgTaken": 345.5,
+      "ratioPgOverNcr": 0.81,
+      "ncrHitsDealt": 56,
+      "pgHitsDealt": 76,
+      "maxCoverReserved": 4,
+      "meanCoverReserved": 3.4,
+      "friendlyFire": 0,
+      "strayHits": 0,
+      "ncr3HitsDealt": 19,
+      "ncr3DmgTaken": 379.5,
+      "ncr3MaxZ": 4342,
+      "ncr3MinFlankDist": 657,
+      "ncr3FlankArrivedSec": null,
+      "fighters": [
+        {
+          "label": "NCR-1",
+          "side": "NCR",
+          "ref": "FF00131E",
+          "hitsDealt": 17,
+          "hitsTaken": 2,
+          "dmgTaken": 7,
+          "dmgPerHitTaken": 3.5,
+          "distMoved": 772,
+          "maxZ": 4336,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-2",
+          "side": "NCR",
+          "ref": "FF00131F",
+          "hitsDealt": 20,
+          "hitsTaken": 17,
+          "dmgTaken": 42,
+          "dmgPerHitTaken": 2.5,
+          "distMoved": 742,
+          "maxZ": 4422,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-3",
+          "side": "NCR",
+          "ref": "FF001320",
+          "hitsDealt": 19,
+          "hitsTaken": 57,
+          "dmgTaken": 379.5,
+          "dmgPerHitTaken": 6.7,
+          "distMoved": 1282,
+          "maxZ": 4342,
+          "minFlankDist": 657,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-1",
+          "side": "PG",
+          "ref": "FF001321",
+          "hitsDealt": 18,
+          "hitsTaken": 8,
+          "dmgTaken": 42.5,
+          "dmgPerHitTaken": 5.3,
+          "distMoved": 705,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-2",
+          "side": "PG",
+          "ref": "FF001322",
+          "hitsDealt": 29,
+          "hitsTaken": 10,
+          "dmgTaken": 21,
+          "dmgPerHitTaken": 2.1,
+          "distMoved": 261,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-3",
+          "side": "PG",
+          "ref": "FF001323",
+          "hitsDealt": 29,
+          "hitsTaken": 38,
+          "dmgTaken": 282,
+          "dmgPerHitTaken": 7.4,
+          "distMoved": 3161,
+          "maxZ": 4425,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        }
+      ]
+    },
+    {
+      "arm": "high_ground",
+      "trial": 2,
+      "ncrDmgTaken": 143.5,
+      "pgDmgTaken": 292,
+      "ratioPgOverNcr": 2.03,
+      "ncrHitsDealt": 57,
+      "pgHitsDealt": 33,
+      "maxCoverReserved": 5,
+      "meanCoverReserved": 2.86,
+      "friendlyFire": 0,
+      "strayHits": 0,
+      "ncr3HitsDealt": 16,
+      "ncr3DmgTaken": 45.5,
+      "ncr3MaxZ": 4425,
+      "ncr3MinFlankDist": 91,
+      "ncr3FlankArrivedSec": 27.9,
+      "fighters": [
+        {
+          "label": "NCR-1",
+          "side": "NCR",
+          "ref": "FF00131E",
+          "hitsDealt": 17,
+          "hitsTaken": 22,
+          "dmgTaken": 98,
+          "dmgPerHitTaken": 4.5,
+          "distMoved": 748,
+          "maxZ": 4339,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-2",
+          "side": "NCR",
+          "ref": "FF00131F",
+          "hitsDealt": 24,
+          "hitsTaken": 2,
+          "dmgTaken": 0,
+          "dmgPerHitTaken": 0,
+          "distMoved": 1151,
+          "maxZ": 4423,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-3",
+          "side": "NCR",
+          "ref": "FF001320",
+          "hitsDealt": 16,
+          "hitsTaken": 9,
+          "dmgTaken": 45.5,
+          "dmgPerHitTaken": 5.1,
+          "distMoved": 1836,
+          "maxZ": 4425,
+          "minFlankDist": 91,
+          "flankArrivedSec": 27.9
+        },
+        {
+          "label": "PG-1",
+          "side": "PG",
+          "ref": "FF001321",
+          "hitsDealt": 22,
+          "hitsTaken": 46,
+          "dmgTaken": 250,
+          "dmgPerHitTaken": 5.4,
+          "distMoved": 4664,
+          "maxZ": 4429,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-2",
+          "side": "PG",
+          "ref": "FF001322",
+          "hitsDealt": 11,
+          "hitsTaken": 11,
+          "dmgTaken": 42,
+          "dmgPerHitTaken": 3.8,
+          "distMoved": 2640,
+          "maxZ": 4344,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-3",
+          "side": "PG",
+          "ref": "FF001323",
+          "hitsDealt": 0,
+          "hitsTaken": 0,
+          "dmgTaken": 0,
+          "dmgPerHitTaken": null,
+          "distMoved": 1770,
+          "maxZ": 4340,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        }
+      ]
+    },
+    {
+      "arm": "hold",
+      "trial": 3,
+      "ncrDmgTaken": 395.5,
+      "pgDmgTaken": 393.5,
+      "ratioPgOverNcr": 0.99,
+      "ncrHitsDealt": 66,
+      "pgHitsDealt": 66,
+      "maxCoverReserved": 3,
+      "meanCoverReserved": 2,
+      "friendlyFire": 0,
+      "strayHits": 0,
+      "ncr3HitsDealt": 28,
+      "ncr3DmgTaken": 254.2,
+      "ncr3MaxZ": 4340,
+      "ncr3MinFlankDist": 788,
+      "ncr3FlankArrivedSec": null,
+      "fighters": [
+        {
+          "label": "NCR-1",
+          "side": "NCR",
+          "ref": "FF00131E",
+          "hitsDealt": 17,
+          "hitsTaken": 4,
+          "dmgTaken": 35.5,
+          "dmgPerHitTaken": 8.9,
+          "distMoved": 1488,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-2",
+          "side": "NCR",
+          "ref": "FF00131F",
+          "hitsDealt": 21,
+          "hitsTaken": 18,
+          "dmgTaken": 105.8,
+          "dmgPerHitTaken": 5.9,
+          "distMoved": 1131,
+          "maxZ": 4339,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-3",
+          "side": "NCR",
+          "ref": "FF001320",
+          "hitsDealt": 28,
+          "hitsTaken": 44,
+          "dmgTaken": 254.2,
+          "dmgPerHitTaken": 5.8,
+          "distMoved": 1786,
+          "maxZ": 4340,
+          "minFlankDist": 788,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-1",
+          "side": "PG",
+          "ref": "FF001321",
+          "hitsDealt": 10,
+          "hitsTaken": 23,
+          "dmgTaken": 225.5,
+          "dmgPerHitTaken": 9.8,
+          "distMoved": 3832,
+          "maxZ": 4426,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-2",
+          "side": "PG",
+          "ref": "FF001322",
+          "hitsDealt": 24,
+          "hitsTaken": 26,
+          "dmgTaken": 112,
+          "dmgPerHitTaken": 4.3,
+          "distMoved": 1747,
+          "maxZ": 4342,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-3",
+          "side": "PG",
+          "ref": "FF001323",
+          "hitsDealt": 32,
+          "hitsTaken": 17,
+          "dmgTaken": 56,
+          "dmgPerHitTaken": 3.3,
+          "distMoved": 473,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        }
+      ]
+    },
+    {
+      "arm": "high_ground",
+      "trial": 3,
+      "ncrDmgTaken": 315.7,
+      "pgDmgTaken": 35,
+      "ratioPgOverNcr": 0.11,
+      "ncrHitsDealt": 8,
+      "pgHitsDealt": 67,
+      "maxCoverReserved": 4,
+      "meanCoverReserved": 3.58,
+      "friendlyFire": 0,
+      "strayHits": 0,
+      "ncr3HitsDealt": 0,
+      "ncr3DmgTaken": 295.4,
+      "ncr3MaxZ": 4429,
+      "ncr3MinFlankDist": 54,
+      "ncr3FlankArrivedSec": 8.2,
+      "fighters": [
+        {
+          "label": "NCR-1",
+          "side": "NCR",
+          "ref": "FF00131E",
+          "hitsDealt": 0,
+          "hitsTaken": 1,
+          "dmgTaken": 7,
+          "dmgPerHitTaken": 7,
+          "distMoved": 1566,
+          "maxZ": 4344,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-2",
+          "side": "NCR",
+          "ref": "FF00131F",
+          "hitsDealt": 8,
+          "hitsTaken": 3,
+          "dmgTaken": 13.3,
+          "dmgPerHitTaken": 4.4,
+          "distMoved": 1340,
+          "maxZ": 4422,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "NCR-3",
+          "side": "NCR",
+          "ref": "FF001320",
+          "hitsDealt": 0,
+          "hitsTaken": 63,
+          "dmgTaken": 295.4,
+          "dmgPerHitTaken": 4.7,
+          "distMoved": 2315,
+          "maxZ": 4429,
+          "minFlankDist": 54,
+          "flankArrivedSec": 8.2
+        },
+        {
+          "label": "PG-1",
+          "side": "PG",
+          "ref": "FF001321",
+          "hitsDealt": 35,
+          "hitsTaken": 2,
+          "dmgTaken": 3.5,
+          "dmgPerHitTaken": 1.8,
+          "distMoved": 656,
+          "maxZ": 4341,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-2",
+          "side": "PG",
+          "ref": "FF001322",
+          "hitsDealt": 14,
+          "hitsTaken": 1,
+          "dmgTaken": 7,
+          "dmgPerHitTaken": 7,
+          "distMoved": 519,
+          "maxZ": 4340,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        },
+        {
+          "label": "PG-3",
+          "side": "PG",
+          "ref": "FF001323",
+          "hitsDealt": 18,
+          "hitsTaken": 5,
+          "dmgTaken": 24.5,
+          "dmgPerHitTaken": 4.9,
+          "distMoved": 180,
+          "maxZ": 4340,
+          "minFlankDist": null,
+          "flankArrivedSec": null
+        }
+      ]
+    }
+  ]
+}
