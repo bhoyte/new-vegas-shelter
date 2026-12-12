@@ -897,7 +897,7 @@ function firefightTools(d: Deps): Tool[] {
       input: {
         type: "object",
         properties: {
-          preset: { type: "string", enum: [...PRESET_NAMES], description: "Built-in Arena A preset (hold, high_ground, east_flank, mixed_roles, canonical_4v4)" },
+          preset: { type: "string", enum: [...PRESET_NAMES], description: "Built-in firefight preset (hold, high_ground, east_flank, mixed_roles, canonical_4v4, caravan_ambush)" },
           durationSec: { type: "integer", minimum: 5, maximum: 120, default: 30, description: "Combat duration in seconds (default 30)" },
           parkAfter: { type: "boolean", default: true, description: "Park pool off-camera and disable after finishing (default true; false keeps actors ready for back-to-back runs)" },
           experience: { type: "boolean", default: true, description: "Enable Wasteland Zodiac mid-battle thoughts/shouts & post-battle survivor journals in SQLite memory (default true; false for pure mechanical A/B benchmarks)" },

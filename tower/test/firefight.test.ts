@@ -103,19 +103,20 @@ function makeFakeGame() {
   return { game, ran, evals, spawned };
 }
 
-test("presets and Arena A coordinates stay strictly inside cell (0, 19)", () => {
-  const a = ARENAS.arena_a!;
-  assert.deepEqual(a.cell, [0, 19]);
-  const [xMin, xMax] = [a.cell[0] * 4096, (a.cell[0] + 1) * 4096];
-  const [yMin, yMax] = [a.cell[1] * 4096, (a.cell[1] + 1) * 4096];
-  for (const [k, p] of [...Object.entries(a.stage), ...Object.entries(a.marks)]) {
-    assert.ok(p[0] > xMin + 500 && p[0] < xMax - 500, `${k} X inside cell with >500u margin`);
-    assert.ok(p[1] > yMin + 500 && p[1] < yMax - 500, `${k} Y inside cell with >500u margin`);
+test("presets and Arena coordinates stay strictly inside their single exterior cells", () => {
+  for (const a of Object.values(ARENAS)) {
+    const [xMin, xMax] = [a.cell[0] * 4096, (a.cell[0] + 1) * 4096];
+    const [yMin, yMax] = [a.cell[1] * 4096, (a.cell[1] + 1) * 4096];
+    for (const [k, p] of [...Object.entries(a.stage), ...Object.entries(a.marks)]) {
+      assert.ok(p[0] > xMin + 500 && p[0] < xMax - 500, `${a.id}:${k} X inside cell with >500u margin`);
+      assert.ok(p[1] > yMin + 500 && p[1] < yMax - 500, `${a.id}:${k} Y inside cell with >500u margin`);
+    }
   }
   for (const name of PRESET_NAMES) {
     const sc = presetScenario(name, 20);
     assert.ok(sc, `preset ${name} exists`);
-    assert.equal(sc.fighters.length, name === "canonical_4v4" ? 8 : 6);
+    const wantCount = name === "caravan_ambush" ? 14 : name === "canonical_4v4" ? 8 : 6;
+    assert.equal(sc.fighters.length, wantCount, `preset ${name} actor count`);
     for (const f of sc.fighters) assert.ok(LOADOUTS[f.loadout], `loadout ${f.loadout} exists`);
   }
 });
@@ -330,6 +331,118 @@ test("FirefightManager wires Wasteland Zodiac, mid-battle beats, KIA deaths, and
     const report = formatRun(run);
     assert.ok(report.includes("Mid-Battle Thoughts & Shouts:"));
     assert.ok(report.includes("Survivor Journals:"));
+  } finally {
+    charMem.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("caravan_ambush stages 4 guards + 2 Pack Brahmin vs 8 Khans in place with lore inventories, intrigue secrets, and brahmin_hit beats", async () => {
+  const { CharacterMemory } = await import("../src/memory-db.ts");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nvs-ff-caravan-"));
+  const charMem = new CharacterMemory(":memory:");
+  try {
+    let nextId = 0x3000;
+    let combatStarted = false;
+    let combatTick = 0;
+    const ran: string[] = [];
+    const shownLines: { ref: string; text: string; ms: number }[] = [];
+    const spawned: { id: string; base: string; hp: number; dead: boolean; killer: string | null }[] = [];
+
+    const game: Game = {
+      async run(line: string) {
+        ran.push(line);
+        if (line.includes(".StartCombat ")) combatStarted = true;
+        return { ok: true };
+      },
+      async eval(expr: string) {
+        if (expr.includes(".PlaceAtMe ")) {
+          const id = `FF00${(nextId++).toString(16).toUpperCase().padStart(4, "0")}`;
+          const base = expr.split(".PlaceAtMe ")[1]!.split(" ")[0]!;
+          if (base !== "XMarker") spawned.push({ id, base, hp: 120, dead: false, killer: null });
+          return { ok: true, data: { type: "form", form_id: id } };
+        }
+        return { ok: true, data: { type: "num", num: 10 } };
+      },
+      async snapshot() {
+        if (combatStarted) combatTick++;
+        // Index 4 is Bessie (CrBrahminPackA); clip her on tick 2 to trigger brahmin_hit on guards,
+        // and wipe the 8 Khans (indices 6..13) on tick 4 so Side A wins cleanly.
+        if (combatTick >= 2 && spawned[4]) spawned[4]!.hp = 120 - 35;
+        if (combatTick >= 4) {
+          for (let i = 6; i < spawned.length; i++) {
+            spawned[i]!.hp = 0;
+            spawned[i]!.dead = true;
+            spawned[i]!.killer = spawned[0]!.id;
+          }
+        }
+        return {
+          ok: true,
+          data: {
+            us: 60,
+            count: spawned.length,
+            actors: spawned.map((a) => ({
+              form_id: a.id, form_type: a.base.startsWith("Cr") ? 60 : 59, base_id: "00000001", cell_id: "000DAC00",
+              pos: [38912, 26624, 5130], heading: 180, life_state: a.dead ? 2 : 0, dead: a.dead,
+              in_combat: !a.dead && !a.base.startsWith("Cr"), combat_target: null, killer: a.killer, weapon_drawn: true,
+              sit_sleep: 0, package_id: null, sneaking: false, hp: a.hp, hp_max: 120,
+              perception: 5, sneak: 15, limbs: [100, 100, 100, 100, 100, 100], dead_seen: [], detected: [],
+            })),
+          },
+        };
+      },
+      async combatCover() {
+        return { ok: true, data: { us: 2, reserved_count: 2, actors: [] } };
+      },
+    };
+
+    let clock = 80_000;
+    const sleep = async (ms: number) => { clock += ms; };
+    const linesMock = {
+      async show(ref: string, text: string, ms: number) {
+        shownLines.push({ ref, text, ms });
+        return "ok";
+      },
+    } as any;
+
+    const mgr = new FirefightManager({
+      game,
+      lines: linesMock,
+      charMem,
+      beatFn: async (input) => ({ model: "test", thought: `${input.name}: ${input.eventText}`, says: "Watch the brahmin!", ms: 5 }),
+      reflectFn: async (input) => ({ model: "test", journal: `${input.name} reflects on Highway 93.`, mood: "suspicious", relationships: [], ms: 5 }),
+      dataDir: tmp,
+      bootId: () => "boot-hwy93",
+      sleep,
+      now: () => clock,
+    });
+
+    const run = await mgr.run({ preset: "caravan_ambush", durationSec: 15, parkAfter: true, experience: true });
+    assert.equal(run.arena, "highway_93");
+    assert.equal(run.winner, "A");
+    assert.equal(run.survivorsA, 4, "survivorsA counts only the 4 guards, excluding the 2 Pack Brahmin");
+    assert.equal(run.survivorsB, 0);
+    assert.equal(run.fighters.length, 14);
+    assert.equal(run.reflections.length, 4, "only the 4 human guards write survivor journals, not the Pack Brahmin");
+
+    // In-place staging NEVER applies the off-camera run-in patrol package
+    assert.ok(!ran.some((l) => l.includes("AddScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun")), "in_place staging skips run-in");
+    // Opening exchange fired before combat
+    assert.ok(shownLines.some((l) => l.text.includes("Stealth Boys")));
+    // Lore-accurate inventories applied (Bessie's Stealth Boys, Mina's RadAway, Khans' Jet/Psycho)
+    assert.ok(ran.some((l) => l.includes(".AddItem StealthBoy 2 1")));
+    assert.ok(ran.some((l) => l.includes(".AddItem RadAway 4 1")));
+    assert.ok(ran.some((l) => l.includes(".AddItem Psycho 1 1")));
+    // Pack Brahmin (spawned[4], spawned[5]) never given Aggression 2 or StartCombat
+    const bessieRef = spawned[4]!.id;
+    assert.ok(!ran.some((l) => l.startsWith(`${bessieRef}.SetAV Aggression 2`)), "Pack Brahmin stays non-aggressive");
+    assert.ok(!ran.some((l) => l.startsWith(`${bessieRef}.StartCombat `)), "Pack Brahmin never starts combat");
+    // Brahmin hit triggered a guard beat
+    assert.ok(run.beats.some((b) => b.kind === "brahmin_hit"), "guards react when Pack Brahmin is hit");
+    // Asymmetric private memories seeded cleanly into SQLite
+    assert.ok(charMem.recallLines("cc_mina", 12).some((l) => l.includes("Freeside bookie")));
+    assert.ok(charMem.recallLines("gk_vex", 12).some((l) => l.includes("pocket Geiger counter")));
+    assert.ok(formatRun(run).includes("[ASSET-A] Bessie (Freight)"));
   } finally {
     charMem.close();
     fs.rmSync(tmp, { recursive: true, force: true });

@@ -85,6 +85,15 @@ export interface FighterSpec {
   ammo?: string;
   ammoCount?: number;
   armor?: string;
+  helmet?: string;
+  combatStyle?: string;
+  /** Non-combatant caravan asset (e.g. Pack Brahmin): excluded from StartCombat, win/wipe math, and survivor journals,
+   *  but tracked for HP/damage/deaths so guards react with brahmin_hit / brahmin_kia beats. */
+  nonCombatant?: boolean;
+  /** Lore-accurate extra inventory items added via AddItem (caps, chems, meds, caravan cargo). */
+  inventory?: { item: string; count: number }[];
+  /** Asymmetric private backstory lines seeded once into SQLite character memory before combat. */
+  privateMemory?: string[];
   /** Durable character ID for persistent SQLite memory & Wasteland Zodiac identity. */
   charId?: string;
   /** Wasteland Zodiac sign ID (e.g. "bighorner", "deathclaw"); deterministic from charId when omitted. */
@@ -109,13 +118,25 @@ export interface PhaseOrder {
   plantCallout?: string;
 }
 
+export interface OpeningBeat {
+  atSec: number;
+  role: string;
+  text: string;
+  secs?: number;
+}
+
 export interface FirefightScenario {
   name: string;
   arena: string;
   durationSec: number;
   approachMaxSec?: number;
+  /** "in_place" stages everyone directly at their entryMark (transition handled in post; zero pop-in or forced run-in).
+   *  "run_in" (default for legacy A/B presets) jogs actors from off-camera stage marks to entryMark. */
+  staging?: "run_in" | "in_place";
   immortal?: boolean;
   openingLine?: { role: string; text: string; secs?: number };
+  /** Optional calm-before-the-storm pre-combat dialogue beats played while staged in place before guns go hot. */
+  openingExchange?: OpeningBeat[];
   fighters: FighterSpec[];
   phases: PhaseOrder[];
 }
@@ -127,6 +148,7 @@ export interface FighterResult {
   sign: string;
   aspect: string | null;
   build: CharacterBuild | null;
+  nonCombatant?: boolean;
   side: "A" | "B";
   ref: string;
   base: string;
@@ -241,6 +263,34 @@ export const ARENAS: Record<string, ArenaDef> = {
       east_flank: [3236.8, 79732.9, 4333.6],
     },
   },
+  highway_93: {
+    id: "highway_93",
+    name: "Highway 93 — Boulder City / 188 Trade Corridor (cell 9, 6)",
+    cell: [9, 6],
+    center: [38912, 26624, 5130],
+    fov: 38,
+    stage: {
+      road_hold: [38912, 26624, 5130],
+    },
+    marks: {
+      // Caravan column in the road pocket (facing south-southeast toward Boulder City)
+      car_boss: [38840, 26710, 5130],
+      car_point: [38985, 26525, 5130],
+      car_flank: [38760, 26565, 5130],
+      car_qm: [38930, 26770, 5130],
+      brahmin_freight: [38875, 26645, 5130],
+      brahmin_water: [38940, 26685, 5130],
+      // 8 Great Khans arranged in a roadside ambush horseshoe (all well inside cell 9,6)
+      khan_lead: [38920, 26080, 5130],
+      khan_road: [39120, 26120, 5130],
+      khan_flank_e1: [39430, 26420, 5130],
+      khan_flank_e2: [39460, 26780, 5130],
+      khan_flank_w: [38380, 26390, 5130],
+      khan_rush_1: [38660, 26180, 5130],
+      khan_rush_2: [39240, 26240, 5130],
+      khan_ridge: [38420, 26880, 5150],
+    },
+  },
 };
 
 export const LOADOUTS: Record<string, LoadoutDef> = {
@@ -303,6 +353,80 @@ export const LOADOUTS: Record<string, LoadoutDef> = {
     guns: 50,
     combatStyle: "CSNCRTrooper",
     stripInventory: true,
+  },
+  caravan_rifle: {
+    id: "caravan_rifle",
+    weapon: "WeapNVMarksmanCarbine",
+    ammo: "Ammo556mm",
+    ammoCount: 140,
+    armor: "ArmorCombat",
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  caravan_shotgun: {
+    id: "caravan_shotgun",
+    weapon: "WeapNVHuntingShotgun",
+    ammo: "Ammo12Ga",
+    ammoCount: 72,
+    armor: "ArmorLeatherReinforced",
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  caravan_carbine: {
+    id: "caravan_carbine",
+    weapon: "WeapNVTrailCarbine",
+    ammo: "Ammo44magnum",
+    ammoCount: 90,
+    armor: "ArmorLeatherReinforced",
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  caravan_laser: {
+    id: "caravan_laser",
+    weapon: "WeapLaserRifle",
+    ammo: "AmmoMicroFusionCell",
+    ammoCount: 120,
+    armor: "ArmorLeather",
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  khan_boss: {
+    id: "khan_boss",
+    weapon: "WeapNVAssaultCarbine",
+    ammo: "Ammo5mm",
+    ammoCount: 160,
+    armor: "ArmorNVGKSoldier",
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  khan_rifle: {
+    id: "khan_rifle",
+    weapon: "WeapHuntingRifle",
+    ammo: "Ammo308",
+    ammoCount: 60,
+    armor: "ArmorNVGKArmored",
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  khan_skirmisher: {
+    id: "khan_skirmisher",
+    weapon: "WeapNV9mmSubmachineGun",
+    ammo: "Ammo9mm",
+    ammoCount: 150,
+    armor: "ArmorNVGKSimple",
+    combatStyle: "CSNCRTrooper",
+    stripInventory: true,
+  },
+  khan_melee: {
+    id: "khan_melee",
+    weapon: "WeapNVMachete",
+    armor: "ArmorNVGKSimple",
+    combatStyle: "CSRaiderMelee",
+    stripInventory: true,
+  },
+  brahmin_pack: {
+    id: "brahmin_pack",
+    stripInventory: false,
   },
   native: {
     id: "native",
@@ -463,8 +587,259 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           charId: "v19_buster", sign: "radscorpion", aspect: "carapace_bruiser", level: 4,
           bio: "Bitter ex-railroad powder monkey who did five years in NCRCF; hates the Bear with a cold, patient grudge.",
           stage: "south_4", entryMark: "pg_south_w", heading: 0,
-          loadout: "pg_rifle", armor: "ArmorLeatherReinforced", weapon: "WeapNVTrailCarbine", ammo: "Ammo44Magnum", ammoCount: 180,
+          loadout: "pg_rifle", armor: "ArmorLeatherReinforced", weapon: "WeapNVTrailCarbine", ammo: "Ammo44magnum", ammoCount: 180,
           hp: 85, guns: 50, per: 5, agi: 5, end: 5, stance: "free",
+        },
+      ],
+      phases: [],
+    };
+  }
+  if (preset === "caravan_ambush") {
+    return {
+      name: "Highway 93 — The Heavy Run (4 Caravan Guards & 2 Pack Brahmin vs 8 Great Khans)",
+      arena: "highway_93",
+      staging: "in_place",
+      durationSec: Math.max(durationSec, 75),
+      immortal: false,
+      openingExchange: [
+        { atSec: 0, role: "a4", text: "Quiet stretch past the 188... Bessie's straps are holding, Carla.", secs: 3 },
+        { atSec: 2.2, role: "b1", text: "Nobody moves! Four guards, two fat brahmin — drop the Stealth Boys and thank your Freeside friend!", secs: 4 },
+      ],
+      fighters: [
+        // ---- Side A: 4 Crimson Caravan Guards (2 women, 2 men — seasoned, well-armored, 4 contrasting signs) ----
+        {
+          role: "a1", label: "Carla Mercer", side: "A", base: "CrimsonCaravanGuardCF",
+          charId: "cc_carla", sign: "bighorner", aspect: "line_anchor", level: 6,
+          bio: "Veteran Crimson Caravan captain running the 188-to-Boulder haul; fiercely protective of her crew and brahmin, and already uneasy about Mina's missed shift two days ago.",
+          privateMemory: [
+            "This haul is unusually fat — Stealth Boys, Super Stimpaks, and 450 caps in Bessie's freight bags. Only the 188 clerk and your crew should know the schedule.",
+            "Mina missed her shift two days ago claiming bad gecko meat, yet she looked pale and jittery when she came back from Freeside.",
+          ],
+          stage: "road_hold", entryMark: "car_boss", heading: 180,
+          loadout: "caravan_rifle", faction: "CrimsonCaravanFactionNV",
+          hp: 125, guns: 70, stance: "free",
+          inventory: [
+            { item: "Stimpak", count: 3 },
+            { item: "NVDoctorBag", count: 1 },
+            { item: "WaterPurified", count: 2 },
+            { item: "SSBottleFull", count: 1 },
+            { item: "CaravanLunch", count: 1 },
+            { item: "Caps001", count: 120 },
+          ],
+        },
+        {
+          role: "a2", label: "Darius Cole", side: "A", base: "CrimsonCaravanGuardAAMTemplate",
+          charId: "cc_darius", sign: "brahmin", aspect: "caravan_guard", level: 5,
+          bio: "Weary Crimson Caravan point-man with a hunting shotgun; steps between trouble and the pack animals, knows Freeside sharks chew up desperate people.",
+          privateMemory: [
+            "You noticed Mina stashing extra RadAway in her coat before leaving the 188, and you know she owes caps in Freeside — you kept quiet hoping she'd sort it out herself.",
+          ],
+          stage: "road_hold", entryMark: "car_point", heading: 165,
+          loadout: "caravan_shotgun", faction: "CrimsonCaravanFactionNV",
+          hp: 120, guns: 66, stance: "free",
+          inventory: [
+            { item: "Stimpak", count: 3 },
+            { item: "WaterPurified", count: 2 },
+            { item: "SSBottleFull", count: 1 },
+            { item: "CaravanLunch", count: 1 },
+            { item: "BrahminSteak", count: 1 },
+            { item: "Caps001", count: 85 },
+          ],
+        },
+        {
+          role: "a3", label: "Mina Reyes", side: "A", base: "CrimsonCaravanGuardHF",
+          charId: "cc_mina", sign: "coyote", aspect: "dust_gunslinger", level: 5,
+          bio: "Sharp-tongued caravan flanker with a .44 Trail Carbine; ran up a bad Freeside debt, got coerced into a dirty glowing-ghoul basement salvage job to pay the vig, and lied to Carla about why she missed work.",
+          privateMemory: [
+            "You did NOT sell out the caravan — you kept a copied freight manifest in your pack just to prove to your Freeside bookie a fat payday was coming Friday.",
+            "You got severe rad sickness hauling a leaking salvage crate for the bookie, passed out in a flophouse, and missed your shift; you suspect his runner rifled your bag while you were out cold.",
+            "Your coat and boots still carry faint rad dust and you're hiding four bags of RadAway so Carla won't ask questions.",
+          ],
+          stage: "road_hold", entryMark: "car_flank", heading: 205,
+          loadout: "caravan_carbine", helmet: "OutfitWastelandMerchantHat", faction: "CrimsonCaravanFactionNV",
+          hp: 105, guns: 64, stance: "free",
+          inventory: [
+            { item: "Stimpak", count: 2 },
+            { item: "RadAway", count: 4 },
+            { item: "WaterPurified", count: 2 },
+            { item: "SSBottleFull", count: 1 },
+            { item: "CaravanLunch", count: 1 },
+            { item: "Caps001", count: 40 },
+          ],
+        },
+        {
+          role: "a4", label: "Toby Marsh", side: "A", base: "CrimsonCaravanGuardCM",
+          charId: "cc_toby", sign: "gecko", aspect: "scrap_tinker", level: 3,
+          bio: "Young quartermaster-guard who packed Bessie and Dusty and keeps the rifles oiled; nervous under fire and terrified of losing the locked freight.",
+          privateMemory: [
+            "You personally strapped two Stealth Boys, medical crates, and 450 caps onto Bessie and Dusty — nobody outside the yard was supposed to know what was inside.",
+            "A stranger bumped right past Mina at the 188 Trading Post this morning holding a clicking pocket box; you thought it was a broken radio at the time.",
+          ],
+          stage: "road_hold", entryMark: "car_qm", heading: 175,
+          loadout: "caravan_laser", faction: "CrimsonCaravanFactionNV",
+          hp: 95, stance: "free",
+          inventory: [
+            { item: "Stimpak", count: 2 },
+            { item: "NVDoctorBag", count: 1 },
+            { item: "NVRepairKit", count: 1 },
+            { item: "WaterPurified", count: 2 },
+            { item: "CaravanLunch", count: 1 },
+            { item: "Caps001", count: 55 },
+          ],
+        },
+        // ---- Side A Non-Combatant Caravan Assets: 2 Live Pack Brahmin with Full Cargo ----
+        {
+          role: "asset_freight", label: "Bessie (Freight)", side: "A", base: "CrBrahminPackA",
+          charId: "cc_bessie", sign: "brahmin", nonCombatant: true,
+          stage: "road_hold", entryMark: "brahmin_freight", heading: 180,
+          loadout: "brahmin_pack", faction: "CrimsonCaravanAnimalFaction", hp: 160,
+          inventory: [
+            { item: "Caps001", count: 450 },
+            { item: "PrewarMoney", count: 35 },
+            { item: "StealthBoy", count: 2 },
+            { item: "NVRepairKit", count: 4 },
+            { item: "CigaretteCarton", count: 6 },
+            { item: "PreWarBook", count: 4 },
+            { item: "FissionBattery", count: 3 },
+            { item: "CaravanLunch", count: 6 },
+            { item: "NVStarBottleCap", count: 2 },
+          ],
+        },
+        {
+          role: "asset_water", label: "Dusty (Water/Meds)", side: "A", base: "CrBrahminWater",
+          charId: "cc_dusty", sign: "brahmin", nonCombatant: true,
+          stage: "road_hold", entryMark: "brahmin_water", heading: 180,
+          loadout: "brahmin_pack", faction: "CrimsonCaravanAnimalFaction", hp: 160,
+          inventory: [
+            { item: "WaterPurified", count: 18 },
+            { item: "SSBottleFull", count: 12 },
+            { item: "Stimpak", count: 10 },
+            { item: "NVSuperStimpak", count: 3 },
+            { item: "NVDoctorBag", count: 4 },
+            { item: "RadAway", count: 6 },
+            { item: "Morphine", count: 4 },
+            { item: "BrahminSteak", count: 4 },
+          ],
+        },
+        // ---- Side B: 8 Great Khans (2 leaders, 3 skirmishers, 2 chem rushers, 1 ridge spotter) ----
+        {
+          role: "b1", label: "Vex 'Red-Eye'", side: "B", base: "VES09GreatKhanCM",
+          charId: "gk_vex", sign: "deathclaw", aspect: "wrecking_crew", level: 6,
+          bio: "Hard-eyed Great Khan warband leader running the Boulder City corridor; bought a stolen Crimson Caravan manifest from a Freeside bookie's runner.",
+          privateMemory: [
+            "A Freeside bookie's runner sold you a copied manifest lifted off a rad-sick caravan guard: four guards, two loaded brahmin, Stealth Boys and meds.",
+            "Your spotter at the 188 confirmed the exact crew when his pocket Geiger counter clicked hot brushing past the dark-haired female guard's pack.",
+          ],
+          stage: "road_hold", entryMark: "khan_lead", heading: 0,
+          loadout: "khan_boss", helmet: "HelmetNVGKSpike", faction: "GreatKhansFactionNV",
+          hp: 115, guns: 60, stance: "free",
+          inventory: [
+            { item: "Stimpak", count: 2 },
+            { item: "NVHydra", count: 1 },
+            { item: "Psycho", count: 1 },
+            { item: "Whiskey", count: 1 },
+            { item: "Caps001", count: 55 },
+          ],
+        },
+        {
+          role: "b2", label: "Rhea", side: "B", base: "VES09GreatKhanAF",
+          charId: "gk_rhea", sign: "radscorpion", aspect: "carapace_bruiser", level: 5,
+          bio: "Bitter Great Khan veteran holding the roadblock with a .308 hunting rifle; still carries a grudge against every NCR-backed caravan since Bitter Springs.",
+          privateMemory: [
+            "Vex paid good caps for the Freeside tip on this Crimson Caravan run; drop the guards and take the meds back to Red Rock.",
+          ],
+          stage: "road_hold", entryMark: "khan_road", heading: 345,
+          loadout: "khan_rifle", armor: "ArmorNVGKSoldier", faction: "GreatKhansFactionNV",
+          hp: 105, guns: 56, stance: "free",
+          inventory: [
+            { item: "Stimpak", count: 1 },
+            { item: "Jet", count: 1 },
+            { item: "Buffout", count: 1 },
+            { item: "IguanaOnAStick", count: 1 },
+            { item: "Caps001", count: 40 },
+          ],
+        },
+        {
+          role: "b3", label: "Jett", side: "B", base: "VRRCGreatKhanInitCM3",
+          charId: "gk_jett", sign: "cazador", aspect: "swarm_sprayer", level: 4,
+          bio: "Twitchy Khan flanker spraying a 9mm SMG from the east brush; wired on Jet and laughing.",
+          stage: "road_hold", entryMark: "khan_flank_e1", heading: 290,
+          loadout: "khan_skirmisher", armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
+          hp: 80, guns: 48, stance: "free",
+          inventory: [
+            { item: "Jet", count: 2 },
+            { item: "Stimpak", count: 1 },
+            { item: "Caps001", count: 25 },
+          ],
+        },
+        {
+          role: "b4", label: "Sable", side: "B", base: "VRRCGreatKhanInitHF",
+          charId: "gk_sable", sign: "coyote", aspect: "dust_gunslinger", level: 4,
+          bio: "Fast-talking Khan skirmisher working a Cowboy Repeater along the eastern shoulder.",
+          stage: "road_hold", entryMark: "khan_flank_e2", heading: 255,
+          loadout: "khan_skirmisher", weapon: "WeapNVCowboyRepeater", ammo: "Ammo357Magnum", ammoCount: 70,
+          armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
+          hp: 80, guns: 50, stance: "free",
+          inventory: [
+            { item: "Jet", count: 1 },
+            { item: "Whiskey", count: 1 },
+            { item: "Caps001", count: 30 },
+          ],
+        },
+        {
+          role: "b5", label: "Kip", side: "B", base: "VRRCGreatKhanInitAAM2",
+          charId: "gk_kip", sign: "bloatfly", aspect: "loudmouth_gunner", level: 3,
+          bio: "Mouthy young Khan initiate pinching the west shoulder with a Caravan Shotgun; loud until bullets fly back.",
+          stage: "road_hold", entryMark: "khan_flank_w", heading: 70,
+          loadout: "khan_skirmisher", weapon: "WeapNVCaravanShotgun", ammo: "Ammo20Ga", ammoCount: 50,
+          armor: "ArmorNVGKSimple", faction: "GreatKhansFactionNV",
+          hp: 75, guns: 44, stance: "free",
+          inventory: [
+            { item: "Jet", count: 1 },
+            { item: "IguanaOnAStick", count: 1 },
+            { item: "Caps001", count: 20 },
+          ],
+        },
+        {
+          role: "b6", label: "Crusher", side: "B", base: "VES09GreatKhanCMb",
+          charId: "gk_crusher", sign: "yao_guai", aspect: "iron_maul", level: 4,
+          bio: "Heavy-shouldered Khan chem-rusher charging straight into the caravan pocket with a machete.",
+          stage: "road_hold", entryMark: "khan_rush_1", heading: 20,
+          loadout: "khan_melee", weapon: "WeapNVMachete", faction: "GreatKhansFactionNV",
+          hp: 80, stance: "free",
+          inventory: [
+            { item: "Psycho", count: 1 },
+            { item: "Buffout", count: 1 },
+            { item: "Stimpak", count: 1 },
+            { item: "Caps001", count: 18 },
+          ],
+        },
+        {
+          role: "b7", label: "Nyx", side: "B", base: "VRRCInitGreatKhanAAF",
+          charId: "gk_nyx", sign: "cazador", aspect: "knife_dart", level: 3,
+          bio: "Reckless Khan blade-runner sprinting through crossfire with a nail board to break the guards' cover.",
+          stage: "road_hold", entryMark: "khan_rush_2", heading: 335,
+          loadout: "khan_melee", weapon: "WeapNailBoard", faction: "GreatKhansFactionNV",
+          hp: 70, stance: "free",
+          inventory: [
+            { item: "Jet", count: 2 },
+            { item: "Psycho", count: 1 },
+            { item: "Caps001", count: 15 },
+          ],
+        },
+        {
+          role: "b8", label: "Corvus", side: "B", base: "VRRCGreatKhanArmoryCM",
+          charId: "gk_corvus", sign: "nightstalker", aspect: "ridge_spotter", level: 4,
+          bio: "Quiet Khan spotter perched on the northwest rise with a varmint rifle, picking off anyone who leaves cover.",
+          stage: "road_hold", entryMark: "khan_ridge", heading: 120,
+          loadout: "khan_rifle", weapon: "WeapNVVarmintRifle", ammo: "Ammo556mm", ammoCount: 65,
+          armor: "ArmorNVGKSuit", faction: "GreatKhansFactionNV",
+          hp: 70, guns: 54, stance: "free",
+          inventory: [
+            { item: "Stimpak", count: 1 },
+            { item: "WaterPurified", count: 1 },
+            { item: "Caps001", count: 35 },
+          ],
         },
       ],
       phases: [],
@@ -473,7 +848,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
   return null;
 }
 
-export const PRESET_NAMES = ["hold", "high_ground", "east_flank", "mixed_roles", "canonical_4v4"] as const;
+export const PRESET_NAMES = ["hold", "high_ground", "east_flank", "mixed_roles", "canonical_4v4", "caravan_ambush"] as const;
 
 const LIMB_AVS = [
   "PerceptionCondition",
@@ -534,8 +909,9 @@ export function formatRun(r: FirefightRun): string {
     const signObj = getSign(f.sign);
     const signTag = signObj ? signObj.name.replace(/^The /, "") : f.sign;
     const life = f.alive ? `ALIVE ${f.hpEnd}/${f.hpStart}` : `DEAD @${f.deathSec ?? "?"}s${f.killer ? ` by ${f.killer}` : ""}`;
+    const tag = f.nonCombatant ? `ASSET-${f.side}` : f.side;
     lines.push(
-      `  [${f.side}] ${f.label.padEnd(14)} <${signTag.padEnd(12)}> (${f.dt ?? "?"} DT, G${f.guns ?? "?"}): ${life.padEnd(24)} | dealt ${String(f.hitsDealt).padStart(3)}h, taken ${String(f.hitsTaken).padStart(3)}h, dmg ${String(f.dmgTaken).padStart(5)}, kills ${f.kills}` +
+      `  [${tag}] ${f.label.padEnd(18)} <${signTag.padEnd(12)}> (${f.dt ?? "?"} DT, G${f.guns ?? "?"}): ${life.padEnd(24)} | dealt ${String(f.hitsDealt).padStart(3)}h, taken ${String(f.hitsTaken).padStart(3)}h, dmg ${String(f.dmgTaken).padStart(5)}, kills ${f.kills}` +
         (f.maneuverMinDist !== null ? `, maneuver ${f.maneuverMinDist}u${f.maneuverArrivedSec !== null ? ` @${f.maneuverArrivedSec}s` : ""}` : ""),
     );
   }
@@ -664,7 +1040,11 @@ export class FirefightManager {
   }
 
   private loadoutSig(spec: FighterSpec): string {
-    return JSON.stringify([spec.loadout, spec.weapon, spec.ammo, spec.armor, spec.guns, spec.per, spec.agi, spec.end, spec.hp, spec.faction, spec.sign, spec.aspect, spec.level]);
+    return JSON.stringify([
+      spec.loadout, spec.weapon, spec.ammo, spec.armor, spec.helmet, spec.combatStyle,
+      spec.guns, spec.per, spec.agi, spec.end, spec.hp, spec.faction, spec.sign, spec.aspect, spec.level,
+      spec.nonCombatant, spec.inventory,
+    ]);
   }
 
   private async ensureActor(pool: PoolState, spec: FighterSpec, stageMk: { id: string; pos: V3 }): Promise<{ id: string; fresh: boolean; loadoutChanged: boolean }> {
@@ -702,7 +1082,8 @@ export class FirefightManager {
     const ammo = spec.ammo ?? lo.ammo;
     const ammoCount = spec.ammoCount ?? lo.ammoCount ?? 1500;
     const armor = spec.armor ?? lo.armor;
-    const useBuildStats = !!(build && (spec.sign || spec.aspect));
+    const combatStyle = spec.combatStyle ?? lo.combatStyle;
+    const useBuildStats = !!(build && !spec.nonCombatant && (spec.sign || spec.aspect));
     const guns = spec.guns ?? (useBuildStats ? build!.skills.Guns : lo.guns);
     await this.runCmd(`${ref}.SetAV Aggression 0`);
     await this.runCmd(`${ref}.StopCombat`);
@@ -710,7 +1091,7 @@ export class FirefightManager {
       await this.runCmd(`${ref}.RemoveAllItems`);
       await this.sleep(100);
     }
-    if (lo.combatStyle) await this.runCmd(`${ref}.SetCombatStyle ${lo.combatStyle}`);
+    if (combatStyle) await this.runCmd(`${ref}.SetCombatStyle ${combatStyle}`);
     await this.runCmd(`${ref}.SetAV Health ${hp}`);
     if (lo.stripInventory) {
       if (useBuildStats) {
@@ -738,10 +1119,17 @@ export class FirefightManager {
       await this.runCmd(`${ref}.AddItem ${armor} 1 1`);
       await this.runCmd(`${ref}.EquipItem ${armor} 1 1`);
     }
+    if (spec.helmet) {
+      await this.runCmd(`${ref}.AddItem ${spec.helmet} 1 1`);
+      await this.runCmd(`${ref}.EquipItem ${spec.helmet} 1 1`);
+    }
     if (weapon) {
       await this.runCmd(`${ref}.AddItem ${weapon} 1 1`);
       if (ammo) await this.runCmd(`${ref}.AddItem ${ammo} ${ammoCount} 1`);
       await this.runCmd(`${ref}.EquipItem ${weapon} 1 1`);
+    }
+    for (const inv of spec.inventory ?? []) {
+      if (inv.item && inv.count > 0) await this.runCmd(`${ref}.AddItem ${inv.item} ${inv.count} 1`);
     }
     const entry = pool.actors.get(`${spec.role}:${spec.base}`);
     if (entry) entry.loadout = this.loadoutSig(spec);
@@ -846,12 +1234,13 @@ export class FirefightManager {
         }
       }
 
-      // 2. Spawn or reuse pooled actors off-camera
+      // 2. Spawn or reuse pooled actors (at entryMark when staging === "in_place", else off-camera stage mark)
+      const inPlace = sc.staging === "in_place";
       const byRole = new Map<string, { spec: FighterSpec; ref: string; needsLoadout: boolean }>();
       let anyFresh = false;
       for (const f of sc.fighters) {
-        const sm = stageMarks.get(f.stage)!;
-        const { id: ref, fresh, loadoutChanged } = await this.ensureActor(pool, f, sm);
+        const spawnMk = inPlace ? entryMarks.get(f.entryMark)! : stageMarks.get(f.stage)!;
+        const { id: ref, fresh, loadoutChanged } = await this.ensureActor(pool, f, spawnMk);
         if (fresh) anyFresh = true;
         byRole.set(f.role, { spec: f, ref, needsLoadout: fresh || loadoutChanged });
       }
@@ -883,66 +1272,112 @@ export class FirefightManager {
         parity.set(ref, { dt: Number.isFinite(dt) ? dt : null, guns: Number.isFinite(guns) ? guns : null });
       }
 
-      // 4. Off-camera reset & natural jog-in to entry marks (SetGhost 1 prevents early walk-in casualties)
-      for (const { spec, ref } of byRole.values()) {
-        const sp = arena.stage[spec.stage]!;
-        const em = entryMarks.get(spec.entryMark)!;
-        const hp = spec.hp ?? 5000;
-        await this.runCmd(`${ref}.SetGhost 1`);
-        await this.runCmd(`${ref}.SetAV Aggression 0`);
-        await this.runCmd(`${ref}.StopCombat`);
-        await this.runCmd(`${ref}.StopCombatAlarmOnActor`);
-        await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
-        await this.runCmd(`${ref}.RemoveScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
-        await evalNum(this.d.game, `${refExpr(ref)}.SetPosEx ${sp[0].toFixed(1)} ${sp[1].toFixed(1)} ${sp[2].toFixed(1)}`).catch(() => {});
-        await this.runCmd(`${ref}.SetAngle Z ${spec.heading}`);
-        await this.runCmd(`${ref}.RestoreAV Health ${hp}`);
-        for (const av of LIMB_AVS) await this.runCmd(`${ref}.RestoreAV ${av} 100`);
-        await this.runCmd(`${ref}.SetLinkedReference ${em.id}`);
-        await this.runCmd(`${ref}.AddScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
-        await this.runCmd(`${ref}.EvaluatePackage`);
-      }
-
-      const approachMs = (sc.approachMaxSec ?? 5.5) * 1000;
-      const tApp = this.now();
-      while (this.now() - tApp < approachMs) {
-        await this.sleep(350);
-        if (!this.d.game.snapshot) break;
-        const sn = await this.d.game.snapshot(false);
-        if (!sn.ok || !sn.data) throw new Error(`Stage lost during approach: ${sn.err ?? "no snapshot"}`);
-        const snapById = new Map(sn.data.actors.map((a) => [a.form_id.toUpperCase(), a]));
-        let maxD = 0;
+      // 4. Stage actors: either directly in place (cut handled in post) or off-camera walk-in
+      if (inPlace) {
         for (const { spec, ref } of byRole.values()) {
-          const a = snapById.get(ref);
-          const mp = entryMarks.get(spec.entryMark)!.pos;
-          if (!a || a.pos[0] === null || a.pos[1] === null) { maxD = 9999; continue; }
-          const d = Math.hypot(a.pos[0] - mp[0], a.pos[1] - mp[1]);
-          if (d > maxD) maxD = d;
+          const em = entryMarks.get(spec.entryMark)!;
+          const hp = spec.hp ?? 5000;
+          await this.runCmd(`${ref}.SetGhost 1`);
+          await this.runCmd(`${ref}.SetAV Aggression 0`);
+          await this.runCmd(`${ref}.StopCombat`);
+          await this.runCmd(`${ref}.StopCombatAlarmOnActor`);
+          await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+          await this.runCmd(`${ref}.RemoveScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
+          await evalNum(this.d.game, `${refExpr(ref)}.SetPosEx ${em.pos[0].toFixed(1)} ${em.pos[1].toFixed(1)} ${em.pos[2].toFixed(1)}`).catch(() => {});
+          await this.runCmd(`${ref}.SetAngle Z ${spec.heading}`);
+          await this.runCmd(`${ref}.RestoreAV Health ${hp}`);
+          for (const av of LIMB_AVS) await this.runCmd(`${ref}.RestoreAV ${av} 100`);
+          if (spec.stance === "guard") {
+            await this.runCmd(`${ref}.SetLinkedReference ${em.id}`);
+            await this.runCmd(`${ref}.AddScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
+          } else {
+            await this.runCmd(`${ref}.SetLinkedReference`);
+          }
+          await this.runCmd(`${ref}.EvaluatePackage`);
         }
-        if (maxD < 190) break;
-      }
+        await this.sleep(400);
+        // Optional calm-before-the-storm pre-ambush dialogue exchange while staged in place
+        if (sc.openingExchange?.length) {
+          const ordered = [...sc.openingExchange].sort((a, b) => a.atSec - b.atSec);
+          let prevSec = 0;
+          for (const beat of ordered) {
+            const waitMs = Math.max(0, Math.round((beat.atSec - prevSec) * 1000));
+            if (waitMs > 0) await this.sleep(waitMs);
+            prevSec = beat.atSec;
+            const speaker = byRole.get(beat.role);
+            if (speaker) {
+              if (this.d.lines) await this.d.lines.show(speaker.ref, beat.text, (beat.secs ?? 3.5) * 1000).catch(() => {});
+              run.phaseLog.push({ atSec: 0, role: beat.role, text: `${speaker.spec.label}: "${beat.text}"` });
+            }
+          }
+          await this.sleep(900);
+        }
+        for (const { spec, ref } of byRole.values()) {
+          await this.runCmd(`${ref}.SetGhost 0`);
+          await this.runCmd(`${ref}.RestoreAV Health ${spec.hp ?? 5000}`);
+        }
+        await this.sleep(200);
+      } else {
+        for (const { spec, ref } of byRole.values()) {
+          const sp = arena.stage[spec.stage]!;
+          const em = entryMarks.get(spec.entryMark)!;
+          const hp = spec.hp ?? 5000;
+          await this.runCmd(`${ref}.SetGhost 1`);
+          await this.runCmd(`${ref}.SetAV Aggression 0`);
+          await this.runCmd(`${ref}.StopCombat`);
+          await this.runCmd(`${ref}.StopCombatAlarmOnActor`);
+          await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+          await this.runCmd(`${ref}.RemoveScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
+          await evalNum(this.d.game, `${refExpr(ref)}.SetPosEx ${sp[0].toFixed(1)} ${sp[1].toFixed(1)} ${sp[2].toFixed(1)}`).catch(() => {});
+          await this.runCmd(`${ref}.SetAngle Z ${spec.heading}`);
+          await this.runCmd(`${ref}.RestoreAV Health ${hp}`);
+          for (const av of LIMB_AVS) await this.runCmd(`${ref}.RestoreAV ${av} 100`);
+          await this.runCmd(`${ref}.SetLinkedReference ${em.id}`);
+          await this.runCmd(`${ref}.AddScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+          await this.runCmd(`${ref}.EvaluatePackage`);
+        }
 
-      // 5. Switch to combat stance, clear walk-in ghosting, and top off HP so all fighters enter t=0 at 100% HP
-      for (const { spec, ref } of byRole.values()) {
-        await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
-        if (spec.stance === "guard") {
-          await this.runCmd(`${ref}.AddScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
-        } else {
-          await this.runCmd(`${ref}.SetLinkedReference`);
+        const approachMs = (sc.approachMaxSec ?? 5.5) * 1000;
+        const tApp = this.now();
+        while (this.now() - tApp < approachMs) {
+          await this.sleep(350);
+          if (!this.d.game.snapshot) break;
+          const sn = await this.d.game.snapshot(false);
+          if (!sn.ok || !sn.data) throw new Error(`Stage lost during approach: ${sn.err ?? "no snapshot"}`);
+          const snapById = new Map(sn.data.actors.map((a) => [a.form_id.toUpperCase(), a]));
+          let maxD = 0;
+          for (const { spec, ref } of byRole.values()) {
+            const a = snapById.get(ref);
+            const mp = entryMarks.get(spec.entryMark)!.pos;
+            if (!a || a.pos[0] === null || a.pos[1] === null) { maxD = 9999; continue; }
+            const d = Math.hypot(a.pos[0] - mp[0], a.pos[1] - mp[1]);
+            if (d > maxD) maxD = d;
+          }
+          if (maxD < 190) break;
         }
-        await this.runCmd(`${ref}.SetGhost 0`);
-        await this.runCmd(`${ref}.RestoreAV Health ${spec.hp ?? 5000}`);
-        await this.runCmd(`${ref}.EvaluatePackage`);
+
+        // 5. Switch to combat stance, clear walk-in ghosting, and top off HP so all fighters enter t=0 at 100% HP
+        for (const { spec, ref } of byRole.values()) {
+          await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+          if (spec.stance === "guard") {
+            await this.runCmd(`${ref}.AddScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
+          } else {
+            await this.runCmd(`${ref}.SetLinkedReference`);
+          }
+          await this.runCmd(`${ref}.SetGhost 0`);
+          await this.runCmd(`${ref}.RestoreAV Health ${spec.hp ?? 5000}`);
+          await this.runCmd(`${ref}.EvaluatePackage`);
+        }
+        await this.sleep(250);
       }
-      await this.sleep(250);
 
       // 6. Initialize live tracking state & ignite paired combat
       const sn0 = this.d.game.snapshot ? await this.d.game.snapshot(false) : null;
       if (sn0 && (!sn0.ok || !sn0.data)) throw new Error(`Stage lost before combat: ${sn0.err ?? "no snapshot"}`);
       const actor0 = new Map((sn0?.data?.actors ?? []).map((a) => [a.form_id.toUpperCase(), a]));
 
-      const sideA = [...byRole.values()].filter((x) => x.spec.side === "A");
-      const sideB = [...byRole.values()].filter((x) => x.spec.side === "B");
+      const sideA = [...byRole.values()].filter((x) => x.spec.side === "A" && !x.spec.nonCombatant);
+      const sideB = [...byRole.values()].filter((x) => x.spec.side === "B" && !x.spec.nonCombatant);
       const sideByRef = new Map<string, "A" | "B">();
       const labelByRef = new Map<string, string>();
       const charIdByLabel = new Map<string, string>();
@@ -985,6 +1420,14 @@ export class FirefightManager {
             ...(spec.bio !== undefined ? { bio: spec.bio } : {}),
             ...(spec.voice !== undefined ? { voice: spec.voice } : {}),
           }, this.now());
+          if (spec.privateMemory?.length) {
+            const existing = new Set(this.d.charMem.episodes(charId, 40).map((e) => e.text));
+            for (const line of spec.privateMemory) {
+              if (!existing.has(line.trim())) {
+                this.d.charMem.remember(charId, line, { importance: 3, kind: "secret", tags: ["seed", "intrigue"], at: this.now() });
+              }
+            }
+          }
         }
         const a = actor0.get(ref);
         const p: V3 = a && a.pos[0] !== null && a.pos[1] !== null && a.pos[2] !== null
@@ -1016,7 +1459,8 @@ export class FirefightManager {
         });
       }
 
-      for (const { ref } of byRole.values()) {
+      for (const { spec, ref } of byRole.values()) {
+        if (spec.nonCombatant) continue;
         await this.runCmd(`${ref}.SetAV Aggression 2`);
         await this.runCmd(`${ref}.EvaluatePackage`);
       }
@@ -1050,6 +1494,8 @@ export class FirefightManager {
       let wipeAtMs: number | null = null;
       const durMs = sc.durationSec * 1000;
       const recentLossBySide: Record<"A" | "B", { name: string; atMs: number } | null> = { A: null, B: null };
+      const recentAssetHitBySide: Record<"A" | "B", { name: string; atMs: number } | null> = { A: null, B: null };
+      const recentAssetLossBySide: Record<"A" | "B", { name: string; atMs: number } | null> = { A: null, B: null };
       const totalA = sideA.length;
       const totalB = sideB.length;
 
@@ -1192,7 +1638,10 @@ export class FirefightManager {
           if (typeof a.hp === "number" && Number.isFinite(a.hp)) {
             const clampedHp = Math.max(0, a.hp);
             const delta = tr.lastHp - clampedHp;
-            if (delta > 0.01 && delta < 1500) tr.dmgTaken += delta;
+            if (delta > 0.01 && delta < 1500) {
+              tr.dmgTaken += delta;
+              if (tr.spec.nonCombatant) recentAssetHitBySide[tr.spec.side] = { name: tr.spec.label, atMs: tickNow };
+            }
             tr.lastHp = clampedHp;
             if (immortal && a.hp < 2500) {
               await this.runCmd(`${ref}.RestoreAV Health 3000`);
@@ -1205,31 +1654,44 @@ export class FirefightManager {
             const kRef = a.killer?.toUpperCase() ?? null;
             tr.killerRef = kRef;
             tr.killer = kRef ? (labelByRef.get(kRef) ?? kRef) : null;
-            if (kRef && track.has(kRef)) {
+            if (kRef && track.has(kRef) && !tr.spec.nonCombatant) {
               const kt = track.get(kRef)!;
               kt.kills++;
               kt.lastVictim = tr.spec.label;
             }
-            recentLossBySide[tr.spec.side] = { name: tr.spec.label, atMs: tickNow };
-            run.phaseLog.push({ atSec: tr.deathSec, role: tr.spec.role, text: `${tr.spec.label} KIA${tr.killer ? ` (by ${tr.killer})` : ""}` });
+            if (tr.spec.nonCombatant) {
+              recentAssetLossBySide[tr.spec.side] = { name: tr.spec.label, atMs: tickNow };
+              run.phaseLog.push({ atSec: tr.deathSec, role: tr.spec.role, text: `ASSET LOST: ${tr.spec.label}${tr.killer ? ` (by ${tr.killer})` : ""}` });
+            } else {
+              recentLossBySide[tr.spec.side] = { name: tr.spec.label, atMs: tickNow };
+              run.phaseLog.push({ atSec: tr.deathSec, role: tr.spec.role, text: `${tr.spec.label} KIA${tr.killer ? ` (by ${tr.killer})` : ""}` });
+            }
           }
           const ca = covById.get(ref);
           if (ca) tr.procs[ca.procedure] = (tr.procs[ca.procedure] ?? 0) + 1;
         }
 
-        const aliveA = [...track.values()].filter((t) => t.spec.side === "A" && t.alive).length;
-        const aliveB = [...track.values()].filter((t) => t.spec.side === "B" && t.alive).length;
+        const aliveA = [...track.values()].filter((t) => t.spec.side === "A" && !t.spec.nonCombatant && t.alive).length;
+        const aliveB = [...track.values()].filter((t) => t.spec.side === "B" && !t.spec.nonCombatant && t.alive).length;
 
         // Evaluate non-blocking mid-battle beats (capped <= 2 per fighter, async so telemetry loop never stalls)
         if (experienceOn && (this.d.beatFn || this.d.mindConfig)) {
           const liveHits = tabulateHits(this.d.world?.entries ?? [], tFight, activeIds, sideByRef);
+          const deadAssetsBySide = {
+            A: [...track.values()].filter((t) => t.spec.side === "A" && t.spec.nonCombatant && !t.alive).length,
+            B: [...track.values()].filter((t) => t.spec.side === "B" && t.spec.nonCombatant && !t.alive).length,
+          };
           for (const [ref, tr] of track.entries()) {
-            if (!tr.alive || tr.inFlightBeat) continue;
+            if (!tr.alive || tr.spec.nonCombatant || tr.inFlightBeat) continue;
             const alliesAlive = tr.spec.side === "A" ? aliveA : aliveB;
             const alliesTotal = tr.spec.side === "A" ? totalA : totalB;
             const enemiesAlive = tr.spec.side === "A" ? aliveB : aliveA;
             const loss = recentLossBySide[tr.spec.side];
             const recentAllyLost = loss && tickNow - loss.atMs <= 3000 ? loss.name : null;
+            const aHit = recentAssetHitBySide[tr.spec.side];
+            const recentAssetHit = aHit && tickNow - aHit.atMs <= 3000 ? aHit.name : null;
+            const aLoss = recentAssetLossBySide[tr.spec.side];
+            const recentAssetLost = aLoss && tickNow - aLoss.atMs <= 3000 ? aLoss.name : null;
             const inCover = covById.get(ref)?.procedure === "be_in_cover";
             const beat = detectCombatBeat(tr.sign, tr.beatTracker, {
               alive: tr.alive,
@@ -1246,12 +1708,15 @@ export class FirefightManager {
               enemiesAlive,
               inCover,
               recentAllyLost,
+              recentAssetHit,
+              recentAssetLost,
+              assetsDead: deadAssetsBySide[tr.spec.side],
               lastKillerOrVictim: tr.lastVictim,
               immortal,
             });
             if (beat) {
-              const allyNames = [...track.values()].filter((x) => x.spec.side === tr.spec.side && x.alive && x !== tr).map((x) => x.spec.label);
-              const foeNames = [...track.values()].filter((x) => x.spec.side !== tr.spec.side && x.alive).map((x) => x.spec.label);
+              const allyNames = [...track.values()].filter((x) => x.spec.side === tr.spec.side && !x.spec.nonCombatant && x.alive && x !== tr).map((x) => x.spec.label);
+              const foeNames = [...track.values()].filter((x) => x.spec.side !== tr.spec.side && !x.spec.nonCombatant && x.alive).map((x) => x.spec.label);
               const sit = `${arena.name}. Allies still up: ${allyNames.length ? allyNames.join(", ") : "none"}. Hostiles still up: ${foeNames.length ? foeNames.join(", ") : "none"}.`;
               triggerBeat(ref, tr, beat, sit);
             }
@@ -1276,8 +1741,10 @@ export class FirefightManager {
       for (const [ref, tr] of track.entries()) {
         const dealt = hitData.by[ref] ?? 0;
         const taken = hitData.on[ref] ?? 0;
-        if (tr.spec.side === "A") { aDmg += tr.dmgTaken; aHits += dealt; if (tr.alive) survA++; }
-        else { bDmg += tr.dmgTaken; bHits += dealt; if (tr.alive) survB++; }
+        if (!tr.spec.nonCombatant) {
+          if (tr.spec.side === "A") { aDmg += tr.dmgTaken; aHits += dealt; if (tr.alive) survA++; }
+          else { bDmg += tr.dmgTaken; bHits += dealt; if (tr.alive) survB++; }
+        }
         const p = parity.get(ref);
         const lo = LOADOUTS[tr.spec.loadout];
         const bld = buildByRef.get(ref) ?? null;
@@ -1288,6 +1755,7 @@ export class FirefightManager {
           sign: tr.sign.id,
           aspect: bld?.aspectId ?? null,
           build: bld,
+          ...(tr.spec.nonCombatant ? { nonCombatant: true } : {}),
           side: tr.spec.side,
           ref,
           base: tr.spec.base,
@@ -1336,8 +1804,8 @@ export class FirefightManager {
         }
       }
       if (experienceOn && (this.d.reflectFn || this.d.mindConfig)) {
-        const survivors = run.fighters.filter((f) => f.alive);
-        const allParticipants = run.fighters.map((f) => f.label);
+        const survivors = run.fighters.filter((f) => f.alive && !f.nonCombatant);
+        const allParticipants = run.fighters.filter((f) => !f.nonCombatant).map((f) => f.label);
         const squadEvents = run.phaseLog.map((e) => `@${e.atSec}s ${e.text}`);
         const outcome = immortal
           ? `Skirmish ended after ${run.elapsedSec}s (Side A dealt ${run.sideA.hitsDealt} hits, Side B dealt ${run.sideB.hitsDealt} hits).`

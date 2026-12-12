@@ -223,6 +223,9 @@ export interface AffectInput {
   inCover: boolean;
   /** Name of the most recently fallen ally, if any. */
   recentAllyLost?: string | null;
+  /** Name of a non-combatant caravan asset (e.g. Pack Brahmin) recently hit or killed. */
+  recentAssetHit?: string | null;
+  recentAssetLost?: string | null;
   /** True when combat uses immortal tabulation (HP ~5000); scales wound stress off dmgTaken instead of hp%. */
   immortal?: boolean;
 }
@@ -324,7 +327,14 @@ export function computeAffect(sign: WastelandSign, st: AffectInput): CombatAffec
   return { stress, morale, emotion, summary };
 }
 
-export type BeatKind = "last_stand" | "squadmate_kia" | "wounded_critical" | "crippled" | "scored_kill";
+export type BeatKind =
+  | "last_stand"
+  | "squadmate_kia"
+  | "brahmin_kia"
+  | "brahmin_hit"
+  | "wounded_critical"
+  | "crippled"
+  | "scored_kill";
 
 export interface BeatTracker {
   beatsFired: number;
@@ -332,8 +342,10 @@ export interface BeatTracker {
   warnedLastStand: boolean;
   warnedCritical: boolean;
   warnedCrippled: boolean;
+  warnedAssetHit: boolean;
   lastKills: number;
   lastAlliesDead: number;
+  lastAssetsDead: number;
 }
 
 export function newBeatTracker(): BeatTracker {
@@ -343,8 +355,10 @@ export function newBeatTracker(): BeatTracker {
     warnedLastStand: false,
     warnedCritical: false,
     warnedCrippled: false,
+    warnedAssetHit: false,
     lastKills: 0,
     lastAlliesDead: 0,
+    lastAssetsDead: 0,
   };
 }
 
@@ -358,7 +372,7 @@ export interface DetectedBeat {
 export function detectCombatBeat(
   sign: WastelandSign,
   tr: BeatTracker,
-  st: AffectInput & { alive: boolean; nowMs: number; lastKillerOrVictim?: string | null },
+  st: AffectInput & { alive: boolean; nowMs: number; lastKillerOrVictim?: string | null; assetsDead?: number },
   opts: { maxBeats?: number; minGapMs?: number } = {},
 ): DetectedBeat | null {
   const maxBeats = opts.maxBeats ?? 2;
@@ -366,13 +380,12 @@ export function detectCombatBeat(
   if (!st.alive) return null;
 
   const alliesDead = Math.max(0, st.alliesTotal - st.alliesAlive);
+  const assetsDead = st.assetsDead ?? 0;
   const woundFrac = st.immortal
     ? Math.min(1, st.dmgTaken / 180)
     : Math.max(0, Math.min(1, 1 - Math.max(0, st.hp) / Math.max(1, st.hpMax)));
   const lastStanding = st.alliesTotal > 1 && st.alliesAlive === 1 && st.enemiesAlive >= 1;
 
-  // Always advance watermark counters if we're at cap or cooling down? No — keep pending watermarks only when
-  // cooling down except kills/deaths that already passed so we don't fire stale events 20s later.
   const canFire = tr.beatsFired < maxBeats && st.nowMs - tr.lastBeatMs >= minGapMs;
 
   let hit: { kind: BeatKind; eventText: string } | null = null;
@@ -386,6 +399,10 @@ export function detectCombatBeat(
     const lost = st.recentAllyLost ? `${st.recentAllyLost} just got gunned down` : "a squadmate just went down";
     hit = { kind: "squadmate_kia", eventText: `${lost} right in front of you.` };
     tr.lastAlliesDead = alliesDead;
+  } else if (assetsDead > tr.lastAssetsDead) {
+    const lost = st.recentAssetLost ? `${st.recentAssetLost} just went down in the crossfire` : "one of your pack brahmin just got killed";
+    hit = { kind: "brahmin_kia", eventText: `${lost} — cargo spilling onto the road.` };
+    tr.lastAssetsDead = assetsDead;
   } else if (woundFrac >= 0.6 && !tr.warnedCritical) {
     hit = {
       kind: "wounded_critical",
@@ -400,6 +417,12 @@ export function detectCombatBeat(
       eventText: `A shot just crippled your ${st.limbsCrippled.join(" and ")}.`,
     };
     if (canFire) tr.warnedCrippled = true;
+  } else if (st.recentAssetHit && !tr.warnedAssetHit) {
+    hit = {
+      kind: "brahmin_hit",
+      eventText: `Gunfire just clipped ${st.recentAssetHit} — the pack brahmin is bellowing and panicking.`,
+    };
+    if (canFire) tr.warnedAssetHit = true;
   } else if (st.kills > tr.lastKills) {
     const victim = st.lastKillerOrVictim ? `dropped ${st.lastKillerOrVictim}` : "dropped an enemy";
     hit = { kind: "scored_kill", eventText: `You just ${victim} in the firefight.` };
