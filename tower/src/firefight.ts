@@ -128,6 +128,8 @@ export interface OpeningBeat {
 export interface FirefightScenario {
   name: string;
   arena: string;
+  sideAName?: string;
+  sideBName?: string;
   durationSec: number;
   approachMaxSec?: number;
   /** "in_place" stages everyone directly at their entryMark (transition handled in post; zero pop-in or forced run-in).
@@ -227,6 +229,8 @@ export interface FirefightRun {
   phaseLog: { atSec: number; role: string; text: string }[];
   beats: FirefightBeat[];
   reflections: FirefightReflection[];
+  /** Self-improvement visual archive: cinematic & telemetry key-moment screenshots captured during the run. */
+  shots: { atSec: number; tag: string; file: string }[];
   fighters: FighterResult[];
 }
 
@@ -267,28 +271,28 @@ export const ARENAS: Record<string, ArenaDef> = {
     id: "highway_93",
     name: "Highway 93 — Boulder City / 188 Trade Corridor (cell 9, 6)",
     cell: [9, 6],
-    center: [38912, 26624, 5130],
+    center: [38912, 26624, 5078],
     fov: 38,
     stage: {
-      road_hold: [38912, 26624, 5130],
+      road_hold: [38912, 26624, 5078],
     },
     marks: {
-      // Caravan column in the road pocket (facing south-southeast toward Boulder City)
-      car_boss: [38840, 26710, 5130],
-      car_point: [38985, 26525, 5130],
-      car_flank: [38760, 26565, 5130],
-      car_qm: [38930, 26770, 5130],
-      brahmin_freight: [38875, 26645, 5130],
-      brahmin_water: [38940, 26685, 5130],
-      // 8 Great Khans arranged in a roadside ambush horseshoe (all well inside cell 9,6)
-      khan_lead: [38920, 26080, 5130],
-      khan_road: [39120, 26120, 5130],
-      khan_flank_e1: [39430, 26420, 5130],
-      khan_flank_e2: [39460, 26780, 5130],
-      khan_flank_w: [38380, 26390, 5130],
-      khan_rush_1: [38660, 26180, 5130],
-      khan_rush_2: [39240, 26240, 5130],
-      khan_ridge: [38420, 26880, 5150],
+      // Caravan column in the road pocket on WastelandRoadJogWaveRight01 (exact ground+6, NavMesh-verified)
+      car_boss: [38840, 26710, 5084],
+      car_point: [38985, 26525, 5082],
+      car_flank: [38760, 26565, 5086],
+      car_qm: [38930, 26770, 5080],
+      brahmin_freight: [38875, 26645, 5082],
+      brahmin_water: [38940, 26685, 5079],
+      // 8 Great Khans in a rocky ambush horseshoe (+35-48u elevated south rocks + E/W/N flank boulders)
+      khan_lead: [38960, 25920, 5128],
+      khan_road: [39180, 25980, 5128],
+      khan_flank_e1: [39480, 26420, 5096],
+      khan_flank_e2: [39520, 26820, 5080],
+      khan_flank_w: [38360, 26420, 5082],
+      khan_rush_1: [38680, 26140, 5113],
+      khan_rush_2: [39220, 26200, 5115],
+      khan_ridge: [38580, 27420, 5064],
     },
   },
 };
@@ -520,6 +524,8 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
     return {
       name: "Arena A — Canonical 4v4 Live Rounds (NCR Patrol vs Vault 19 Convict Crew)",
       arena: "arena_a",
+      sideAName: "NCR Mojave Patrol",
+      sideBName: "Vault 19 Convict Crew",
       durationSec: Math.max(durationSec, 60),
       immortal: false,
       openingLine: { role: "a1", text: "Contact south! Spread out behind the wrecks — take 'em down!", secs: 4 },
@@ -598,6 +604,8 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
     return {
       name: "Highway 93 — The Heavy Run (4 Caravan Guards & 2 Pack Brahmin vs 8 Great Khans)",
       arena: "highway_93",
+      sideAName: "Crimson Caravan",
+      sideBName: "Great Khans",
       staging: "in_place",
       durationSec: Math.max(durationSec, 75),
       immortal: false,
@@ -876,6 +884,8 @@ export interface FirefightDeps {
   mindConfig?: string;
   beatFn?: (input: CombatBeatInput) => Promise<CombatBeatOutput>;
   reflectFn?: (input: BattleReflectionInput) => Promise<BattleReflectionOutput>;
+  /** Optional window screenshot hook for automatic cinematic & telemetry capture (self-improvement archive). */
+  shot?: (file: string) => Promise<{ ok: boolean; err?: string }>;
   dataDir: string;
   bootId: () => string;
   sleep?: (ms: number) => Promise<void>;
@@ -930,6 +940,9 @@ export function formatRun(r: FirefightRun): string {
       lines.push(`    ${ref.label} (${ref.sign}) — mood: ${ref.mood}${rels}`);
       lines.push(`      "${ref.journal}"`);
     }
+  }
+  if (r.shots.length) {
+    lines.push(`  Captured Frames (${r.shots.length}): ${r.shots.map((s) => `${s.tag}@${s.atSec}s (${path.basename(s.file)})`).join(", ")}`);
   }
   return lines.join("\n");
 }
@@ -1056,12 +1069,20 @@ export class FirefightManager {
         await this.runCmd(`${existing.id}.Enable`);
         existing.disabled = false;
       }
+      // Immediately ghost & calm every pooled actor BEFORE spawning/equipping neighbors so hostile factions
+      // can never open fire during multi-actor setup.
+      await this.runCmd(`${existing.id}.SetGhost 1`).catch(() => {});
+      await this.runCmd(`${existing.id}.SetAV Aggression 0`).catch(() => {});
+      await this.runCmd(`${existing.id}.StopCombat`).catch(() => {});
       const isDead = await evalNum(this.d.game, `${refExpr(existing.id)}.GetDead`).catch(() => 0);
       if (isDead === 1) {
         // Use bare `Resurrect` (0 = instant full rebuild), NOT `Resurrect 1` (animated stand-up):
         // Resurrect 1 fails on dismembered corpses and leaves actors frozen dead if SetPosEx interrupts the 2s stand-up.
         await this.runCmd(`${existing.id}.Resurrect`);
         await this.sleep(250);
+        await this.runCmd(`${existing.id}.SetGhost 1`).catch(() => {});
+        await this.runCmd(`${existing.id}.SetAV Aggression 0`).catch(() => {});
+        await this.runCmd(`${existing.id}.StopCombat`).catch(() => {});
       }
       const loadoutChanged = existing.loadout !== sig || isDead === 1;
       return { id: existing.id, fresh: false, loadoutChanged };
@@ -1069,6 +1090,10 @@ export class FirefightManager {
     const form = await evalForm(this.d.game, `${refExpr(stageMk.id)}.PlaceAtMe ${spec.base} 1 0 0`);
     if (!form) throw new Error(`failed to spawn ${spec.base} for ${spec.role}`);
     const norm = form.id.toUpperCase();
+    // Immediately ghost & calm on spawn so hostile vanilla factions (e.g. Khans vs Caravan) never shoot during setup!
+    await this.runCmd(`${norm}.SetGhost 1`).catch(() => {});
+    await this.runCmd(`${norm}.SetAV Aggression 0`).catch(() => {});
+    await this.runCmd(`${norm}.StopCombat`).catch(() => {});
     pool.actors.set(key, { id: norm, base: spec.base, loadout: null, disabled: false });
     await this.sleep(250);
     return { id: norm, fresh: true, loadoutChanged: true };
@@ -1206,7 +1231,24 @@ export class FirefightManager {
       phaseLog: [],
       beats: [],
       reflections: [],
+      shots: [],
       fighters: [],
+    };
+    const sideAName = sc.sideAName ?? "Side A";
+    const sideBName = sc.sideBName ?? "Side B";
+    const shotDir = path.join(this.outDir, `${run.id}-shots`);
+    let shotInFlight = false;
+    const captureShot = async (tag: string, atSec: number) => {
+      if (!this.d.shot || shotInFlight) return;
+      shotInFlight = true;
+      try {
+        fs.mkdirSync(shotDir, { recursive: true });
+        const file = path.join(shotDir, `${String(run.shots.length + 1).padStart(2, "0")}-${tag}.jpg`);
+        const res = await this.d.shot(file);
+        if (res.ok) run.shots.push({ atSec: Math.round(atSec * 10) / 10, tag, file });
+      } catch { /* window may not be in front */ } finally {
+        shotInFlight = false;
+      }
     };
     this.running = run;
     this.d.onEvent?.({ ev: "firefight.start", id, name: sc.name, arena: arena.id });
@@ -1296,11 +1338,13 @@ export class FirefightManager {
           await this.runCmd(`${ref}.EvaluatePackage`);
         }
         await this.sleep(400);
+        await captureShot("staged", 0);
         // Optional calm-before-the-storm pre-ambush dialogue exchange while staged in place
         if (sc.openingExchange?.length) {
           const ordered = [...sc.openingExchange].sort((a, b) => a.atSec - b.atSec);
           let prevSec = 0;
-          for (const beat of ordered) {
+          for (let bi = 0; bi < ordered.length; bi++) {
+            const beat = ordered[bi]!;
             const waitMs = Math.max(0, Math.round((beat.atSec - prevSec) * 1000));
             if (waitMs > 0) await this.sleep(waitMs);
             prevSec = beat.atSec;
@@ -1308,9 +1352,13 @@ export class FirefightManager {
             if (speaker) {
               if (this.d.lines) await this.d.lines.show(speaker.ref, beat.text, (beat.secs ?? 3.5) * 1000).catch(() => {});
               run.phaseLog.push({ atSec: 0, role: beat.role, text: `${speaker.spec.label}: "${beat.text}"` });
+              if (bi === ordered.length - 1) {
+                await this.sleep(200);
+                await captureShot("opening", 0);
+              }
             }
           }
-          await this.sleep(900);
+          await this.sleep(700);
         }
         for (const { spec, ref } of byRole.values()) {
           await this.runCmd(`${ref}.SetGhost 0`);
@@ -1459,6 +1507,12 @@ export class FirefightManager {
         });
       }
 
+      const initDeadA = [...track.values()].filter((t) => t.spec.side === "A" && !t.spec.nonCombatant && !t.alive).length;
+      const initDeadB = [...track.values()].filter((t) => t.spec.side === "B" && !t.spec.nonCombatant && !t.alive).length;
+      for (const tr of track.values()) {
+        tr.beatTracker.lastAlliesDead = tr.spec.side === "A" ? initDeadA : initDeadB;
+      }
+
       for (const { spec, ref } of byRole.values()) {
         if (spec.nonCombatant) continue;
         await this.runCmd(`${ref}.SetAV Aggression 2`);
@@ -1498,6 +1552,9 @@ export class FirefightManager {
       const recentAssetLossBySide: Record<"A" | "B", { name: string; atMs: number } | null> = { A: null, B: null };
       const totalA = sideA.length;
       const totalB = sideB.length;
+      let capturedFirstBlood = false;
+      let capturedMid = false;
+      let capturedLate = false;
 
       const triggerBeat = (
         ref: string,
@@ -1514,7 +1571,7 @@ export class FirefightManager {
         const memories = this.d.charMem?.recallLines(tr.charId, 4) ?? [];
         const input: CombatBeatInput = {
           name: tr.spec.label,
-          side: tr.spec.side === "A" ? "Side A" : "Side B",
+          side: tr.spec.side === "A" ? sideAName : sideBName,
           persona,
           affectSummary: beat.affect.summary,
           eventText: beat.eventText,
@@ -1661,10 +1718,16 @@ export class FirefightManager {
             }
             if (tr.spec.nonCombatant) {
               recentAssetLossBySide[tr.spec.side] = { name: tr.spec.label, atMs: tickNow };
-              run.phaseLog.push({ atSec: tr.deathSec, role: tr.spec.role, text: `ASSET LOST: ${tr.spec.label}${tr.killer ? ` (by ${tr.killer})` : ""}` });
+              const ownerSide = tr.spec.side === "A" ? sideAName : sideBName;
+              run.phaseLog.push({ atSec: tr.deathSec, role: tr.spec.role, text: `${ownerSide} pack asset ${tr.spec.label} killed${tr.killer ? ` by ${tr.killer}` : ""}` });
             } else {
               recentLossBySide[tr.spec.side] = { name: tr.spec.label, atMs: tickNow };
-              run.phaseLog.push({ atSec: tr.deathSec, role: tr.spec.role, text: `${tr.spec.label} KIA${tr.killer ? ` (by ${tr.killer})` : ""}` });
+              const fSide = tr.spec.side === "A" ? sideAName : sideBName;
+              run.phaseLog.push({ atSec: tr.deathSec, role: tr.spec.role, text: `${tr.spec.label} (${fSide}) KIA${tr.killer ? ` (by ${tr.killer})` : ""}` });
+              if (!capturedFirstBlood) {
+                capturedFirstBlood = true;
+                captureShot("first-blood", tr.deathSec).catch(() => {});
+              }
             }
           }
           const ca = covById.get(ref);
@@ -1723,11 +1786,20 @@ export class FirefightManager {
           }
         }
 
+        const liveElapsed = (tickNow - tFight) / 1000;
+        if (!capturedMid && liveElapsed >= 10) {
+          capturedMid = true;
+          captureShot("midfight", liveElapsed).catch(() => {});
+        } else if (!capturedLate && liveElapsed >= 24) {
+          capturedLate = true;
+          captureShot("climax", liveElapsed).catch(() => {});
+        }
         if (!immortal && wipeAtMs === null && (aliveA === 0 || aliveB === 0)) {
           wipeAtMs = this.now();
         }
       }
       fightEnded = true;
+      await captureShot("aftermath", (this.now() - tFight) / 1000);
 
       // Wait briefly (up to 4s) for any in-flight mid-battle beats to land before debriefing.
       if (pendingBeats.length) {
@@ -1807,11 +1879,17 @@ export class FirefightManager {
         const survivors = run.fighters.filter((f) => f.alive && !f.nonCombatant);
         const allParticipants = run.fighters.filter((f) => !f.nonCombatant).map((f) => f.label);
         const squadEvents = run.phaseLog.map((e) => `@${e.atSec}s ${e.text}`);
+        const winName = run.winner === "A" ? sideAName : run.winner === "B" ? sideBName : "Draw";
         const outcome = immortal
-          ? `Skirmish ended after ${run.elapsedSec}s (Side A dealt ${run.sideA.hitsDealt} hits, Side B dealt ${run.sideB.hitsDealt} hits).`
-          : `Side ${run.winner} won in ${run.elapsedSec}s (Side A: ${survA}/${totalA} left, Side B: ${survB}/${totalB} left).`;
+          ? `Skirmish ended after ${run.elapsedSec}s (${sideAName} dealt ${run.sideA.hitsDealt} hits, ${sideBName} dealt ${run.sideB.hitsDealt} hits).`
+          : `${winName} won in ${run.elapsedSec}s (${sideAName}: ${survA}/${totalA} guards left; ${sideBName}: ${survB}/${totalB} fighters left).`;
+
+        const sideARoster = run.fighters.filter((x) => x.side === "A").map((x) => `${x.label}${x.nonCombatant ? " [pack asset]" : ""}${x.alive ? " (survived)" : " (KIA)"}`);
+        const sideBRoster = run.fighters.filter((x) => x.side === "B").map((x) => `${x.label}${x.nonCombatant ? " [pack asset]" : ""}${x.alive ? " (survived)" : " (KIA)"}`);
 
         const reflectTasks = survivors.map(async (f) => {
+          const mySide = f.side === "A" ? sideAName : sideBName;
+          const enemySide = f.side === "A" ? sideBName : sideAName;
           const persona = this.d.charMem?.personaBlock(f.charId) ?? personaLines({ sign: f.sign });
           const longTerm = this.d.charMem?.recallLines(f.charId, 6) ?? [];
           const myBeats = run.beats
@@ -1820,7 +1898,10 @@ export class FirefightManager {
           const personalSummary = `Finished at ${f.hpEnd}/${f.hpStart} HP, landed ${f.hitsDealt} hits, took ${f.hitsTaken} hits (${f.dmgTaken} dmg), scored ${f.kills} kill${f.kills === 1 ? "" : "s"}.`;
           const input: BattleReflectionInput = {
             name: f.label,
-            side: f.side === "A" ? "Side A" : "Side B",
+            side: mySide,
+            enemySide,
+            allies: f.side === "A" ? sideARoster : sideBRoster,
+            enemies: f.side === "A" ? sideBRoster : sideARoster,
             persona,
             longTerm,
             battleName: sc.name,

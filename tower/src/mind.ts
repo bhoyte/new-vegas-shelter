@@ -253,6 +253,9 @@ export async function reactCombatBeat(
 export interface BattleReflectionInput {
   name: string;
   side: string;
+  enemySide?: string;
+  allies?: string[];
+  enemies?: string[];
   persona: string[];
   longTerm: string[];
   battleName: string;
@@ -290,7 +293,9 @@ export async function reflectBattle(
   o: { configFile: string; model?: string; fetchImpl?: typeof fetch },
 ): Promise<BattleReflectionOutput> {
   const user = [
-    `Survivor: ${input.name} (${input.side}).`,
+    `Survivor: ${input.name} (${input.side}${input.enemySide ? ` vs ${input.enemySide}` : ""}).`,
+    input.allies?.length ? `Your side (${input.side}): ${input.allies.join(", ")}` : null,
+    input.enemies?.length ? `Opposing side (${input.enemySide ?? "enemies"}): ${input.enemies.join(", ")}` : null,
     ...input.persona,
     input.longTerm.length ? `Your past memories & grudges:\n${input.longTerm.slice(-6).map((l) => "  " + l).join("\n")}` : null,
     `Fight: ${input.battleName} — ${input.outcome}`,

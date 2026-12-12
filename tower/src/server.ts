@@ -787,6 +787,7 @@ const firefight = new FirefightManager({
   lines,
   charMem,
   mindConfig: MIND_CONFIG,
+  shot: (file) => takeShot(file),
   dataDir: DATA_DIR,
   bootId: () => String(link.lastHb?.boot ?? ""),
   onEvent: (ev) => pushFeed(ev),
