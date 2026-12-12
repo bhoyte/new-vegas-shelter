@@ -267,6 +267,15 @@ export class CharacterMemory {
     }));
   }
 
+  /** Return all pinned private intrigue/backstory secrets (`kind = 'secret'`) so combat logs never crowd them out. */
+  secrets(refOrCharId: string, limit = 8): string[] {
+    const charId = this.refToChar.get(refOrCharId.toUpperCase()) ?? refOrCharId;
+    const rows = this.db.prepare(
+      "SELECT text FROM memories WHERE char_id = ? AND kind = 'secret' ORDER BY at ASC LIMIT ?"
+    ).all(charId, limit) as any[];
+    return rows.map((r) => String(r.text));
+  }
+
   relate(charId: string, otherId: string, o: { otherName?: string | null; delta?: number; note?: string | null; at?: number }) {
     const now = o.at ?? Date.now();
     const prev = this.db.prepare("SELECT * FROM relationships WHERE char_id = ? AND other_id = ?").get(charId, otherId) as any;

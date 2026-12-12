@@ -91,6 +91,13 @@ test("memory-db: Wasteland Sign persona, mid-battle thoughts, post-battle journa
       const recall = db.recallLines("ncr_vance");
       assert.ok(recall.some((l) => l.includes("We lost Reyes")));
       assert.ok(recall.some((l) => l.includes("Eddie 'Iron': bitter grudge (-30)")));
+
+      // Pinned intrigue secrets stay accessible via secrets() even after many combat memories
+      db.remember("ncr_vance", "Private hunch about the 188 manifest leak.", { importance: 3, kind: "secret", at: 4500 });
+      for (let i = 0; i < 12; i++) db.remember("ncr_vance", `Hit log #${i}`, { importance: 2, kind: "hit", at: 5000 + i });
+      const secrets = db.secrets("ncr_vance");
+      assert.equal(secrets.length, 1);
+      assert.match(secrets[0]!, /188 manifest leak/);
     } finally {
       db.close();
     }

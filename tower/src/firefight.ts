@@ -78,6 +78,9 @@ export interface FighterSpec {
   hp?: number;
   /** Optional canonical per-fighter overrides (stat spread & gear variety). */
   guns?: number;
+  energyWeapons?: number;
+  meleeWeapons?: number;
+  dt?: number;
   per?: number;
   agi?: number;
   end?: number;
@@ -135,6 +138,8 @@ export interface FirefightScenario {
   /** "in_place" stages everyone directly at their entryMark (transition handled in post; zero pop-in or forced run-in).
    *  "run_in" (default for legacy A/B presets) jogs actors from off-camera stage marks to entryMark. */
   staging?: "run_in" | "in_place";
+  /** Optional in-game hour (0..24, e.g. 16.5 for golden hour) set right before staging. */
+  gameHour?: number;
   immortal?: boolean;
   openingLine?: { role: string; text: string; secs?: number };
   /** Optional calm-before-the-storm pre-combat dialogue beats played while staged in place before guns go hot. */
@@ -231,6 +236,8 @@ export interface FirefightRun {
   reflections: FirefightReflection[];
   /** Self-improvement visual archive: cinematic & telemetry key-moment screenshots captured during the run. */
   shots: { atSec: number; tag: string; file: string }[];
+  /** Automatic self-improvement diagnostics flagged after the run (subtitle collisions, 0-hit fighters, early asset loss, etc.). */
+  diagnostics: string[];
   fighters: FighterResult[];
 }
 
@@ -277,13 +284,13 @@ export const ARENAS: Record<string, ArenaDef> = {
       road_hold: [38912, 26624, 5078],
     },
     marks: {
-      // Caravan column in the road pocket on WastelandRoadJogWaveRight01 (exact ground+6, NavMesh-verified)
-      car_boss: [38840, 26710, 5084],
-      car_point: [38985, 26525, 5082],
-      car_flank: [38760, 26565, 5086],
-      car_qm: [38930, 26770, 5080],
-      brahmin_freight: [38875, 26645, 5082],
-      brahmin_water: [38940, 26685, 5079],
+      // Caravan column in the road pocket on WastelandRoadJogWaveRight01 (exact ground+6, NavMesh-verified, 243u brahmin separation)
+      car_boss: [38890, 26740, 5080],
+      car_point: [39045, 26545, 5083],
+      car_flank: [38700, 26675, 5086],
+      car_qm: [38910, 26845, 5084],
+      brahmin_freight: [38790, 26570, 5087],
+      brahmin_water: [38995, 26700, 5081],
       // 8 Great Khans in a rocky ambush horseshoe (+35-48u elevated south rocks + E/W/N flank boulders)
       khan_lead: [38960, 25920, 5128],
       khan_road: [39180, 25980, 5128],
@@ -607,6 +614,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
       sideAName: "Crimson Caravan",
       sideBName: "Great Khans",
       staging: "in_place",
+      gameHour: 16.5,
       durationSec: Math.max(durationSec, 75),
       immortal: false,
       openingExchange: [
@@ -665,7 +673,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           ],
           stage: "road_hold", entryMark: "car_flank", heading: 205,
           loadout: "caravan_carbine", helmet: "OutfitWastelandMerchantHat", faction: "CrimsonCaravanFactionNV",
-          hp: 105, guns: 64, stance: "free",
+          hp: 105, guns: 58, stance: "free",
           inventory: [
             { item: "Stimpak", count: 2 },
             { item: "RadAway", count: 4 },
@@ -677,7 +685,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         },
         {
           role: "a4", label: "Toby Marsh", side: "A", base: "CrimsonCaravanGuardCM",
-          charId: "cc_toby", sign: "gecko", aspect: "scrap_tinker", level: 3,
+          charId: "cc_toby", sign: "gecko", aspect: "scrap_tinker", level: 4,
           bio: "Young quartermaster-guard who packed Bessie and Dusty and keeps the rifles oiled; nervous under fire and terrified of losing the locked freight.",
           privateMemory: [
             "You personally strapped two Stealth Boys, medical crates, and 450 caps onto Bessie and Dusty — nobody outside the yard was supposed to know what was inside.",
@@ -685,7 +693,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           ],
           stage: "road_hold", entryMark: "car_qm", heading: 175,
           loadout: "caravan_laser", faction: "CrimsonCaravanFactionNV",
-          hp: 95, stance: "free",
+          hp: 95, energyWeapons: 58, stance: "free",
           inventory: [
             { item: "Stimpak", count: 2 },
             { item: "NVDoctorBag", count: 1 },
@@ -699,8 +707,8 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         {
           role: "asset_freight", label: "Bessie (Freight)", side: "A", base: "CrBrahminPackA",
           charId: "cc_bessie", sign: "brahmin", nonCombatant: true,
-          stage: "road_hold", entryMark: "brahmin_freight", heading: 180,
-          loadout: "brahmin_pack", faction: "CrimsonCaravanAnimalFaction", hp: 160,
+          stage: "road_hold", entryMark: "brahmin_freight", heading: 235,
+          loadout: "brahmin_pack", faction: "CrimsonCaravanAnimalFaction", hp: 280, dt: 4,
           inventory: [
             { item: "Caps001", count: 450 },
             { item: "PrewarMoney", count: 35 },
@@ -716,8 +724,8 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         {
           role: "asset_water", label: "Dusty (Water/Meds)", side: "A", base: "CrBrahminWater",
           charId: "cc_dusty", sign: "brahmin", nonCombatant: true,
-          stage: "road_hold", entryMark: "brahmin_water", heading: 180,
-          loadout: "brahmin_pack", faction: "CrimsonCaravanAnimalFaction", hp: 160,
+          stage: "road_hold", entryMark: "brahmin_water", heading: 235,
+          loadout: "brahmin_pack", faction: "CrimsonCaravanAnimalFaction", hp: 280, dt: 4,
           inventory: [
             { item: "WaterPurified", count: 18 },
             { item: "SSBottleFull", count: 12 },
@@ -740,7 +748,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           ],
           stage: "road_hold", entryMark: "khan_lead", heading: 0,
           loadout: "khan_boss", helmet: "HelmetNVGKSpike", faction: "GreatKhansFactionNV",
-          hp: 115, guns: 60, stance: "free",
+          hp: 130, guns: 64, stance: "free",
           inventory: [
             { item: "Stimpak", count: 2 },
             { item: "NVHydra", count: 1 },
@@ -758,7 +766,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           ],
           stage: "road_hold", entryMark: "khan_road", heading: 345,
           loadout: "khan_rifle", armor: "ArmorNVGKSoldier", faction: "GreatKhansFactionNV",
-          hp: 105, guns: 56, stance: "free",
+          hp: 115, guns: 60, stance: "free",
           inventory: [
             { item: "Stimpak", count: 1 },
             { item: "Jet", count: 1 },
@@ -773,7 +781,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           bio: "Twitchy Khan flanker spraying a 9mm SMG from the east brush; wired on Jet and laughing.",
           stage: "road_hold", entryMark: "khan_flank_e1", heading: 290,
           loadout: "khan_skirmisher", armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
-          hp: 80, guns: 48, stance: "free",
+          hp: 95, guns: 54, stance: "free",
           inventory: [
             { item: "Jet", count: 2 },
             { item: "Stimpak", count: 1 },
@@ -787,7 +795,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           stage: "road_hold", entryMark: "khan_flank_e2", heading: 255,
           loadout: "khan_skirmisher", weapon: "WeapNVCowboyRepeater", ammo: "Ammo357Magnum", ammoCount: 70,
           armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
-          hp: 80, guns: 50, stance: "free",
+          hp: 95, guns: 54, stance: "free",
           inventory: [
             { item: "Jet", count: 1 },
             { item: "Whiskey", count: 1 },
@@ -800,8 +808,8 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           bio: "Mouthy young Khan initiate pinching the west shoulder with a Caravan Shotgun; loud until bullets fly back.",
           stage: "road_hold", entryMark: "khan_flank_w", heading: 70,
           loadout: "khan_skirmisher", weapon: "WeapNVCaravanShotgun", ammo: "Ammo20Ga", ammoCount: 50,
-          armor: "ArmorNVGKSimple", faction: "GreatKhansFactionNV",
-          hp: 75, guns: 44, stance: "free",
+          armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
+          hp: 90, guns: 50, stance: "free",
           inventory: [
             { item: "Jet", count: 1 },
             { item: "IguanaOnAStick", count: 1 },
@@ -813,8 +821,8 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           charId: "gk_crusher", sign: "yao_guai", aspect: "iron_maul", level: 4,
           bio: "Heavy-shouldered Khan chem-rusher charging straight into the caravan pocket with a machete.",
           stage: "road_hold", entryMark: "khan_rush_1", heading: 20,
-          loadout: "khan_melee", weapon: "WeapNVMachete", faction: "GreatKhansFactionNV",
-          hp: 80, stance: "free",
+          loadout: "khan_melee", weapon: "WeapNVMachete", armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
+          hp: 115, meleeWeapons: 62, stance: "free",
           inventory: [
             { item: "Psycho", count: 1 },
             { item: "Buffout", count: 1 },
@@ -827,8 +835,8 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           charId: "gk_nyx", sign: "cazador", aspect: "knife_dart", level: 3,
           bio: "Reckless Khan blade-runner sprinting through crossfire with a nail board to break the guards' cover.",
           stage: "road_hold", entryMark: "khan_rush_2", heading: 335,
-          loadout: "khan_melee", weapon: "WeapNailBoard", faction: "GreatKhansFactionNV",
-          hp: 70, stance: "free",
+          loadout: "khan_melee", weapon: "WeapNailBoard", armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
+          hp: 95, meleeWeapons: 58, stance: "free",
           inventory: [
             { item: "Jet", count: 2 },
             { item: "Psycho", count: 1 },
@@ -842,7 +850,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           stage: "road_hold", entryMark: "khan_ridge", heading: 120,
           loadout: "khan_rifle", weapon: "WeapNVVarmintRifle", ammo: "Ammo556mm", ammoCount: 65,
           armor: "ArmorNVGKSuit", faction: "GreatKhansFactionNV",
-          hp: 70, guns: 54, stance: "free",
+          hp: 90, guns: 56, stance: "free",
           inventory: [
             { item: "Stimpak", count: 1 },
             { item: "WaterPurified", count: 1 },
@@ -944,7 +952,90 @@ export function formatRun(r: FirefightRun): string {
   if (r.shots.length) {
     lines.push(`  Captured Frames (${r.shots.length}): ${r.shots.map((s) => `${s.tag}@${s.atSec}s (${path.basename(s.file)})`).join(", ")}`);
   }
+  if (r.diagnostics.length) {
+    lines.push(`  Diagnostics: ${r.diagnostics.join(" | ")}`);
+  }
   return lines.join("\n");
+}
+
+/** Automatic self-improvement diagnostics computed after every firefight run. Pure. */
+export function diagnoseRun(r: FirefightRun): string[] {
+  const notes: string[] = [];
+  // 1. Check for overlapping shouts within 1.5 s on the same side
+  const sideByRole = new Map(r.fighters.map((f) => [f.role, f.side]));
+  const spoken = r.beats.filter((b) => !!b.says).sort((a, b) => a.atSec - b.atSec);
+  let overlaps = 0;
+  for (let i = 1; i < spoken.length; i++) {
+    const prev = spoken[i - 1]!;
+    const cur = spoken[i]!;
+    if (sideByRole.get(prev.role) === sideByRole.get(cur.role) && Math.abs(cur.atSec - prev.atSec) < 1.5) overlaps++;
+  }
+  if (overlaps > 0) notes.push(`subtitle overlap risk (${overlaps} same-side shouts <1.5s apart)`);
+
+  // 2. Check for early Pack Brahmin / asset deaths (< 5s)
+  for (const f of r.fighters) {
+    if (f.nonCombatant && !f.alive && f.deathSec !== null && f.deathSec < 5) {
+      notes.push(`asset "${f.label}" died very early (@${f.deathSec}s)`);
+    }
+  }
+
+  // 3. Check for zero-hit combatants who survived >= 10 s
+  const zeroHit = r.fighters.filter(
+    (f) => !f.nonCombatant && f.hitsDealt === 0 && (f.alive || (f.deathSec !== null && f.deathSec >= 10)),
+  );
+  if (zeroHit.length) notes.push(`0-hit combatants (>=10s up): ${zeroHit.map((f) => f.label).join(", ")}`);
+
+  // 4. Duration / straggler check
+  if (!r.immortal && r.elapsedSec !== null) {
+    if (r.elapsedSec < 8) notes.push(`very short live fight (${r.elapsedSec}s)`);
+    else if (r.elapsedSec >= r.durationSec - 1 && r.survivorsA > 0 && r.survivorsB > 0) {
+      notes.push(`hit time cap (${r.elapsedSec}s) with ${r.survivorsA}v${r.survivorsB} still up`);
+    }
+  }
+
+  // 5. Visual capture health
+  if (r.shots.length === 0) notes.push("no screenshots captured (keep FNV window in front during run)");
+  return notes;
+}
+
+/** Write a self-improvement Markdown review report alongside run JSON & screenshots. */
+function writeRunReport(r: FirefightRun, outDir: string) {
+  const md: string[] = [
+    `# ${r.name} (\`${r.id}\`)`,
+    "",
+    `- **Status:** ${r.status} | **Mode:** ${r.immortal ? "Immortal" : `Live Rounds (Winner: ${r.winner ?? "?"})`} | **Elapsed:** ${r.elapsedSec ?? "?"}s`,
+    `- **Score:** Side A (${r.survivorsA} alive, ${r.sideA.dmgTaken} dmg taken, ${r.sideA.hitsDealt} hits dealt) vs Side B (${r.survivorsB} alive, ${r.sideB.dmgTaken} dmg taken, ${r.sideB.hitsDealt} hits dealt) | **Ratio B/A:** ${r.ratioBOverA ?? "inf"}x`,
+    `- **Telemetry:** CoverMap max ${r.maxCoverReserved} (mean ${r.meanCoverReserved}) | FF ${r.friendlyFire} | stray ${r.strayHits} | noise ${r.noiseBursts}`,
+    `- **Diagnostics:** ${r.diagnostics.length ? r.diagnostics.join("; ") : "clean (no warnings)"}`,
+    "",
+    "## Roster",
+    "| Side | Fighter | Sign | Aspect | DT | Status | Dealt | Taken | Dmg | Kills |",
+    "| :--- | :--- | :--- | :--- | ---: | :--- | ---: | ---: | ---: | ---: |",
+  ];
+  for (const f of r.fighters) {
+    const life = f.alive ? `ALIVE ${f.hpEnd}/${f.hpStart}` : `DEAD @${f.deathSec ?? "?"}s${f.killer ? ` by ${f.killer}` : ""}`;
+    md.push(`| ${f.nonCombatant ? `ASSET-${f.side}` : f.side} | ${f.label} | ${f.sign} | ${f.aspect ?? "-"} | ${f.dt ?? "?"} | ${life} | ${f.hitsDealt} | ${f.hitsTaken} | ${f.dmgTaken} | ${f.kills} |`);
+  }
+  if (r.shots.length) {
+    md.push("", "## Captured Frames");
+    for (const s of r.shots) {
+      md.push(`- **${s.tag}** (@${s.atSec}s): \`${path.relative(outDir, s.file).replace(/\\/g, "/")}\``);
+    }
+  }
+  if (r.beats.length) {
+    md.push("", "## Mid-Battle Thoughts & Shouts");
+    for (const b of r.beats) {
+      md.push(`- **@${b.atSec}s ${b.label}** (\`${b.sign}\`, ${b.kind} / ${b.emotion}, stress ${b.stress}, morale ${b.morale}): *${b.thought}*${b.says ? ` — **"${b.says}"**` : ""}`);
+    }
+  }
+  if (r.reflections.length) {
+    md.push("", "## Survivor Journals");
+    for (const ref of r.reflections) {
+      const bonds = ref.relationships.map((x) => `${x.who} ${x.delta >= 0 ? "+" : ""}${x.delta} (${x.reason})`).join("; ");
+      md.push(`### ${ref.label} (\`${ref.sign}\`) — *${ref.mood}*`, `> ${ref.journal}`, ...(bonds ? [`- **Bonds:** ${bonds}`] : []), "");
+    }
+  }
+  fs.writeFileSync(path.join(outDir, `${r.id}-report.md`), md.join("\n") + "\n");
 }
 
 /** Tabulate hits from WorldLog entries since `sinceMs` for a given set of fighter FormIDs. Pure. */
@@ -983,6 +1074,7 @@ export class FirefightManager {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly now: () => number;
   private readonly outDir: string;
+  private readonly poolFile: string;
   private pool: PoolState | null = null;
   private running: FirefightRun | null = null;
   private runs: FirefightRun[] = [];
@@ -993,6 +1085,39 @@ export class FirefightManager {
     this.sleep = deps.sleep ?? defaultSleep;
     this.now = deps.now ?? (() => Date.now());
     this.outDir = path.join(deps.dataDir, "firefights");
+    this.poolFile = path.join(this.outDir, "pool.json");
+    this.loadPoolFromDisk();
+  }
+
+  private loadPoolFromDisk() {
+    try {
+      if (!fs.existsSync(this.poolFile)) return;
+      const raw = JSON.parse(fs.readFileSync(this.poolFile, "utf8"));
+      if (!raw || typeof raw.boot !== "string" || typeof raw.arenaId !== "string") return;
+      this.pool = {
+        boot: raw.boot,
+        arenaId: raw.arenaId,
+        markers: new Map(Object.entries(raw.markers ?? {}) as [string, { id: string; pos: V3 }][]),
+        actors: new Map(Object.entries(raw.actors ?? {}) as [string, { id: string; base: string; loadout: string | null; disabled: boolean }][]),
+      };
+    } catch { /* ignore corrupt/missing pool file */ }
+  }
+
+  private savePoolToDisk() {
+    try {
+      fs.mkdirSync(this.outDir, { recursive: true });
+      if (!this.pool) {
+        if (fs.existsSync(this.poolFile)) fs.unlinkSync(this.poolFile);
+        return;
+      }
+      const payload = {
+        boot: this.pool.boot,
+        arenaId: this.pool.arenaId,
+        markers: Object.fromEntries(this.pool.markers.entries()),
+        actors: Object.fromEntries(this.pool.actors.entries()),
+      };
+      fs.writeFileSync(this.poolFile, JSON.stringify(payload, null, 2));
+    } catch { /* non-fatal */ }
   }
 
   status() {
@@ -1021,7 +1146,10 @@ export class FirefightManager {
 
   private syncBoot() {
     const b = this.d.bootId();
-    if (this.pool && b && this.pool.boot && this.pool.boot !== b) this.pool = null;
+    if (this.pool && b && this.pool.boot && this.pool.boot !== b) {
+      this.pool = null;
+      this.savePoolToDisk();
+    }
   }
 
   private async runCmd(line: string) {
@@ -1033,6 +1161,7 @@ export class FirefightManager {
     this.syncBoot();
     if (this.pool && this.pool.arenaId === arena.id) return this.pool;
     this.pool = { boot: this.d.bootId(), arenaId: arena.id, markers: new Map(), actors: new Map() };
+    this.savePoolToDisk();
     return this.pool;
   }
 
@@ -1049,14 +1178,15 @@ export class FirefightManager {
     await this.sleep(120);
     const entry = { id: norm, pos };
     pool.markers.set(name, entry);
+    this.savePoolToDisk();
     return entry;
   }
 
   private loadoutSig(spec: FighterSpec): string {
     return JSON.stringify([
       spec.loadout, spec.weapon, spec.ammo, spec.armor, spec.helmet, spec.combatStyle,
-      spec.guns, spec.per, spec.agi, spec.end, spec.hp, spec.faction, spec.sign, spec.aspect, spec.level,
-      spec.nonCombatant, spec.inventory,
+      spec.guns, spec.energyWeapons, spec.meleeWeapons, spec.dt, spec.per, spec.agi, spec.end, spec.hp, spec.faction,
+      spec.sign, spec.aspect, spec.level, spec.nonCombatant, spec.inventory,
     ]);
   }
 
@@ -1095,6 +1225,7 @@ export class FirefightManager {
     await this.runCmd(`${norm}.SetAV Aggression 0`).catch(() => {});
     await this.runCmd(`${norm}.StopCombat`).catch(() => {});
     pool.actors.set(key, { id: norm, base: spec.base, loadout: null, disabled: false });
+    this.savePoolToDisk();
     await this.sleep(250);
     return { id: norm, fresh: true, loadoutChanged: true };
   }
@@ -1136,6 +1267,9 @@ export class FirefightManager {
       }
     }
     if (guns !== undefined) await this.runCmd(`${ref}.ForceAV Guns ${guns}`);
+    if (spec.energyWeapons !== undefined) await this.runCmd(`${ref}.ForceAV EnergyWeapons ${spec.energyWeapons}`);
+    if (spec.meleeWeapons !== undefined) await this.runCmd(`${ref}.ForceAV MeleeWeapons ${spec.meleeWeapons}`);
+    if (spec.dt !== undefined) await this.runCmd(`${ref}.ForceAV DamageThreshold ${spec.dt}`);
     if (spec.faction) {
       await this.runCmd(`${ref}.RemoveFromAllFactions`);
       await this.runCmd(`${ref}.AddToFaction ${spec.faction} 1`);
@@ -1157,7 +1291,10 @@ export class FirefightManager {
       if (inv.item && inv.count > 0) await this.runCmd(`${ref}.AddItem ${inv.item} ${inv.count} 1`);
     }
     const entry = pool.actors.get(`${spec.role}:${spec.base}`);
-    if (entry) entry.loadout = this.loadoutSig(spec);
+    if (entry) {
+      entry.loadout = this.loadoutSig(spec);
+      this.savePoolToDisk();
+    }
     await this.sleep(80);
   }
 
@@ -1191,6 +1328,7 @@ export class FirefightManager {
       await this.runCmd(`${m.id}.Disable`).catch(() => {});
       parkedMarkers++;
     }
+    this.savePoolToDisk();
     return { parkedActors, parkedMarkers };
   }
 
@@ -1232,6 +1370,7 @@ export class FirefightManager {
       beats: [],
       reflections: [],
       shots: [],
+      diagnostics: [],
       fighters: [],
     };
     const sideAName = sc.sideAName ?? "Side A";
@@ -1255,18 +1394,30 @@ export class FirefightManager {
 
     try {
       await this.runCmd("player.SetGhost 1");
+      if (sc.gameHour !== undefined) {
+        await this.runCmd(`Set GameHour to ${sc.gameHour}`).catch(() => {});
+      }
       const pool = await this.ensurePool(arena);
 
-      // 1. Ensure needed staging & tactical markers (reused, zero GetPointInNavMesh)
+      // 1. Ensure ONLY needed XMarkers (in_place free-stance reuses 1 single anchor marker to cut PlaceAtMe churn!)
+      const inPlace = sc.staging === "in_place";
       const stageMarks = new Map<string, { id: string; pos: V3 }>();
       const entryMarks = new Map<string, { id: string; pos: V3 }>();
+      const spawnAnchor = inPlace ? await this.ensureMarker(pool, "anchor:in_place", arena.center) : null;
       for (const f of sc.fighters) {
-        const sp = arena.stage[f.stage];
-        if (!sp) throw new Error(`unknown stage "${f.stage}" in ${arena.id}`);
-        if (!stageMarks.has(f.stage)) stageMarks.set(f.stage, await this.ensureMarker(pool, `stage:${f.stage}`, sp));
         const ep = arena.marks[f.entryMark];
         if (!ep) throw new Error(`unknown entryMark "${f.entryMark}" in ${arena.id}`);
-        if (!entryMarks.has(f.entryMark)) entryMarks.set(f.entryMark, await this.ensureMarker(pool, `mark:${f.entryMark}`, ep));
+        if (!inPlace) {
+          const sp = arena.stage[f.stage];
+          if (!sp) throw new Error(`unknown stage "${f.stage}" in ${arena.id}`);
+          if (!stageMarks.has(f.stage)) stageMarks.set(f.stage, await this.ensureMarker(pool, `stage:${f.stage}`, sp));
+          if (!entryMarks.has(f.entryMark)) entryMarks.set(f.entryMark, await this.ensureMarker(pool, `mark:${f.entryMark}`, ep));
+        } else if (f.stance === "guard") {
+          if (!entryMarks.has(f.entryMark)) entryMarks.set(f.entryMark, await this.ensureMarker(pool, `mark:${f.entryMark}`, ep));
+        } else {
+          // Pure coordinate entry — zero extra XMarker needed for free-stance in_place actors!
+          entryMarks.set(f.entryMark, { id: spawnAnchor!.id, pos: ep });
+        }
       }
       for (const ph of sc.phases) {
         if (ph.moveToMark && !entryMarks.has(ph.moveToMark)) {
@@ -1276,14 +1427,19 @@ export class FirefightManager {
         }
       }
 
-      // 2. Spawn or reuse pooled actors (at entryMark when staging === "in_place", else off-camera stage mark)
-      const inPlace = sc.staging === "in_place";
+      // 2. Spawn or reuse pooled actors (persisted in pool.json across Tower restarts!)
       const byRole = new Map<string, { spec: FighterSpec; ref: string; needsLoadout: boolean }>();
       let anyFresh = false;
       for (const f of sc.fighters) {
-        const spawnMk = inPlace ? entryMarks.get(f.entryMark)! : stageMarks.get(f.stage)!;
+        const spawnMk = inPlace ? spawnAnchor! : stageMarks.get(f.stage)!;
         const { id: ref, fresh, loadoutChanged } = await this.ensureActor(pool, f, spawnMk);
-        if (fresh) anyFresh = true;
+        if (fresh) {
+          anyFresh = true;
+          if (inPlace) {
+            const ep = entryMarks.get(f.entryMark)!.pos;
+            await evalNum(this.d.game, `${refExpr(ref)}.SetPosEx ${ep[0].toFixed(1)} ${ep[1].toFixed(1)} ${ep[2].toFixed(1)}`).catch(() => {});
+          }
+        }
         byRole.set(f.role, { spec: f, ref, needsLoadout: fresh || loadoutChanged });
       }
       // Disable any leftover pooled actors not participating in this scenario
@@ -1555,6 +1711,8 @@ export class FirefightManager {
       let capturedFirstBlood = false;
       let capturedMid = false;
       let capturedLate = false;
+      const lastShoutMsBySide: Record<"A" | "B", number> = { A: -Infinity, B: -Infinity };
+      let lastGlobalShoutMs = -Infinity;
 
       const triggerBeat = (
         ref: string,
@@ -1568,6 +1726,7 @@ export class FirefightManager {
           ...personaLines({ sign: tr.sign.id, bio: tr.spec.bio, voice: tr.spec.voice }),
           ...(bld ? [buildPersonaLine(bld)] : []),
         ];
+        const secrets = this.d.charMem?.secrets(tr.charId) ?? tr.spec.privateMemory ?? [];
         const memories = this.d.charMem?.recallLines(tr.charId, 4) ?? [];
         const input: CombatBeatInput = {
           name: tr.spec.label,
@@ -1576,6 +1735,7 @@ export class FirefightManager {
           affectSummary: beat.affect.summary,
           eventText: beat.eventText,
           situation,
+          secrets,
           memories,
         };
         tr.inFlightBeat = true;
@@ -1603,8 +1763,19 @@ export class FirefightManager {
               tags: ["battle", run.id, beat.kind, beat.affect.emotion],
               at: this.now(),
             });
-            if (res.says && this.d.lines && tr.alive && !fightEnded) {
-              await this.d.lines.show(ref, res.says, 4000).catch(() => {});
+            // Subtitle Director: enforce clean on-screen spacing so amber HUD subtitles never pile up!
+            const showNow = this.now();
+            const canShowHud =
+              !!res.says &&
+              !!this.d.lines &&
+              tr.alive &&
+              !fightEnded &&
+              showNow - lastShoutMsBySide[tr.spec.side] >= 2800 &&
+              showNow - lastGlobalShoutMs >= 1400;
+            if (canShowHud) {
+              lastShoutMsBySide[tr.spec.side] = showNow;
+              lastGlobalShoutMs = showNow;
+              await this.d.lines!.show(ref, res.says!, 3600).catch(() => {});
             }
             this.d.onEvent?.({ ev: "firefight.beat", id, ...entry });
           } catch {
@@ -1737,15 +1908,20 @@ export class FirefightManager {
         const aliveA = [...track.values()].filter((t) => t.spec.side === "A" && !t.spec.nonCombatant && t.alive).length;
         const aliveB = [...track.values()].filter((t) => t.spec.side === "B" && !t.spec.nonCombatant && t.alive).length;
 
-        // Evaluate non-blocking mid-battle beats (capped <= 2 per fighter, async so telemetry loop never stalls)
+        // Evaluate non-blocking mid-battle beats (capped <= 2 per fighter; shared squad events capped at 1 speaker per side!)
         if (experienceOn && (this.d.beatFn || this.d.mindConfig)) {
           const liveHits = tabulateHits(this.d.world?.entries ?? [], tFight, activeIds, sideByRef);
           const deadAssetsBySide = {
             A: [...track.values()].filter((t) => t.spec.side === "A" && t.spec.nonCombatant && !t.alive).length,
             B: [...track.values()].filter((t) => t.spec.side === "B" && t.spec.nonCombatant && !t.alive).length,
           };
-          for (const [ref, tr] of track.entries()) {
-            if (!tr.alive || tr.spec.nonCombatant || tr.inFlightBeat) continue;
+          const sharedClaimed = new Set<string>(); // `${side}:${kind}` so 1 speaker per side reacts to shared squad events
+          // Rotate speaker preference by fewest beats fired so different squadmates share the mic naturally
+          const candidates = [...track.entries()]
+            .filter(([, tr]) => tr.alive && !tr.spec.nonCombatant && !tr.inFlightBeat)
+            .sort(([, a], [, b]) => a.beatTracker.beatsFired - b.beatTracker.beatsFired);
+
+          for (const [ref, tr] of candidates) {
             const alliesAlive = tr.spec.side === "A" ? aliveA : aliveB;
             const alliesTotal = tr.spec.side === "A" ? totalA : totalB;
             const enemiesAlive = tr.spec.side === "A" ? aliveB : aliveA;
@@ -1778,6 +1954,24 @@ export class FirefightManager {
               immortal,
             });
             if (beat) {
+              const isShared = beat.kind === "squadmate_kia" || beat.kind === "brahmin_hit" || beat.kind === "brahmin_kia";
+              const claimKey = `${tr.spec.side}:${beat.kind}`;
+              if (isShared) {
+                if (sharedClaimed.has(claimKey)) {
+                  // Another squadmate already took the mic for this shared event — refund this fighter's beat slot
+                  tr.beatTracker.beatsFired = Math.max(0, tr.beatTracker.beatsFired - 1);
+                  continue;
+                }
+                sharedClaimed.add(claimKey);
+                // Advance watermarks on squadmates so they don't echo the same shared event on the next tick
+                const deadNow = Math.max(0, alliesTotal - alliesAlive);
+                for (const [, mate] of track.entries()) {
+                  if (mate.spec.side !== tr.spec.side || mate === tr) continue;
+                  if (beat.kind === "squadmate_kia") mate.beatTracker.lastAlliesDead = Math.max(mate.beatTracker.lastAlliesDead, deadNow);
+                  if (beat.kind === "brahmin_hit") mate.beatTracker.warnedAssetHit = true;
+                  if (beat.kind === "brahmin_kia") mate.beatTracker.lastAssetsDead = Math.max(mate.beatTracker.lastAssetsDead, deadAssetsBySide[tr.spec.side]);
+                }
+              }
               const allyNames = [...track.values()].filter((x) => x.spec.side === tr.spec.side && !x.spec.nonCombatant && x.alive && x !== tr).map((x) => x.spec.label);
               const foeNames = [...track.values()].filter((x) => x.spec.side !== tr.spec.side && !x.spec.nonCombatant && x.alive).map((x) => x.spec.label);
               const sit = `${arena.name}. Allies still up: ${allyNames.length ? allyNames.join(", ") : "none"}. Hostiles still up: ${foeNames.length ? foeNames.join(", ") : "none"}.`;
@@ -1891,6 +2085,8 @@ export class FirefightManager {
           const mySide = f.side === "A" ? sideAName : sideBName;
           const enemySide = f.side === "A" ? sideBName : sideAName;
           const persona = this.d.charMem?.personaBlock(f.charId) ?? personaLines({ sign: f.sign });
+          const specRef = byRole.get(f.role)?.spec;
+          const secrets = this.d.charMem?.secrets(f.charId) ?? specRef?.privateMemory ?? [];
           const longTerm = this.d.charMem?.recallLines(f.charId, 6) ?? [];
           const myBeats = run.beats
             .filter((b) => b.charId === f.charId)
@@ -1903,6 +2099,7 @@ export class FirefightManager {
             allies: f.side === "A" ? sideARoster : sideBRoster,
             enemies: f.side === "A" ? sideBRoster : sideARoster,
             persona,
+            secrets,
             longTerm,
             battleName: sc.name,
             outcome,
@@ -1943,11 +2140,13 @@ export class FirefightManager {
 
       run.status = "done";
       run.endedAt = this.now();
+      run.diagnostics = diagnoseRun(run);
 
-      // Persist structured run log (git-ignored tower/data/firefights/)
+      // Persist structured run JSON + Markdown self-improvement report (git-ignored tower/data/firefights/)
       fs.mkdirSync(this.outDir, { recursive: true });
       fs.writeFileSync(path.join(this.outDir, `${run.id}.json`), JSON.stringify(run, null, 2));
-      this.d.onEvent?.({ ev: "firefight.done", id, name: sc.name, ratio: run.ratioBOverA, maxCov });
+      writeRunReport(run, this.outDir);
+      this.d.onEvent?.({ ev: "firefight.done", id, name: sc.name, ratio: run.ratioBOverA, maxCov, diagnostics: run.diagnostics });
 
       if (opts.parkAfter !== false) await this.park();
       return run;

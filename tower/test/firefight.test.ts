@@ -405,12 +405,16 @@ test("caravan_ambush stages 4 guards + 2 Pack Brahmin vs 8 Khans in place with l
       },
     } as any;
 
+    const reflectedInputs: any[] = [];
     const mgr = new FirefightManager({
       game,
       lines: linesMock,
       charMem,
       beatFn: async (input) => ({ model: "test", thought: `${input.name}: ${input.eventText}`, says: "Watch the brahmin!", ms: 5 }),
-      reflectFn: async (input) => ({ model: "test", journal: `${input.name} reflects on Highway 93.`, mood: "suspicious", relationships: [], ms: 5 }),
+      reflectFn: async (input) => {
+        reflectedInputs.push(input);
+        return { model: "test", journal: `${input.name} reflects on Highway 93.`, mood: "suspicious", relationships: [], ms: 5 };
+      },
       dataDir: tmp,
       bootId: () => "boot-hwy93",
       sleep,
@@ -425,6 +429,10 @@ test("caravan_ambush stages 4 guards + 2 Pack Brahmin vs 8 Khans in place with l
     assert.equal(run.fighters.length, 14);
     assert.equal(run.reflections.length, 4, "only the 4 human guards write survivor journals, not the Pack Brahmin");
 
+    // Golden-hour lighting, Brahmin pack barding (DT 4), and Toby's EnergyWeapons skill applied cleanly
+    assert.ok(ran.includes("Set GameHour to 16.5"), "sets golden-hour lighting");
+    assert.ok(ran.some((l) => l.includes(".ForceAV DamageThreshold 4")), "applies Pack Brahmin barding DT");
+    assert.ok(ran.some((l) => l.includes(".ForceAV EnergyWeapons 58")), "applies Toby EnergyWeapons skill");
     // In-place staging NEVER applies the off-camera run-in patrol package
     assert.ok(!ran.some((l) => l.includes("AddScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun")), "in_place staging skips run-in");
     // Opening exchange fired before combat
@@ -437,12 +445,35 @@ test("caravan_ambush stages 4 guards + 2 Pack Brahmin vs 8 Khans in place with l
     const bessieRef = spawned[4]!.id;
     assert.ok(!ran.some((l) => l.startsWith(`${bessieRef}.SetAV Aggression 2`)), "Pack Brahmin stays non-aggressive");
     assert.ok(!ran.some((l) => l.startsWith(`${bessieRef}.StartCombat `)), "Pack Brahmin never starts combat");
-    // Brahmin hit triggered a guard beat
-    assert.ok(run.beats.some((b) => b.kind === "brahmin_hit"), "guards react when Pack Brahmin is hit");
-    // Asymmetric private memories seeded cleanly into SQLite
-    assert.ok(charMem.recallLines("cc_mina", 12).some((l) => l.includes("Freeside bookie")));
-    assert.ok(charMem.recallLines("gk_vex", 12).some((l) => l.includes("pocket Geiger counter")));
+    // Shared-event beat dedup: at most 1 Caravan Guard fires brahmin_hit (zero 4-way subtitle pile-up!)
+    const brahminBeats = run.beats.filter((b) => b.kind === "brahmin_hit");
+    assert.equal(brahminBeats.length, 1, "exactly 1 guard takes the mic for shared brahmin_hit");
+    // Pinned secrets fed directly into reflectBattle for the Accuser's Dilemma
+    const minaRefl = reflectedInputs.find((x) => x.name === "Mina Reyes");
+    assert.ok(minaRefl?.secrets?.some((s: string) => s.includes("Freeside bookie")), "pinned secrets passed into reflectBattle");
+    assert.ok(Array.isArray(run.diagnostics), "diagnostics generated");
+    assert.ok(fs.existsSync(path.join(tmp, "firefights", `${run.id}-report.md`)), "Markdown self-improvement report written");
     assert.ok(formatRun(run).includes("[ASSET-A] Bessie (Freight)"));
+
+    // Stability invariant: in_place free-stance uses only 1 anchor XMarker (not 15), and pool.json survives Tower restart with 0 new spawns!
+    assert.equal(mgr.status().pool?.markers, 1, "in_place free-stance allocates only 1 XMarker");
+    assert.ok(fs.existsSync(path.join(tmp, "firefights", "pool.json")), "pool persisted to disk");
+    const spawnsAfterFirst = spawned.length;
+    const mgrRestarted = new FirefightManager({
+      game,
+      lines: linesMock,
+      charMem,
+      dataDir: tmp,
+      bootId: () => "boot-hwy93",
+      sleep,
+      now: () => clock,
+    });
+    assert.equal(mgrRestarted.status().pool?.actors.length, 14, "restarted Tower restores all 14 pooled actors from pool.json");
+    combatStarted = false;
+    combatTick = 0;
+    for (const s of spawned) { s.hp = 120; s.dead = false; s.killer = null; }
+    await mgrRestarted.run({ preset: "caravan_ambush", durationSec: 5, parkAfter: true, experience: false });
+    assert.equal(spawned.length, spawnsAfterFirst, "0 new actors spawned after Tower restart on the same game boot");
   } finally {
     charMem.close();
     fs.rmSync(tmp, { recursive: true, force: true });

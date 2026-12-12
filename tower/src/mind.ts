@@ -208,6 +208,7 @@ export interface CombatBeatInput {
   affectSummary: string;
   eventText: string;
   situation: string;
+  secrets?: string[];
   memories?: string[];
 }
 
@@ -236,6 +237,7 @@ export async function reactCombatBeat(
     ...input.persona,
     `Right now you feel: ${input.affectSummary}.`,
     `Battlefield: ${input.situation}`,
+    input.secrets?.length ? `Private tensions you already carry:\n${input.secrets.slice(0, 3).map((l) => "  " + l).join("\n")}` : null,
     input.memories?.length ? `What you carry from before:\n${input.memories.slice(-4).map((l) => "  " + l).join("\n")}` : null,
     `Just happened: ${input.eventText}`,
   ].filter(Boolean).join("\n");
@@ -257,6 +259,7 @@ export interface BattleReflectionInput {
   allies?: string[];
   enemies?: string[];
   persona: string[];
+  secrets?: string[];
   longTerm: string[];
   battleName: string;
   outcome: string;
@@ -280,10 +283,12 @@ const REFLECT_SYSTEM = [
   "Never quote raw HP numbers, damage counts, or game stats — translate injuries into plain physical reality (grazed, bleeding, aching, lucky to walk away).",
   "Let your Wasteland Sign's temperament and voice shape HOW you interpret the fight (a Gecko is relieved to be breathing;",
   "a Bighorner grieves lost squadmates; a Radscorpion nurses a bitter grudge; a Deathclaw respects or scorns prey).",
-  "Answer in JSON only: {\"journal\": \"2 to 3 vivid first-person sentences about what happened and how it felt\",",
+  "If anything shouted during the ambush or in your private suspicions creates a moral dilemma or tension with a crewmate",
+  "(for example, someone who fought bravely beside you yet may be linked to a leak or secret), grapple with that honestly alongside the outcome.",
+  "Answer in JSON only: {\"journal\": \"2 to 4 vivid first-person sentences about what happened, how it felt, and any lingering suspicion or bond\",",
   "\"mood\": \"short 2 to 6 word carry-over mood\",",
   "\"relationships\": [{\"who\": \"exact participant name from the roster\", \"delta\": -30 to +30 integer, \"reason\": \"short reason\"}]}.",
-  "Use positive delta for respect, loyalty, gratitude, or fond grief; negative delta ONLY for anger, grudge, betrayal, or hatred.",
+  "Use positive delta for respect, loyalty, gratitude, or fond grief; negative delta ONLY for anger, grudge, suspicion, betrayal, or hatred.",
   "Include 1 to 3 relationship shifts (for surviving allies, fallen squadmates, or foes you fought/dropped), ONLY using exact names from the participant roster.",
 ].join(" ");
 
@@ -297,6 +302,7 @@ export async function reflectBattle(
     input.allies?.length ? `Your side (${input.side}): ${input.allies.join(", ")}` : null,
     input.enemies?.length ? `Opposing side (${input.enemySide ?? "enemies"}): ${input.enemies.join(", ")}` : null,
     ...input.persona,
+    input.secrets?.length ? `What you privately know or suspect:\n${input.secrets.map((l) => "  " + l).join("\n")}` : null,
     input.longTerm.length ? `Your past memories & grudges:\n${input.longTerm.slice(-6).map((l) => "  " + l).join("\n")}` : null,
     `Fight: ${input.battleName} — ${input.outcome}`,
     `Your own fight: ${input.personalSummary}`,
