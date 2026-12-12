@@ -337,7 +337,7 @@ test("FirefightManager wires Wasteland Zodiac, mid-battle beats, KIA deaths, and
   }
 });
 
-test("caravan_ambush stages 4 guards + 2 Pack Brahmin vs 8 Khans in place with lore inventories, intrigue secrets, and brahmin_hit beats", async () => {
+test("caravan_ambush stages off-camera East road march, staggered Khan intercept, neutral-asset Aggression 1, lore inventories, and brahmin_hit beats", async () => {
   const { CharacterMemory } = await import("../src/memory-db.ts");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nvs-ff-caravan-"));
   const charMem = new CharacterMemory(":memory:");
@@ -433,17 +433,26 @@ test("caravan_ambush stages 4 guards + 2 Pack Brahmin vs 8 Khans in place with l
     assert.ok(ran.includes("Set GameHour to 16.5"), "sets golden-hour lighting");
     assert.ok(ran.some((l) => l.includes(".ForceAV DamageThreshold 4")), "applies Pack Brahmin barding DT");
     assert.ok(ran.some((l) => l.includes(".ForceAV EnergyWeapons 58")), "applies Toby EnergyWeapons skill");
-    // In-place staging NEVER applies the off-camera run-in patrol package
-    assert.ok(!ran.some((l) => l.includes("AddScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun")), "in_place staging skips run-in");
-    // Opening exchange fired before combat
+    // Off-camera approach: Caravan walks calmly (DefaultTravelToLinkedPackage64), Khans hold restrained then sprint intercept!
+    const carlaRef = spawned[0]!.id;
+    const vexRef = spawned[6]!.id;
+    assert.ok(ran.includes(`${carlaRef}.AddScriptPackage DefaultTravelToLinkedPackage64`), "Caravan walks in along the East road");
+    assert.ok(ran.includes(`${vexRef}.SetRestrained 1`), "Khans hold off-camera until staggered intercept cue");
+    assert.ok(ran.includes(`${vexRef}.AddScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`), "Khans sprint in on intercepting angle");
+    // Mutual mission valuation: explicit SetEnemy + Aggression 1 (Enemies-only) so neither side deliberately targets neutral brahmin
+    assert.ok(ran.includes("SetEnemy CrimsonCaravanFactionNV GreatKhansFactionNV"), "marks combatant factions mutual enemies");
+    assert.ok(ran.includes(`${vexRef}.SetAV Aggression 1`), "combatants use Aggression 1 to avoid targeting neutral Pack Brahmin");
+    assert.ok(!ran.includes(`${vexRef}.SetAV Aggression 2`), "combatants do not use Aggression 2 when respectNeutralAssets is true");
+    // Opening exchange fired during approach + arrival
+    assert.ok(shownLines.some((l) => l.text.includes("Bessie's straps are holding")));
     assert.ok(shownLines.some((l) => l.text.includes("Stealth Boys")));
     // Lore-accurate inventories applied (Bessie's Stealth Boys, Mina's RadAway, Khans' Jet/Psycho)
     assert.ok(ran.some((l) => l.includes(".AddItem StealthBoy 2 1")));
     assert.ok(ran.some((l) => l.includes(".AddItem RadAway 4 1")));
     assert.ok(ran.some((l) => l.includes(".AddItem Psycho 1 1")));
-    // Pack Brahmin (spawned[4], spawned[5]) never given Aggression 2 or StartCombat
+    // Pack Brahmin (spawned[4], spawned[5]) never given Aggression 1/2 or StartCombat
     const bessieRef = spawned[4]!.id;
-    assert.ok(!ran.some((l) => l.startsWith(`${bessieRef}.SetAV Aggression 2`)), "Pack Brahmin stays non-aggressive");
+    assert.ok(!ran.some((l) => l.startsWith(`${bessieRef}.SetAV Aggression 1`) || l.startsWith(`${bessieRef}.SetAV Aggression 2`)), "Pack Brahmin stays non-aggressive");
     assert.ok(!ran.some((l) => l.startsWith(`${bessieRef}.StartCombat `)), "Pack Brahmin never starts combat");
     // Shared-event beat dedup: at most 1 Caravan Guard fires brahmin_hit (zero 4-way subtitle pile-up!)
     const brahminBeats = run.beats.filter((b) => b.kind === "brahmin_hit");
@@ -455,10 +464,11 @@ test("caravan_ambush stages 4 guards + 2 Pack Brahmin vs 8 Khans in place with l
     assert.ok(fs.existsSync(path.join(tmp, "firefights", `${run.id}-report.md`)), "Markdown self-improvement report written");
     assert.ok(formatRun(run).includes("[ASSET-A] Bessie (Freight)"));
 
-    // Stability invariant: in_place free-stance uses only 1 anchor XMarker (not 15), and pool.json survives Tower restart with 0 new spawns!
-    assert.equal(mgr.status().pool?.markers, 1, "in_place free-stance allocates only 1 XMarker");
+    // Stability invariant: 1 shared off-camera stage anchor + 14 entry marks = 15 markers, and pool.json survives Tower restart with 0 new spawns!
+    assert.equal(mgr.status().pool?.markers, 15, "uses 1 shared stage anchor + 14 entry marks (not 28)");
     assert.ok(fs.existsSync(path.join(tmp, "firefights", "pool.json")), "pool persisted to disk");
     const spawnsAfterFirst = spawned.length;
+    const ranBeforeRestart = ran.length;
     const mgrRestarted = new FirefightManager({
       game,
       lines: linesMock,
@@ -474,6 +484,8 @@ test("caravan_ambush stages 4 guards + 2 Pack Brahmin vs 8 Khans in place with l
     for (const s of spawned) { s.hp = 120; s.dead = false; s.killer = null; }
     await mgrRestarted.run({ preset: "caravan_ambush", durationSec: 5, parkAfter: true, experience: false });
     assert.equal(spawned.length, spawnsAfterFirst, "0 new actors spawned after Tower restart on the same game boot");
+    // Re-asserted Pack Brahmin DT even on pool reuse (when loadout didn't change)
+    assert.ok(ran.slice(ranBeforeRestart).includes(`${bessieRef}.ForceAV DamageThreshold 4`), "re-asserts Pack Brahmin DT on reuse");
   } finally {
     charMem.close();
     fs.rmSync(tmp, { recursive: true, force: true });

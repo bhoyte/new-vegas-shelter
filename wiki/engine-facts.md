@@ -609,3 +609,14 @@ Through the xNVSE 6.4.9 plugin API only (no offsets): see [`spikes/S-01-stage-br
   1. **Disk-persisted pool (`tower/data/firefights/pool.json`):** keyed by `bootId` + `arenaId`, restored on startup so restarting Tower mid-session spawns **0 duplicate actors and 0 duplicate markers** on the same FNV boot (and clears automatically when `bootId` changes on game restart).
   2. **Single-anchor `in_place` spawning:** free-stance `in_place` scenarios reuse **1 single `XMarker`** instead of 15 (`SetPosEx` straight to each actor's mark), cutting initial `PlaceAtMe` churn nearly in half (29 -> 15).
   3. **Bookmark-save rule still applies:** make a clean Highway 93 bookmark save (`cell 9, 6`) so sessions start at 25 loaded cells instead of 36 after a far `player_goto`.
+
+## 2026-12-12: Pack Brahmin movement speeds & Neutral Mission Assets (`SetEnemy` + `Aggression 1`)
+- **`CrBrahminPackA` (`0x3C` `ACRE`) movement probe on Highway 93 (`boot 6d3af4a8`):**
+  - `DefaultTravelToLinkedPackage64`: walks calmly along the asphalt road at **`~58 u/s`** (`57–61 u/s`), staying centered on the navmesh road.
+  - `DefaultPatrolDuringCombatWeaponDrawnRun`: gallops at **`~172–239 u/s`**.
+- **Neutral mission assets (`SetEnemy` + `SetAV Aggression 1` vs `Aggression 2`, live-proved in `ff-1-n0wt`):**
+  - `GetFactionReaction GreatKhansFactionNV CrimsonCaravanAnimalFaction` = `0` (Neutral) and `CrimsonCaravanFactionNV -> CrimsonCaravanAnimalFaction` = `0` (Neutral).
+  - Under `SetAV Aggression 2` (Very Aggressive), hostile combatants attack **both enemies and neutrals on sight**, causing Great Khans to deliberately execute neutral Pack Brahmin (`15` hits / `304.1` dmg in `ff-1-awyx`).
+  - Switching to explicit `SetEnemy <facA> <facB>` + **`SetAV Aggression 1`** (Aggressive = **enemies only**, never targets Neutrals/Friends) with `nonCombatant` assets at `Aggression 0` / `Confidence 1` eliminated deliberate targeting (`0` hits, `280/280` HP on both Bessie and Dusty in `ff-1-n0wt`) while preserving full physical projectile collision for imperfect stray crossfire.
+  - Note: per-actor `FighterSpec.aggression` allows selectively giving an individual reckless/chem-crazed NPC `Aggression 2` if desired.
+- **Zero-flash pooled off-camera enable (`ensureActor`):** calling `SetPosEx <offCameraStage>` *before* `.Enable` (and again after) prevents disabled pooled actors from flashing on camera for 1 frame before moving to their off-camera staging mark.

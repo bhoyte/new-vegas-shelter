@@ -75,6 +75,12 @@ export interface FighterSpec {
   stance?: "guard" | "free";
   /** Optional FNV faction EditorID to align squads (e.g. "NCRFaction", "PowderGangerFaction"). */
   faction?: string;
+  /** Optional combat Aggression level (0=Unaggressive, 1=Aggressive/Enemies-only, 2=Very Aggressive/Enemies+Neutrals). */
+  aggression?: number;
+  /** Approach package during off-camera walk-in: "walk" (DefaultTravelToLinkedPackage64, ~97 u/s) or "run" (DefaultPatrolDuringCombatWeaponDrawnRun, ~280 u/s). */
+  approachPkg?: "walk" | "run";
+  /** Optional delay (seconds) before releasing this actor from its off-camera stage point during approach (e.g. staggered ambush intercept). */
+  approachDelaySec?: number;
   hp?: number;
   /** Optional canonical per-fighter overrides (stat spread & gear variety). */
   guns?: number;
@@ -126,6 +132,8 @@ export interface OpeningBeat {
   role: string;
   text: string;
   secs?: number;
+  /** When true (during run_in staging), fires at `atSec` seconds into the off-camera approach instead of after arrival. */
+  duringApproach?: boolean;
 }
 
 export interface FirefightScenario {
@@ -136,8 +144,11 @@ export interface FirefightScenario {
   durationSec: number;
   approachMaxSec?: number;
   /** "in_place" stages everyone directly at their entryMark (transition handled in post; zero pop-in or forced run-in).
-   *  "run_in" (default for legacy A/B presets) jogs actors from off-camera stage marks to entryMark. */
+   *  "run_in" (default for legacy A/B presets) moves actors from off-camera stage marks to entryMark. */
   staging?: "run_in" | "in_place";
+  /** When true, marks opposing combatant factions as mutual SetEnemy and uses Aggression 1 (Enemies-only) so neither side
+   *  deliberately targets neutral mission assets (e.g. Pack Brahmin), while stray crossfire can still clip or kill them. */
+  respectNeutralAssets?: boolean;
   /** Optional in-game hour (0..24, e.g. 16.5 for golden hour) set right before staging. */
   gameHour?: number;
   immortal?: boolean;
@@ -282,25 +293,42 @@ export const ARENAS: Record<string, ArenaDef> = {
     center: [38912, 26624, 5078],
     fov: 38,
     stage: {
-      road_hold: [38912, 26624, 5078],
+      // Caravan off-camera staging on the East / viewer-side asphalt road (all verified |nx|>1.12 & nav_path reachable!)
+      car_stg_bessie: [39790, 27200, 5106],
+      car_stg_dusty: [39960, 27310, 5104],
+      car_stg_point: [39920, 27200, 5104],
+      car_stg_carla: [40060, 27380, 5103],
+      car_stg_mina: [40120, 27250, 5083],
+      car_stg_toby: [40240, 27450, 5099],
+      // Great Khans off-camera intercept staging: pushed strictly past top & right frame margins (all 8/8 nav_path verified!)
+      khan_stg_lead: [39120, 25280, 5187],
+      khan_stg_road: [39380, 25320, 5178],
+      khan_stg_rush1: [38840, 25260, 5158],
+      khan_stg_rush2: [39520, 25420, 5185],
+      khan_stg_e1: [39820, 25460, 5205],
+      khan_stg_w1: [37420, 26080, 5143],
+      khan_stg_w2: [37460, 26340, 5098],
+      khan_stg_ridge: [37500, 25660, 5166],
+      // Legacy single-point key retained for custom in_place scenarios
+      road_hold: [39790, 27200, 5106],
     },
     marks: {
-      // Caravan column in the road pocket on WastelandRoadJogWaveRight01 (exact ground+6, NavMesh-verified, 243u brahmin separation)
-      car_boss: [38890, 26740, 5080],
-      car_point: [39045, 26545, 5083],
-      car_flank: [38700, 26675, 5086],
-      car_qm: [38910, 26845, 5084],
-      brahmin_freight: [38790, 26570, 5087],
-      brahmin_water: [38995, 26700, 5081],
-      // 8 Great Khans in a rocky ambush horseshoe (+35-48u elevated south rocks + E/W/N flank boulders)
+      // Caravan column arriving onto the road pocket on WastelandRoadJogWaveRight01 (NavMesh-verified, ~250u brahmin spacing)
+      car_point: [38760, 26630, 5095],
+      brahmin_freight: [38940, 26690, 5095],
+      car_boss: [38950, 26810, 5102],
+      car_flank: [38870, 26560, 5078],
+      brahmin_water: [39160, 26810, 5101],
+      car_qm: [39280, 26900, 5104],
+      // 8 Great Khans closing an intercepting horseshoe (South pylon flank + West-SW roadblock cutting off the caravan)
       khan_lead: [38960, 25920, 5128],
       khan_road: [39180, 25980, 5128],
       khan_flank_e1: [39480, 26420, 5096],
-      khan_flank_e2: [39520, 26820, 5080],
-      khan_flank_w: [38360, 26420, 5082],
+      khan_flank_e2: [38480, 26560, 5093],
+      khan_flank_w: [38360, 26420, 5083],
       khan_rush_1: [38680, 26140, 5113],
-      khan_rush_2: [39220, 26200, 5115],
-      khan_ridge: [38580, 27420, 5064],
+      khan_rush_2: [39220, 26200, 5113],
+      khan_ridge: [38320, 26080, 5137],
     },
   },
 };
@@ -614,16 +642,18 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
       arena: "highway_93",
       sideAName: "Crimson Caravan",
       sideBName: "Great Khans",
-      staging: "in_place",
+      staging: "run_in",
+      approachMaxSec: 13.5,
+      respectNeutralAssets: true,
       gameHour: 16.5,
       durationSec: Math.max(durationSec, 75),
       immortal: false,
       openingExchange: [
-        { atSec: 0, role: "a4", text: "Quiet stretch past the 188... Bessie's straps are holding, Carla.", secs: 3 },
-        { atSec: 2.2, role: "b1", text: "Nobody moves! Four guards, two fat brahmin — drop the Stealth Boys and thank your Freeside friend!", secs: 4 },
+        { atSec: 3.5, role: "a4", text: "Quiet stretch past the 188... Bessie's straps are holding, Carla.", secs: 3.5, duringApproach: true },
+        { atSec: 0, role: "b1", text: "Nobody moves! Four guards, two fat brahmin — drop the Stealth Boys and thank your Freeside friend!", secs: 4 },
       ],
       fighters: [
-        // ---- Side A: 4 Crimson Caravan Guards (2 women, 2 men — seasoned, well-armored, 4 contrasting signs) ----
+        // ---- Side A: 4 Crimson Caravan Guards (2 women, 2 men — walking in from East/viewer-side along Highway 93) ----
         {
           role: "a1", label: "Carla Mercer", side: "A", base: "CrimsonCaravanGuardCF",
           charId: "cc_carla", sign: "bighorner", aspect: "line_anchor", level: 6,
@@ -632,9 +662,9 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
             "This haul is unusually fat — Stealth Boys, Super Stimpaks, and 450 caps in Bessie's freight bags. Only the 188 clerk and your crew should know the schedule.",
             "Mina missed her shift two days ago claiming bad gecko meat, yet she looked pale and jittery when she came back from Freeside.",
           ],
-          stage: "road_hold", entryMark: "car_boss", heading: 180,
+          stage: "car_stg_carla", entryMark: "car_boss", heading: 243, approachPkg: "walk",
           loadout: "caravan_rifle", faction: "CrimsonCaravanFactionNV",
-          hp: 125, guns: 70, stance: "free",
+          hp: 140, guns: 70, stance: "free",
           inventory: [
             { item: "Stimpak", count: 3 },
             { item: "NVDoctorBag", count: 1 },
@@ -651,9 +681,9 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           privateMemory: [
             "You noticed Mina stashing extra RadAway in her coat before leaving the 188, and you know she owes caps in Freeside — you kept quiet hoping she'd sort it out herself.",
           ],
-          stage: "road_hold", entryMark: "car_point", heading: 165,
-          loadout: "caravan_shotgun", faction: "CrimsonCaravanFactionNV",
-          hp: 120, guns: 66, stance: "free",
+          stage: "car_stg_point", entryMark: "car_point", heading: 243, approachPkg: "walk",
+          loadout: "caravan_shotgun", armor: "ArmorCombat", faction: "CrimsonCaravanFactionNV",
+          hp: 135, guns: 66, stance: "free",
           inventory: [
             { item: "Stimpak", count: 3 },
             { item: "WaterPurified", count: 2 },
@@ -672,9 +702,9 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
             "You got severe rad sickness hauling a leaking salvage crate for the bookie, passed out in a flophouse, and missed your shift; you suspect his runner rifled your bag while you were out cold.",
             "Your coat and boots still carry faint rad dust and you're hiding four bags of RadAway so Carla won't ask questions.",
           ],
-          stage: "road_hold", entryMark: "car_flank", heading: 205,
+          stage: "car_stg_mina", entryMark: "car_flank", heading: 243, approachPkg: "walk",
           loadout: "caravan_carbine", helmet: "OutfitWastelandMerchantHat", faction: "CrimsonCaravanFactionNV",
-          hp: 105, guns: 58, stance: "free",
+          hp: 120, guns: 58, stance: "free",
           inventory: [
             { item: "Stimpak", count: 2 },
             { item: "RadAway", count: 4 },
@@ -692,9 +722,9 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
             "You personally strapped two Stealth Boys, medical crates, and 450 caps onto Bessie and Dusty — nobody outside the yard was supposed to know what was inside.",
             "A stranger bumped right past Mina at the 188 Trading Post this morning holding a clicking pocket box; you thought it was a broken radio at the time.",
           ],
-          stage: "road_hold", entryMark: "car_qm", heading: 175,
+          stage: "car_stg_toby", entryMark: "car_qm", heading: 243, approachPkg: "walk",
           loadout: "caravan_laser", faction: "CrimsonCaravanFactionNV",
-          hp: 95, energyWeapons: 58, stance: "free",
+          hp: 110, energyWeapons: 58, stance: "free",
           inventory: [
             { item: "Stimpak", count: 2 },
             { item: "NVDoctorBag", count: 1 },
@@ -704,11 +734,11 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
             { item: "Caps001", count: 55 },
           ],
         },
-        // ---- Side A Non-Combatant Caravan Assets: 2 Live Pack Brahmin with Full Cargo ----
+        // ---- Side A Non-Combatant Caravan Assets: 2 Live Pack Brahmin with Full Cargo (neutral to both sides — valued prize!) ----
         {
           role: "asset_freight", label: "Bessie (Freight)", side: "A", base: "CrBrahminPackA",
           charId: "cc_bessie", sign: "brahmin", nonCombatant: true,
-          stage: "road_hold", entryMark: "brahmin_freight", heading: 235,
+          stage: "car_stg_bessie", entryMark: "brahmin_freight", heading: 243, approachPkg: "walk",
           loadout: "brahmin_pack", faction: "CrimsonCaravanAnimalFaction", hp: 280, dt: 4,
           inventory: [
             { item: "Caps001", count: 450 },
@@ -725,7 +755,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         {
           role: "asset_water", label: "Dusty (Water/Meds)", side: "A", base: "CrBrahminWater",
           charId: "cc_dusty", sign: "brahmin", nonCombatant: true,
-          stage: "road_hold", entryMark: "brahmin_water", heading: 235,
+          stage: "car_stg_dusty", entryMark: "brahmin_water", heading: 243, approachPkg: "walk",
           loadout: "brahmin_pack", faction: "CrimsonCaravanAnimalFaction", hp: 280, dt: 4,
           inventory: [
             { item: "WaterPurified", count: 18 },
@@ -738,7 +768,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
             { item: "BrahminSteak", count: 4 },
           ],
         },
-        // ---- Side B: 8 Great Khans (2 leaders, 3 skirmishers, 2 chem rushers, 1 ridge spotter) ----
+        // ---- Side B: 8 Great Khans (intercepting from off-screen South pylon & West-SW roadblock at t=9.0s) ----
         {
           role: "b1", label: "Vex 'Red-Eye'", side: "B", base: "VES09GreatKhanCM",
           charId: "gk_vex", sign: "deathclaw", aspect: "wrecking_crew", level: 6,
@@ -747,7 +777,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
             "A Freeside bookie's runner sold you a copied manifest lifted off a rad-sick caravan guard: four guards, two loaded brahmin, Stealth Boys and meds.",
             "Your spotter at the 188 confirmed the exact crew when his pocket Geiger counter clicked hot brushing past the dark-haired female guard's pack.",
           ],
-          stage: "road_hold", entryMark: "khan_lead", heading: 0,
+          stage: "khan_stg_lead", entryMark: "khan_lead", heading: 0, approachPkg: "run", approachDelaySec: 8.0,
           loadout: "khan_boss", helmet: "HelmetNVGKSpike", faction: "GreatKhansFactionNV",
           hp: 130, guns: 64, stance: "free",
           inventory: [
@@ -765,7 +795,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           privateMemory: [
             "Vex paid good caps for the Freeside tip on this Crimson Caravan run; drop the guards and take the meds back to Red Rock.",
           ],
-          stage: "road_hold", entryMark: "khan_road", heading: 345,
+          stage: "khan_stg_road", entryMark: "khan_road", heading: 345, approachPkg: "run", approachDelaySec: 8.0,
           loadout: "khan_rifle", armor: "ArmorNVGKSoldier", faction: "GreatKhansFactionNV",
           hp: 115, guns: 60, stance: "free",
           inventory: [
@@ -780,7 +810,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           role: "b3", label: "Jett", side: "B", base: "VRRCGreatKhanInitCM3",
           charId: "gk_jett", sign: "cazador", aspect: "swarm_sprayer", level: 4,
           bio: "Twitchy Khan flanker spraying a 9mm SMG from the east brush; wired on Jet and laughing.",
-          stage: "road_hold", entryMark: "khan_flank_e1", heading: 290,
+          stage: "khan_stg_e1", entryMark: "khan_flank_e1", heading: 300, approachPkg: "run", approachDelaySec: 8.0,
           loadout: "khan_skirmisher", armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
           hp: 95, guns: 54, stance: "free",
           inventory: [
@@ -792,8 +822,8 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         {
           role: "b4", label: "Sable", side: "B", base: "VRRCGreatKhanInitHF",
           charId: "gk_sable", sign: "coyote", aspect: "dust_gunslinger", level: 4,
-          bio: "Fast-talking Khan skirmisher working a Cowboy Repeater along the eastern shoulder.",
-          stage: "road_hold", entryMark: "khan_flank_e2", heading: 255,
+          bio: "Fast-talking Khan skirmisher working a Cowboy Repeater along the western roadblock shoulder.",
+          stage: "khan_stg_w2", entryMark: "khan_flank_e2", heading: 75, approachPkg: "run", approachDelaySec: 8.0,
           loadout: "khan_skirmisher", weapon: "WeapNVCowboyRepeater", ammo: "Ammo357Magnum", ammoCount: 70,
           armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
           hp: 95, guns: 54, stance: "free",
@@ -806,8 +836,8 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         {
           role: "b5", label: "Kip", side: "B", base: "VRRCGreatKhanInitAAM2",
           charId: "gk_kip", sign: "bloatfly", aspect: "loudmouth_gunner", level: 3,
-          bio: "Mouthy young Khan initiate pinching the west shoulder with a Caravan Shotgun; loud until bullets fly back.",
-          stage: "road_hold", entryMark: "khan_flank_w", heading: 70,
+          bio: "Mouthy young Khan initiate cutting off the west road ahead with a Caravan Shotgun; loud until bullets fly back.",
+          stage: "khan_stg_w1", entryMark: "khan_flank_w", heading: 70, approachPkg: "run", approachDelaySec: 8.0,
           loadout: "khan_skirmisher", weapon: "WeapNVCaravanShotgun", ammo: "Ammo20Ga", ammoCount: 50,
           armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
           hp: 90, guns: 50, stance: "free",
@@ -821,7 +851,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           role: "b6", label: "Crusher", side: "B", base: "VES09GreatKhanCMb",
           charId: "gk_crusher", sign: "yao_guai", aspect: "iron_maul", level: 4,
           bio: "Heavy-shouldered Khan chem-rusher charging straight into the caravan pocket with a machete.",
-          stage: "road_hold", entryMark: "khan_rush_1", heading: 20,
+          stage: "khan_stg_rush1", entryMark: "khan_rush_1", heading: 20, approachPkg: "run", approachDelaySec: 8.0,
           loadout: "khan_melee", weapon: "WeapNVMachete", armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
           hp: 115, meleeWeapons: 62, stance: "free",
           inventory: [
@@ -835,7 +865,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
           role: "b7", label: "Nyx", side: "B", base: "VRRCInitGreatKhanAAF",
           charId: "gk_nyx", sign: "cazador", aspect: "knife_dart", level: 3,
           bio: "Reckless Khan blade-runner sprinting through crossfire with a nail board to break the guards' cover.",
-          stage: "road_hold", entryMark: "khan_rush_2", heading: 335,
+          stage: "khan_stg_rush2", entryMark: "khan_rush_2", heading: 335, approachPkg: "run", approachDelaySec: 8.0,
           loadout: "khan_melee", weapon: "WeapNailBoard", armor: "ArmorNVGKArmored", faction: "GreatKhansFactionNV",
           hp: 95, meleeWeapons: 58, stance: "free",
           inventory: [
@@ -847,8 +877,8 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         {
           role: "b8", label: "Corvus", side: "B", base: "VRRCGreatKhanArmoryCM",
           charId: "gk_corvus", sign: "nightstalker", aspect: "ridge_spotter", level: 4,
-          bio: "Quiet Khan spotter perched on the northwest rise with a varmint rifle, picking off anyone who leaves cover.",
-          stage: "road_hold", entryMark: "khan_ridge", heading: 120,
+          bio: "Quiet Khan spotter swinging onto the southwest rise with a varmint rifle, picking off anyone who leaves cover.",
+          stage: "khan_stg_ridge", entryMark: "khan_ridge", heading: 45, approachPkg: "run", approachDelaySec: 8.0,
           loadout: "khan_rifle", weapon: "WeapNVVarmintRifle", ammo: "Ammo556mm", ammoCount: 65,
           armor: "ArmorNVGKSuit", faction: "GreatKhansFactionNV",
           hp: 90, guns: 56, stance: "free",
@@ -1191,14 +1221,17 @@ export class FirefightManager {
     ]);
   }
 
-  private async ensureActor(pool: PoolState, spec: FighterSpec, stageMk: { id: string; pos: V3 }): Promise<{ id: string; fresh: boolean; loadoutChanged: boolean }> {
+  private async ensureActor(pool: PoolState, spec: FighterSpec, stageMk: { id: string; pos: V3 }, stagePos: V3): Promise<{ id: string; fresh: boolean; loadoutChanged: boolean }> {
     const key = `${spec.role}:${spec.base}`;
     const sig = this.loadoutSig(spec);
     const existing = pool.actors.get(key);
     if (existing) {
       if (existing.disabled) {
+        // Move to off-camera stagePos BEFORE Enable so pooled actors NEVER flash on camera for even 1 frame!
+        await evalNum(this.d.game, `${refExpr(existing.id)}.SetPosEx ${stagePos[0].toFixed(1)} ${stagePos[1].toFixed(1)} ${stagePos[2].toFixed(1)}`).catch(() => {});
         await this.runCmd(`${existing.id}.Enable`);
         existing.disabled = false;
+        await evalNum(this.d.game, `${refExpr(existing.id)}.SetPosEx ${stagePos[0].toFixed(1)} ${stagePos[1].toFixed(1)} ${stagePos[2].toFixed(1)}`).catch(() => {});
       }
       // Immediately ghost & calm every pooled actor BEFORE spawning/equipping neighbors so hostile factions
       // can never open fire during multi-actor setup.
@@ -1214,6 +1247,7 @@ export class FirefightManager {
         await this.runCmd(`${existing.id}.SetGhost 1`).catch(() => {});
         await this.runCmd(`${existing.id}.SetAV Aggression 0`).catch(() => {});
         await this.runCmd(`${existing.id}.StopCombat`).catch(() => {});
+        await evalNum(this.d.game, `${refExpr(existing.id)}.SetPosEx ${stagePos[0].toFixed(1)} ${stagePos[1].toFixed(1)} ${stagePos[2].toFixed(1)}`).catch(() => {});
       }
       const loadoutChanged = existing.loadout !== sig || isDead === 1;
       return { id: existing.id, fresh: false, loadoutChanged };
@@ -1221,10 +1255,11 @@ export class FirefightManager {
     const form = await evalForm(this.d.game, `${refExpr(stageMk.id)}.PlaceAtMe ${spec.base} 1 0 0`);
     if (!form) throw new Error(`failed to spawn ${spec.base} for ${spec.role}`);
     const norm = form.id.toUpperCase();
-    // Immediately ghost & calm on spawn so hostile vanilla factions (e.g. Khans vs Caravan) never shoot during setup!
+    // Immediately ghost, calm & place at exact off-camera stagePos so hostile factions never shoot or pop on camera!
     await this.runCmd(`${norm}.SetGhost 1`).catch(() => {});
     await this.runCmd(`${norm}.SetAV Aggression 0`).catch(() => {});
     await this.runCmd(`${norm}.StopCombat`).catch(() => {});
+    await evalNum(this.d.game, `${refExpr(norm)}.SetPosEx ${stagePos[0].toFixed(1)} ${stagePos[1].toFixed(1)} ${stagePos[2].toFixed(1)}`).catch(() => {});
     pool.actors.set(key, { id: norm, base: spec.base, loadout: null, disabled: false });
     this.savePoolToDisk();
     await this.sleep(250);
@@ -1307,9 +1342,11 @@ export class FirefightManager {
     let parkedActors = 0;
     for (const a of this.pool.actors.values()) {
       await this.runCmd(`${a.id}.SetGhost 0`).catch(() => {});
+      await this.runCmd(`${a.id}.SetRestrained 0`).catch(() => {});
       await this.runCmd(`${a.id}.SetAV Aggression 0`).catch(() => {});
       await this.runCmd(`${a.id}.StopCombat`).catch(() => {});
       await this.runCmd(`${a.id}.StopCombatAlarmOnActor`).catch(() => {});
+      await this.runCmd(`${a.id}.RemoveScriptPackage DefaultTravelToLinkedPackage64`).catch(() => {});
       await this.runCmd(`${a.id}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`).catch(() => {});
       await this.runCmd(`${a.id}.RemoveScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`).catch(() => {});
       await this.runCmd(`${a.id}.SetLinkedReference`).catch(() => {});
@@ -1400,24 +1437,25 @@ export class FirefightManager {
       }
       const pool = await this.ensurePool(arena);
 
-      // 1. Ensure ONLY needed XMarkers (in_place free-stance reuses 1 single anchor marker to cut PlaceAtMe churn!)
+      // 1. Ensure ONLY needed XMarkers (reuse 1 off-camera spawn anchor instead of N stage markers to minimize PlaceAtMe churn!)
       const inPlace = sc.staging === "in_place";
-      const stageMarks = new Map<string, { id: string; pos: V3 }>();
       const entryMarks = new Map<string, { id: string; pos: V3 }>();
-      const spawnAnchor = inPlace ? await this.ensureMarker(pool, "anchor:in_place", arena.center) : null;
+      const firstStagePos = Object.values(arena.stage)[0] ?? arena.center;
+      const spawnAnchor = inPlace
+        ? await this.ensureMarker(pool, "anchor:in_place", arena.center)
+        : await this.ensureMarker(pool, "anchor:stage", firstStagePos);
       for (const f of sc.fighters) {
         const ep = arena.marks[f.entryMark];
         if (!ep) throw new Error(`unknown entryMark "${f.entryMark}" in ${arena.id}`);
         if (!inPlace) {
           const sp = arena.stage[f.stage];
           if (!sp) throw new Error(`unknown stage "${f.stage}" in ${arena.id}`);
-          if (!stageMarks.has(f.stage)) stageMarks.set(f.stage, await this.ensureMarker(pool, `stage:${f.stage}`, sp));
           if (!entryMarks.has(f.entryMark)) entryMarks.set(f.entryMark, await this.ensureMarker(pool, `mark:${f.entryMark}`, ep));
         } else if (f.stance === "guard") {
           if (!entryMarks.has(f.entryMark)) entryMarks.set(f.entryMark, await this.ensureMarker(pool, `mark:${f.entryMark}`, ep));
         } else {
           // Pure coordinate entry — zero extra XMarker needed for free-stance in_place actors!
-          entryMarks.set(f.entryMark, { id: spawnAnchor!.id, pos: ep });
+          entryMarks.set(f.entryMark, { id: spawnAnchor.id, pos: ep });
         }
       }
       for (const ph of sc.phases) {
@@ -1432,15 +1470,9 @@ export class FirefightManager {
       const byRole = new Map<string, { spec: FighterSpec; ref: string; needsLoadout: boolean }>();
       let anyFresh = false;
       for (const f of sc.fighters) {
-        const spawnMk = inPlace ? spawnAnchor! : stageMarks.get(f.stage)!;
-        const { id: ref, fresh, loadoutChanged } = await this.ensureActor(pool, f, spawnMk);
-        if (fresh) {
-          anyFresh = true;
-          if (inPlace) {
-            const ep = entryMarks.get(f.entryMark)!.pos;
-            await evalNum(this.d.game, `${refExpr(ref)}.SetPosEx ${ep[0].toFixed(1)} ${ep[1].toFixed(1)} ${ep[2].toFixed(1)}`).catch(() => {});
-          }
-        }
+        const stagePos = inPlace ? entryMarks.get(f.entryMark)!.pos : arena.stage[f.stage]!;
+        const { id: ref, fresh, loadoutChanged } = await this.ensureActor(pool, f, spawnAnchor, stagePos);
+        if (fresh) anyFresh = true;
         byRole.set(f.role, { spec: f, ref, needsLoadout: fresh || loadoutChanged });
       }
       // Disable any leftover pooled actors not participating in this scenario
@@ -1465,21 +1497,30 @@ export class FirefightManager {
           ? this.d.charMem.ensureBuild(charId, { sign: sign.id, aspect: spec.aspect, level: spec.level }, this.now())
           : rollBuild(sign.id, charId, { aspect: spec.aspect, level: spec.level });
         buildByRef.set(ref, build);
-        if (needsLoadout) await this.applyLoadout(pool, spec, ref, build);
+        if (needsLoadout) {
+          await this.applyLoadout(pool, spec, ref, build);
+        } else if (spec.dt !== undefined) {
+          // Re-assert explicit DT (e.g. Pack Brahmin barding) on pool reuse in case engine state drifted across runs
+          await this.runCmd(`${ref}.ForceAV DamageThreshold ${spec.dt}`);
+        }
         const dt = await evalNum(this.d.game, `${refExpr(ref)}.GetAV DamageThreshold`).catch(() => NaN);
         const guns = await evalNum(this.d.game, `${refExpr(ref)}.GetAV Guns`).catch(() => NaN);
         parity.set(ref, { dt: Number.isFinite(dt) ? dt : null, guns: Number.isFinite(guns) ? guns : null });
       }
 
-      // 4. Stage actors: either directly in place (cut handled in post) or off-camera walk-in
+      // 4. Stage actors: either directly in place (cut handled in post) or off-camera walk-in / staggered intercept
+      const approachPkgName = (spec: FighterSpec) =>
+        spec.approachPkg === "walk" ? "DefaultTravelToLinkedPackage64" : "DefaultPatrolDuringCombatWeaponDrawnRun";
       if (inPlace) {
         for (const { spec, ref } of byRole.values()) {
           const em = entryMarks.get(spec.entryMark)!;
           const hp = spec.hp ?? 5000;
           await this.runCmd(`${ref}.SetGhost 1`);
+          await this.runCmd(`${ref}.SetRestrained 0`);
           await this.runCmd(`${ref}.SetAV Aggression 0`);
           await this.runCmd(`${ref}.StopCombat`);
           await this.runCmd(`${ref}.StopCombatAlarmOnActor`);
+          await this.runCmd(`${ref}.RemoveScriptPackage DefaultTravelToLinkedPackage64`);
           await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
           await this.runCmd(`${ref}.RemoveScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
           await evalNum(this.d.game, `${refExpr(ref)}.SetPosEx ${em.pos[0].toFixed(1)} ${em.pos[1].toFixed(1)} ${em.pos[2].toFixed(1)}`).catch(() => {});
@@ -1523,14 +1564,21 @@ export class FirefightManager {
         }
         await this.sleep(200);
       } else {
+        const released = new Set<string>();
+        const hasDelayed = [...byRole.values()].some(({ spec }) => (spec.approachDelaySec ?? 0) > 0);
+        const minDelaySec = hasDelayed
+          ? Math.min(...[...byRole.values()].map(({ spec }) => spec.approachDelaySec ?? Infinity).filter((d) => d > 0 && Number.isFinite(d)))
+          : 0;
         for (const { spec, ref } of byRole.values()) {
           const sp = arena.stage[spec.stage]!;
           const em = entryMarks.get(spec.entryMark)!;
           const hp = spec.hp ?? 5000;
+          const delay = spec.approachDelaySec ?? 0;
           await this.runCmd(`${ref}.SetGhost 1`);
           await this.runCmd(`${ref}.SetAV Aggression 0`);
           await this.runCmd(`${ref}.StopCombat`);
           await this.runCmd(`${ref}.StopCombatAlarmOnActor`);
+          await this.runCmd(`${ref}.RemoveScriptPackage DefaultTravelToLinkedPackage64`);
           await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
           await this.runCmd(`${ref}.RemoveScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
           await evalNum(this.d.game, `${refExpr(ref)}.SetPosEx ${sp[0].toFixed(1)} ${sp[1].toFixed(1)} ${sp[2].toFixed(1)}`).catch(() => {});
@@ -1538,17 +1586,67 @@ export class FirefightManager {
           await this.runCmd(`${ref}.RestoreAV Health ${hp}`);
           for (const av of LIMB_AVS) await this.runCmd(`${ref}.RestoreAV ${av} 100`);
           await this.runCmd(`${ref}.SetLinkedReference ${em.id}`);
-          await this.runCmd(`${ref}.AddScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
+          if (delay > 0) {
+            // Hold staggered ambushers cleanly off-camera until their intercept cue!
+            await this.runCmd(`${ref}.SetRestrained 1`);
+          } else {
+            await this.runCmd(`${ref}.SetRestrained 0`);
+            await this.runCmd(`${ref}.AddScriptPackage ${approachPkgName(spec)}`);
+            released.add(ref);
+          }
           await this.runCmd(`${ref}.EvaluatePackage`);
         }
 
+        const approachBeats = (sc.openingExchange ?? []).filter((b) => b.duringApproach).sort((a, b) => a.atSec - b.atSec);
+        const arrivalBeats = (sc.openingExchange ?? []).filter((b) => !b.duringApproach).sort((a, b) => a.atSec - b.atSec);
+        const firedApproachBeats = new Set<number>();
+        let capturedApproach = false;
+        let capturedIntercept = false;
         const approachMs = (sc.approachMaxSec ?? 5.5) * 1000;
         const tApp = this.now();
         while (this.now() - tApp < approachMs) {
           await this.sleep(350);
+          const appSec = (this.now() - tApp) / 1000;
+
+          // Release any delayed interceptors once their cue arrives
+          for (const { spec, ref } of byRole.values()) {
+            const delay = spec.approachDelaySec ?? 0;
+            if (delay > 0 && !released.has(ref) && appSec >= delay) {
+              await this.runCmd(`${ref}.SetRestrained 0`);
+              await this.runCmd(`${ref}.AddScriptPackage ${approachPkgName(spec)}`);
+              await this.runCmd(`${ref}.EvaluatePackage`);
+              released.add(ref);
+            }
+          }
+
+          // Play mid-approach banter (e.g. Toby's quiet road line while walking in from East)
+          for (let bi = 0; bi < approachBeats.length; bi++) {
+            const beat = approachBeats[bi]!;
+            if (!firedApproachBeats.has(bi) && appSec >= beat.atSec) {
+              firedApproachBeats.add(bi);
+              const speaker = byRole.get(beat.role);
+              if (speaker) {
+                if (this.d.lines) await this.d.lines.show(speaker.ref, beat.text, (beat.secs ?? 3.5) * 1000).catch(() => {});
+                run.phaseLog.push({ atSec: 0, role: beat.role, text: `${speaker.spec.label}: "${beat.text}"` });
+              }
+            }
+          }
+
+          // Capture mid-approach frames: caravan coming down road before ambush + Khans surging from intercept angle
+          if (hasDelayed && !capturedApproach && appSec >= Math.min(5.5, Math.max(2.5, minDelaySec - 2.0))) {
+            capturedApproach = true;
+            await captureShot("approach", 0);
+          }
+          if (hasDelayed && !capturedIntercept && appSec >= minDelaySec + 2.2) {
+            capturedIntercept = true;
+            await captureShot("intercept", 0);
+          }
+
           if (!this.d.game.snapshot) break;
           const sn = await this.d.game.snapshot(false);
           if (!sn.ok || !sn.data) throw new Error(`Stage lost during approach: ${sn.err ?? "no snapshot"}`);
+          // Do not terminate early before all delayed ambushers have released!
+          if (released.size < byRole.size) continue;
           const snapById = new Map(sn.data.actors.map((a) => [a.form_id.toUpperCase(), a]));
           let maxD = 0;
           for (const { spec, ref } of byRole.values()) {
@@ -1561,19 +1659,42 @@ export class FirefightManager {
           if (maxD < 190) break;
         }
 
-        // 5. Switch to combat stance, clear walk-in ghosting, and top off HP so all fighters enter t=0 at 100% HP
+        // 5. Switch to combat stance, fire arrival ambush lines, clear ghosting, and top off HP at t=0
         for (const { spec, ref } of byRole.values()) {
+          await this.runCmd(`${ref}.SetRestrained 0`);
+          await this.runCmd(`${ref}.RemoveScriptPackage DefaultTravelToLinkedPackage64`);
           await this.runCmd(`${ref}.RemoveScriptPackage DefaultPatrolDuringCombatWeaponDrawnRun`);
           if (spec.stance === "guard") {
             await this.runCmd(`${ref}.AddScriptPackage DefaultGuardLinkedRef512StayAtEdLoc400`);
           } else {
             await this.runCmd(`${ref}.SetLinkedReference`);
           }
-          await this.runCmd(`${ref}.SetGhost 0`);
-          await this.runCmd(`${ref}.RestoreAV Health ${spec.hp ?? 5000}`);
           await this.runCmd(`${ref}.EvaluatePackage`);
         }
-        await this.sleep(250);
+        if (arrivalBeats.length) {
+          let prevSec = 0;
+          for (let bi = 0; bi < arrivalBeats.length; bi++) {
+            const beat = arrivalBeats[bi]!;
+            const waitMs = Math.max(0, Math.round((beat.atSec - prevSec) * 1000));
+            if (waitMs > 0) await this.sleep(waitMs);
+            prevSec = beat.atSec;
+            const speaker = byRole.get(beat.role);
+            if (speaker) {
+              if (this.d.lines) await this.d.lines.show(speaker.ref, beat.text, (beat.secs ?? 3.5) * 1000).catch(() => {});
+              run.phaseLog.push({ atSec: 0, role: beat.role, text: `${speaker.spec.label}: "${beat.text}"` });
+              if (bi === arrivalBeats.length - 1) {
+                await this.sleep(200);
+                await captureShot("opening", 0);
+              }
+            }
+          }
+          await this.sleep(450);
+        }
+        for (const { spec, ref } of byRole.values()) {
+          await this.runCmd(`${ref}.SetGhost 0`);
+          await this.runCmd(`${ref}.RestoreAV Health ${spec.hp ?? 5000}`);
+        }
+        await this.sleep(200);
       }
 
       // 6. Initialize live tracking state & ignite paired combat
@@ -1670,9 +1791,26 @@ export class FirefightManager {
         tr.beatTracker.lastAlliesDead = tr.spec.side === "A" ? initDeadA : initDeadB;
       }
 
+      if (sc.respectNeutralAssets) {
+        // Explicit mutual enemy relation between combatant factions so Aggression 1 attacks enemies ONLY
+        // and neither side deliberately targets neutral mission assets (Pack Brahmin), while stray rounds can still hit them.
+        const facA = new Set(sideA.map((x) => x.spec.faction).filter((f): f is string => !!f));
+        const facB = new Set(sideB.map((x) => x.spec.faction).filter((f): f is string => !!f));
+        for (const fa of facA) {
+          for (const fb of facB) {
+            if (fa !== fb) await this.runCmd(`SetEnemy ${fa} ${fb}`);
+          }
+        }
+      }
+      const defaultAggro = sc.respectNeutralAssets ? 1 : 2;
       for (const { spec, ref } of byRole.values()) {
-        if (spec.nonCombatant) continue;
-        await this.runCmd(`${ref}.SetAV Aggression 2`);
+        if (spec.nonCombatant) {
+          await this.runCmd(`${ref}.SetAV Aggression 0`);
+          if (sc.respectNeutralAssets) await this.runCmd(`${ref}.SetAV Confidence 1`);
+          await this.runCmd(`${ref}.EvaluatePackage`);
+          continue;
+        }
+        await this.runCmd(`${ref}.SetAV Aggression ${spec.aggression ?? defaultAggro}`);
         await this.runCmd(`${ref}.EvaluatePackage`);
       }
 
