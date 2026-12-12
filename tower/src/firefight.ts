@@ -30,6 +30,14 @@ import {
   type Emotion,
   type WastelandSign,
 } from "./persona.ts";
+import {
+  buildPersonaLine,
+  COMBAT_SKILLS,
+  rollBuild,
+  SPECIAL_AV,
+  SPECIAL_KEYS,
+  type CharacterBuild,
+} from "./builds.ts";
 
 export type V3 = [number, number, number];
 
@@ -81,6 +89,10 @@ export interface FighterSpec {
   charId?: string;
   /** Wasteland Zodiac sign ID (e.g. "bighorner", "deathclaw"); deterministic from charId when omitted. */
   sign?: string;
+  /** Calling/Aspect package within the Wasteland Sign (e.g. "line_anchor", "bloodhound"); auto-rolled if omitted. */
+  aspect?: string;
+  /** Character level (1..20, default 4) used when rolling canonical FNV skills & perks from the Sign-Aspect package. */
+  level?: number;
   /** Short 1-line character background fed to mind.ts. */
   bio?: string;
   /** Optional custom speech cadence override (defaults to the Wasteland Sign's voice). */
@@ -113,6 +125,8 @@ export interface FighterResult {
   label: string;
   charId: string;
   sign: string;
+  aspect: string | null;
+  build: CharacterBuild | null;
   side: "A" | "B";
   ref: string;
   base: string;
@@ -386,10 +400,10 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
       immortal: false,
       openingLine: { role: "a1", text: "Contact south! Spread out behind the wrecks — take 'em down!", secs: 4 },
       fighters: [
-        // Side A: NCR Mojave Patrol (385 total HP, avg Guns 55.5, 10 DT) — 4 distinct Wasteland Signs
+        // Side A: NCR Mojave Patrol (385 total HP, avg Guns 55.5, 10 DT) — 4 distinct Wasteland Signs & Aspects
         {
           role: "a1", label: "Cpl. Vance", side: "A", base: "VarNCRTrooper",
-          charId: "ncr_vance", sign: "bighorner",
+          charId: "ncr_vance", sign: "bighorner", aspect: "line_anchor", level: 6,
           bio: "Veteran NCR corporal from Shady Sands; two tours on the I-15 and refuses to leave a rookie behind.",
           stage: "north_4", entryMark: "ncr_wall", heading: 180,
           loadout: "ncr_marksman", armor: "ArmorNVNCRTrooper", weapon: "WeapNVMarksmanCarbine", ammo: "Ammo556mm", ammoCount: 300,
@@ -397,7 +411,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         },
         {
           role: "a2", label: "Pvt. Hollis", side: "A", base: "VarNCRTrooper",
-          charId: "ncr_hollis", sign: "brahmin",
+          charId: "ncr_hollis", sign: "brahmin", aspect: "caravan_guard", level: 5,
           bio: "Heavy-weapons trooper hauling a 20-pound LMG; grumbles about his knees and holds the lane anyway.",
           stage: "north_1", entryMark: "ncr_car", heading: 180,
           loadout: "ncr_lmg", armor: "ArmorNVNCRTrooperBandoleer", weapon: "WeapNVLightMachineGun", ammo: "Ammo556mm", ammoCount: 600,
@@ -405,7 +419,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         },
         {
           role: "a3", label: "Pvt. Ramirez", side: "A", base: "VarNCRTrooper",
-          charId: "ncr_ramirez", sign: "coyote",
+          charId: "ncr_ramirez", sign: "coyote", aspect: "dust_gunslinger", level: 4,
           bio: "Freeside scrapper who enlisted for three hots and a cot; talks trash the second the shooting starts.",
           stage: "north_2", entryMark: "ncr_east", heading: 180,
           loadout: "ncr_rifle", armor: "ArmorNVNCRTrooper", weapon: "WeapNVServiceRifle", ammo: "Ammo556mm", ammoCount: 300,
@@ -413,16 +427,16 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         },
         {
           role: "a4", label: "Pvt. Reyes", side: "A", base: "VarNCRTrooper",
-          charId: "ncr_reyes", sign: "gecko",
+          charId: "ncr_reyes", sign: "gecko", aspect: "tunnel_rat", level: 2,
           bio: "Nineteen-year-old draftee fresh off the train from Boneyard; first real gunfight and terrified of dying in the dirt.",
           stage: "north_3", entryMark: "ncr_lane", heading: 180,
           loadout: "ncr_rifle", armor: "ArmorNVNCRTrooperFaceWrap", weapon: "WeapNVServiceRifle", ammo: "Ammo556mm", ammoCount: 240,
           hp: 75, guns: 42, per: 4, agi: 5, end: 4, stance: "free",
         },
-        // Side B: Vault 19 / NCRCF Convict War Party (395 total HP, avg Guns 57.5, avg DT 9.5) — 4 distinct Wasteland Signs
+        // Side B: Vault 19 / NCRCF Convict War Party (395 total HP, avg Guns 57.5, avg DT 9.5) — 4 distinct Wasteland Signs & Aspects
         {
           role: "b1", label: "Eddie 'Iron'", side: "B", base: "VarPowderGangerAll",
-          charId: "v19_eddie", sign: "deathclaw",
+          charId: "v19_eddie", sign: "deathclaw", aspect: "wrecking_crew", level: 6,
           bio: "Hulking NCRCF breakout leader in riveted metal plate; treats NCR patrols like bloodsport.",
           stage: "south_1", entryMark: "pg_car_w", heading: 0,
           loadout: "pg_rifle", armor: "ArmorMetal", weapon: "WeapNVAssaultCarbine", ammo: "Ammo5mm", ammoCount: 600,
@@ -430,7 +444,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         },
         {
           role: "b2", label: "Machete Pete", side: "B", base: "VarPowderGangerAll",
-          charId: "v19_pete", sign: "nightstalker",
+          charId: "v19_pete", sign: "nightstalker", aspect: "ridge_spotter", level: 5,
           bio: "Quiet Vault 19 rifleman who grew up hunting in the sulfur flats; prefers clean angles over loud talk.",
           stage: "south_2", entryMark: "pg_car_e", heading: 0,
           loadout: "pg_rifle", armor: "ArmorLeatherReinforced", weapon: "WeapHuntingRifle", ammo: "Ammo308", ammoCount: 160,
@@ -438,7 +452,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         },
         {
           role: "b3", label: "Slick Tommy", side: "B", base: "VarPowderGangerAll",
-          charId: "v19_tommy", sign: "cazador",
+          charId: "v19_tommy", sign: "cazador", aspect: "swarm_sprayer", level: 4,
           bio: "Jet-twitchy highway runner spraying a 9mm SMG; laughs loud when rounds fly and never sits still.",
           stage: "south_3", entryMark: "pg_east", heading: 0,
           loadout: "pg_rifle", armor: "ArmorLeather", weapon: "WeapNV9mmSubmachineGun", ammo: "Ammo9mm", ammoCount: 600,
@@ -446,7 +460,7 @@ export function presetScenario(preset: string, durationSec = 30): FirefightScena
         },
         {
           role: "b4", label: "Buster", side: "B", base: "VarPowderGangerAll",
-          charId: "v19_buster", sign: "radscorpion",
+          charId: "v19_buster", sign: "radscorpion", aspect: "carapace_bruiser", level: 4,
           bio: "Bitter ex-railroad powder monkey who did five years in NCRCF; hates the Bear with a cold, patient grudge.",
           stage: "south_4", entryMark: "pg_south_w", heading: 0,
           loadout: "pg_rifle", armor: "ArmorLeatherReinforced", weapon: "WeapNVTrailCarbine", ammo: "Ammo44Magnum", ammoCount: 180,
@@ -650,7 +664,7 @@ export class FirefightManager {
   }
 
   private loadoutSig(spec: FighterSpec): string {
-    return JSON.stringify([spec.loadout, spec.weapon, spec.ammo, spec.armor, spec.guns, spec.per, spec.agi, spec.end, spec.hp, spec.faction]);
+    return JSON.stringify([spec.loadout, spec.weapon, spec.ammo, spec.armor, spec.guns, spec.per, spec.agi, spec.end, spec.hp, spec.faction, spec.sign, spec.aspect, spec.level]);
   }
 
   private async ensureActor(pool: PoolState, spec: FighterSpec, stageMk: { id: string; pos: V3 }): Promise<{ id: string; fresh: boolean; loadoutChanged: boolean }> {
@@ -680,7 +694,7 @@ export class FirefightManager {
     return { id: norm, fresh: true, loadoutChanged: true };
   }
 
-  private async applyLoadout(pool: PoolState, spec: FighterSpec, ref: string) {
+  private async applyLoadout(pool: PoolState, spec: FighterSpec, ref: string, build: CharacterBuild | null) {
     const lo = LOADOUTS[spec.loadout];
     if (!lo) throw new Error(`unknown loadout "${spec.loadout}"`);
     const hp = spec.hp ?? 5000;
@@ -688,7 +702,8 @@ export class FirefightManager {
     const ammo = spec.ammo ?? lo.ammo;
     const ammoCount = spec.ammoCount ?? lo.ammoCount ?? 1500;
     const armor = spec.armor ?? lo.armor;
-    const guns = spec.guns ?? lo.guns;
+    const useBuildStats = !!(build && (spec.sign || spec.aspect));
+    const guns = spec.guns ?? (useBuildStats ? build!.skills.Guns : lo.guns);
     await this.runCmd(`${ref}.SetAV Aggression 0`);
     await this.runCmd(`${ref}.StopCombat`);
     if (lo.stripInventory) {
@@ -698,9 +713,21 @@ export class FirefightManager {
     if (lo.combatStyle) await this.runCmd(`${ref}.SetCombatStyle ${lo.combatStyle}`);
     await this.runCmd(`${ref}.SetAV Health ${hp}`);
     if (lo.stripInventory) {
-      await this.runCmd(`${ref}.SetAV Perception ${spec.per ?? 5}`);
-      await this.runCmd(`${ref}.SetAV Agility ${spec.agi ?? 5}`);
-      await this.runCmd(`${ref}.SetAV Endurance ${spec.end ?? 5}`);
+      if (useBuildStats) {
+        for (const k of SPECIAL_KEYS) {
+          const override = k === "P" ? spec.per : k === "A" ? spec.agi : k === "E" ? spec.end : undefined;
+          await this.runCmd(`${ref}.SetAV ${SPECIAL_AV[k]} ${override ?? build!.special[k]}`);
+        }
+        for (const sk of COMBAT_SKILLS) {
+          if (sk === "Guns") continue; // set below so explicit spec.guns / lo.guns wins
+          await this.runCmd(`${ref}.ForceAV ${sk} ${build!.skills[sk]}`);
+        }
+        await this.runCmd(`${ref}.ForceAV Sneak ${build!.skills.Sneak}`);
+      } else {
+        await this.runCmd(`${ref}.SetAV Perception ${spec.per ?? 5}`);
+        await this.runCmd(`${ref}.SetAV Agility ${spec.agi ?? 5}`);
+        await this.runCmd(`${ref}.SetAV Endurance ${spec.end ?? 5}`);
+      }
     }
     if (guns !== undefined) await this.runCmd(`${ref}.ForceAV Guns ${guns}`);
     if (spec.faction) {
@@ -840,10 +867,17 @@ export class FirefightManager {
       }
       if (anyFresh) await this.sleep(600);
 
-      // 3. Apply loadouts where fresh or changed, and read verified DT/Guns
+      // 3. Resolve Sign-Aspect builds, apply loadouts where fresh or changed, and read verified DT/Guns
+      const buildByRef = new Map<string, CharacterBuild>();
       const parity = new Map<string, { dt: number | null; guns: number | null }>();
       for (const { spec, ref, needsLoadout } of byRole.values()) {
-        if (needsLoadout) await this.applyLoadout(pool, spec, ref);
+        const charId = fighterCharId(spec);
+        const sign = fighterSign(spec, charId);
+        const build = this.d.charMem
+          ? this.d.charMem.ensureBuild(charId, { sign: sign.id, aspect: spec.aspect, level: spec.level }, this.now())
+          : rollBuild(sign.id, charId, { aspect: spec.aspect, level: spec.level });
+        buildByRef.set(ref, build);
+        if (needsLoadout) await this.applyLoadout(pool, spec, ref, build);
         const dt = await evalNum(this.d.game, `${refExpr(ref)}.GetAV DamageThreshold`).catch(() => NaN);
         const guns = await evalNum(this.d.game, `${refExpr(ref)}.GetAV Guns`).catch(() => NaN);
         parity.set(ref, { dt: Number.isFinite(dt) ? dt : null, guns: Number.isFinite(guns) ? guns : null });
@@ -1026,7 +1060,11 @@ export class FirefightManager {
         situation: string,
       ) => {
         const atSec = Math.round(((this.now() - tFight) / 1000) * 10) / 10;
-        const persona = this.d.charMem?.personaBlock(tr.charId) ?? personaLines({ sign: tr.sign.id, bio: tr.spec.bio, voice: tr.spec.voice });
+        const bld = buildByRef.get(ref) ?? null;
+        const persona = this.d.charMem?.personaBlock(tr.charId) ?? [
+          ...personaLines({ sign: tr.sign.id, bio: tr.spec.bio, voice: tr.spec.voice }),
+          ...(bld ? [buildPersonaLine(bld)] : []),
+        ];
         const memories = this.d.charMem?.recallLines(tr.charId, 4) ?? [];
         const input: CombatBeatInput = {
           name: tr.spec.label,
@@ -1242,11 +1280,14 @@ export class FirefightManager {
         else { bDmg += tr.dmgTaken; bHits += dealt; if (tr.alive) survB++; }
         const p = parity.get(ref);
         const lo = LOADOUTS[tr.spec.loadout];
+        const bld = buildByRef.get(ref) ?? null;
         run.fighters.push({
           role: tr.spec.role,
           label: tr.spec.label,
           charId: tr.charId,
           sign: tr.sign.id,
+          aspect: bld?.aspectId ?? null,
+          build: bld,
           side: tr.spec.side,
           ref,
           base: tr.spec.base,

@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { line as memLine, type LogEntry } from "./perception-log.ts";
 import { getSign, personaLines, signFor } from "./persona.ts";
+import { buildPersonaLine, rollBuild, type CharacterBuild } from "./builds.ts";
 
 export interface CharacterRow {
   id: string;
@@ -15,6 +16,7 @@ export interface CharacterRow {
   bio: string | null;
   voice: string | null;
   mood: string | null;
+  build: CharacterBuild | null;
   alive: boolean;
   deaths: number;
   scars: string[];
@@ -56,6 +58,7 @@ export class CharacterMemory {
         bio TEXT,
         voice TEXT,
         mood TEXT,
+        build TEXT,
         alive INTEGER NOT NULL DEFAULT 1,
         deaths INTEGER NOT NULL DEFAULT 0,
         scars TEXT NOT NULL DEFAULT '[]',
@@ -81,9 +84,9 @@ export class CharacterMemory {
         PRIMARY KEY (char_id, other_id)
       );
     `);
-    // Safe idempotent migration for existing character-memory.db files created before persona/mood columns.
+    // Safe idempotent migration for existing character-memory.db files created before persona/mood/build columns.
     const cols = new Set((this.db.prepare("PRAGMA table_info(characters)").all() as any[]).map((c) => String(c.name)));
-    for (const col of ["sign", "bio", "voice", "mood"]) {
+    for (const col of ["sign", "bio", "voice", "mood", "build"]) {
       if (!cols.has(col)) this.db.exec(`ALTER TABLE characters ADD COLUMN ${col} TEXT`);
     }
   }
@@ -110,11 +113,47 @@ export class CharacterMemory {
   getCharacter(charId: string): CharacterRow | null {
     const r = this.db.prepare("SELECT * FROM characters WHERE id = ?").get(charId) as any;
     if (!r) return null;
+    let build: CharacterBuild | null = null;
+    if (r.build) {
+      try { build = JSON.parse(r.build); } catch { build = null; }
+    }
     return {
       id: r.id, name: r.name, role: r.role ?? null,
       sign: r.sign ?? null, bio: r.bio ?? null, voice: r.voice ?? null, mood: r.mood ?? null,
+      build,
       alive: r.alive === 1, deaths: r.deaths, scars: JSON.parse(r.scars || "[]"), updatedAt: r.updated_at,
     };
+  }
+
+  /** Save an explicit rolled CharacterBuild (SPECIAL, traits, skills, perks) and sync the character's sign. */
+  setBuild(charId: string, build: CharacterBuild, now = Date.now()): CharacterRow {
+    const cur = this.getCharacter(charId);
+    if (!cur) this.setPersona(charId, { sign: build.sign }, now);
+    this.db.prepare("UPDATE characters SET sign = ?, build = ?, updated_at = ? WHERE id = ?")
+      .run(build.sign, JSON.stringify(build), now, charId);
+    return this.getCharacter(charId)!;
+  }
+
+  /** Return the character's persisted build, or roll and save one for their Wasteland Sign if missing/re-specified. */
+  ensureBuild(
+    charId: string,
+    o: { sign?: string | null; aspect?: string | null; level?: number; forceReroll?: boolean } = {},
+    now = Date.now(),
+  ): CharacterBuild {
+    const cur = this.getCharacter(charId);
+    const wantSign = o.sign ? (getSign(o.sign)?.id ?? o.sign) : (cur?.sign ?? signFor(charId).id);
+    if (
+      !o.forceReroll &&
+      cur?.build &&
+      cur.build.sign === wantSign &&
+      (!o.aspect || cur.build.aspectId === o.aspect) &&
+      (!o.level || cur.build.level === o.level)
+    ) {
+      return cur.build;
+    }
+    const rolled = rollBuild(wantSign, charId, { aspect: o.aspect, level: o.level });
+    this.setBuild(charId, rolled, now);
+    return rolled;
   }
 
   /** Set or update a character's Wasteland Sign, bio, voice, and/or mood (creates the character if new). */
@@ -200,12 +239,14 @@ export class CharacterMemory {
     }
   }
 
-  /** Format the character's Wasteland Sign, voice, bio, and current mood for `mind.ts` `packet({ persona })`. */
+  /** Format the character's Wasteland Sign, Calling/build, voice, bio, and current mood for `mind.ts` `packet({ persona })`. */
   personaBlock(refOrCharId: string): string[] {
     const charId = this.refToChar.get(refOrCharId.toUpperCase()) ?? refOrCharId;
     const c = this.getCharacter(charId);
     if (!c) return [];
-    return personaLines({ sign: c.sign, bio: c.bio, voice: c.voice, mood: c.mood });
+    const out = personaLines({ sign: c.sign, bio: c.bio, voice: c.voice, mood: c.mood });
+    if (c.build) out.push(buildPersonaLine(c.build));
+    return out;
   }
 
   remember(charId: string, text: string, o: { importance?: number; kind?: string; tags?: string[]; at?: number } = {}) {

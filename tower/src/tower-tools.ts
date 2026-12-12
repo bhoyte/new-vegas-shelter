@@ -19,6 +19,7 @@ import type { Settle } from "./settle.ts";
 import { type World, siteLine } from "./places.ts";
 import type { CharacterMemory } from "./memory-db.ts";
 import { listSigns, SIGN_IDS } from "./persona.ts";
+import { formatBuildSheet, listBuildPackages } from "./builds.ts";
 import { executeAction, GESTURES } from "./direct.ts";
 import { type FirefightManager, formatRun, PRESET_NAMES } from "./firefight.ts";
 
@@ -479,12 +480,15 @@ export function buildTools(d: Deps): Toolbox {
       input: {
         type: "object",
         properties: {
-          op: { type: "string", enum: ["recall", "bind", "persona", "signs", "remember", "relate", "death"], default: "recall" },
+          op: { type: "string", enum: ["recall", "bind", "persona", "signs", "packages", "roll", "remember", "relate", "death"], default: "recall" },
           ref: { type: "string", description: "Runtime FormID (hex)" },
           charId: { type: "string", description: "Durable character ID (survives save reloads/respawns)" },
           name: { type: "string" },
           role: { type: "string" },
           sign: { type: "string", description: `Wasteland Zodiac sign (${SIGN_IDS.join(", ")}) or 'auto'` },
+          aspect: { type: "string", description: "Optional Calling/Aspect within the sign (see op='packages'); auto-rolled when omitted" },
+          level: { type: "integer", minimum: 1, maximum: 20, description: "Character level (1..20, default 4) for rolled FNV skills & perks" },
+          reroll: { type: "boolean", description: "Force re-rolling the saved build on op='roll'" },
           bio: { type: "string", description: "Short 1-line character background" },
           voice: { type: "string", description: "Optional custom speech cadence override" },
           mood: { type: "string", description: "Current carry-over emotional mood" },
@@ -511,9 +515,41 @@ export function buildTools(d: Deps): Toolbox {
             data: { signs } as any,
           };
         }
+        if (op === "packages") {
+          const pkgs = listBuildPackages(a.sign ? String(a.sign) : null);
+          if (!pkgs.length) throw new ToolError(`unknown sign "${a.sign}" (valid: ${SIGN_IDS.join(", ")})`);
+          const out: string[] = [];
+          for (const p of pkgs) {
+            const sp = Object.entries(p.baseSpecial).map(([k, v]) => `${k}${v}`).join(" ");
+            out.push(`${p.sign.toUpperCase()} (base SPECIAL ${sp}):`);
+            for (const asp of p.aspects) {
+              out.push(`  - ${asp.id} (${asp.name}): tags [${asp.tagSkills.join(", ")}] | traits [${asp.traits.join(", ")}] | perks [${asp.perks.join(", ")}] — ${asp.flavor}`);
+            }
+          }
+          return { text: out.join("\n"), data: { packages: pkgs } as any };
+        }
         const ref = a.ref ? String(a.ref).toUpperCase() : undefined;
         const cid = a.charId ? String(a.charId) : (ref ? (d.charMem.charOf(ref) ?? ref) : "");
         if (!cid) throw new ToolError("give ref or charId");
+        if (op === "roll") {
+          if (a.name || a.role || a.bio || a.voice || a.mood) {
+            d.charMem.setPersona(cid, {
+              ...(a.name ? { name: String(a.name) } : {}),
+              ...(a.role !== undefined ? { role: String(a.role) } : {}),
+              ...(a.sign ? { sign: String(a.sign) } : {}),
+              ...(a.bio ? { bio: String(a.bio) } : {}),
+              ...(a.voice ? { voice: String(a.voice) } : {}),
+              ...(a.mood ? { mood: String(a.mood) } : {}),
+            });
+          }
+          const build = d.charMem.ensureBuild(cid, {
+            sign: a.sign ? String(a.sign) : undefined,
+            aspect: a.aspect ? String(a.aspect) : undefined,
+            level: a.level ? Number(a.level) : undefined,
+            forceReroll: !!a.reroll,
+          });
+          return { text: formatBuildSheet(build), data: { charId: cid, character: d.charMem.getCharacter(cid), build } as any };
+        }
         if (op === "bind") {
           if (!ref) throw new ToolError("bind requires ref and charId");
           d.charMem.bind(ref, cid, a.name ? String(a.name) : undefined, a.role ? String(a.role) : null);
@@ -552,10 +588,11 @@ export function buildTools(d: Deps): Toolbox {
           d.charMem.recordDeath(cid, { killer: a.killer ? String(a.killer) : null, scar: a.scar ? String(a.scar) : null, revived: !!a.revived });
           return { text: `recorded death for ${cid}`, data: d.charMem.getCharacter(cid) as any };
         }
+        const ch = d.charMem.getCharacter(cid);
         const persona = d.charMem.personaBlock(ref ?? cid);
         const lines = d.charMem.recallLines(ref ?? cid);
-        const all = [...persona, ...lines];
-        return { text: all.length ? all.join("\n") : `no lasting memories for ${cid}`, data: { charId: cid, character: d.charMem.getCharacter(cid), persona, lines } as any };
+        const all = [...persona, ...(ch?.build ? [formatBuildSheet(ch.build)] : []), ...lines];
+        return { text: all.length ? all.join("\n") : `no lasting memories for ${cid}`, data: { charId: cid, character: ch, persona, lines } as any };
       },
     },
     {
