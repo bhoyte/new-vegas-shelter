@@ -194,6 +194,7 @@ export interface FirefightBeat {
   morale: number;
   thought: string;
   says: string | null;
+  shownOnHud?: boolean;
 }
 
 export interface FirefightReflection {
@@ -961,9 +962,9 @@ export function formatRun(r: FirefightRun): string {
 /** Automatic self-improvement diagnostics computed after every firefight run. Pure. */
 export function diagnoseRun(r: FirefightRun): string[] {
   const notes: string[] = [];
-  // 1. Check for overlapping shouts within 1.5 s on the same side
+  // 1. Check for overlapping HUD-displayed shouts within 1.5 s on the same side
   const sideByRole = new Map(r.fighters.map((f) => [f.role, f.side]));
-  const spoken = r.beats.filter((b) => !!b.says).sort((a, b) => a.atSec - b.atSec);
+  const spoken = r.beats.filter((b) => !!b.says && b.shownOnHud !== false).sort((a, b) => a.atSec - b.atSec);
   let overlaps = 0;
   for (let i = 1; i < spoken.length; i++) {
     const prev = spoken[i - 1]!;
@@ -1772,6 +1773,7 @@ export class FirefightManager {
               !fightEnded &&
               showNow - lastShoutMsBySide[tr.spec.side] >= 2800 &&
               showNow - lastGlobalShoutMs >= 1400;
+            entry.shownOnHud = canShowHud;
             if (canShowHud) {
               lastShoutMsBySide[tr.spec.side] = showNow;
               lastGlobalShoutMs = showNow;

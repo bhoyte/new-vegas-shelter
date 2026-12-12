@@ -36,6 +36,7 @@ Add-Type -Namespace VS -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool GetClientRect(System.IntPtr h, out RECT r);
 [DllImport("user32.dll")] public static extern bool ClientToScreen(System.IntPtr h, ref POINT p);
 [DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr h);
+[DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(POINT p);
 public struct RECT { public int L, T, R, B; }
 public struct POINT { public int X, Y; }
 '@
@@ -69,16 +70,34 @@ if ($FromPng) {
 
 $game = Get-Process -Name FalloutNV -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $game) { Done @{ ok = $false; err = "game not running" } }
+[void][VS.Win]::SetProcessDpiAwarenessContext([IntPtr]-4)   # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+$hwnd = $game.MainWindowHandle
 $fgPid = [uint32]0
 [void][VS.Win]::GetWindowThreadProcessId([VS.Win]::GetForegroundWindow(), [ref]$fgPid)
-if (-not $AllowBackground -and $fgPid -ne $game.Id) {
+$unobstructed = $false
+if (-not $AllowBackground -and $fgPid -ne $game.Id -and -not $PrintScreen -and $hwnd -ne [IntPtr]::Zero -and -not [VS.Win]::IsIconic($hwnd)) {
+    # Dual-monitor QoL: with OneTweak borderless window, FNV keeps rendering at 60 fps on its monitor while
+    # Antigravity/chat is focused on another monitor. Allow capture if 5/5 sample points on FNV's rect are unobstructed.
+    $rcCheck = New-Object VS.Win+RECT; [void][VS.Win]::GetClientRect($hwnd, [ref]$rcCheck)
+    $orgCheck = New-Object VS.Win+POINT; [void][VS.Win]::ClientToScreen($hwnd, [ref]$orgCheck)
+    if ($rcCheck.R -gt 100 -and $rcCheck.B -gt 100) {
+        $unobstructed = $true
+        foreach ($frac in @(@(0.5, 0.5), @(0.15, 0.15), @(0.85, 0.15), @(0.15, 0.85), @(0.85, 0.85))) {
+            $pt = New-Object VS.Win+POINT
+            $pt.X = [int]($orgCheck.X + $rcCheck.R * $frac[0])
+            $pt.Y = [int]($orgCheck.Y + $rcCheck.B * $frac[1])
+            $wp = [uint32]0
+            [void][VS.Win]::GetWindowThreadProcessId([VS.Win]::WindowFromPoint($pt), [ref]$wp)
+            if ($wp -ne $game.Id) { $unobstructed = $false; break }
+        }
+    }
+}
+if (-not $AllowBackground -and $fgPid -ne $game.Id -and -not $unobstructed) {
     $fg = Get-Process -Id $fgPid -ErrorAction SilentlyContinue
     Done @{ ok = $false; err = "game not in front (front: $($fg.ProcessName))" }
 }
 
 if (-not $PrintScreen) {
-    [void][VS.Win]::SetProcessDpiAwarenessContext([IntPtr]-4)   # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
-    $hwnd = $game.MainWindowHandle
     if ($hwnd -eq [IntPtr]::Zero -or [VS.Win]::IsIconic($hwnd)) { Done @{ ok = $false; err = "no game window (minimized?)" } }
     $rc = New-Object VS.Win+RECT; [void][VS.Win]::GetClientRect($hwnd, [ref]$rc)
     $org = New-Object VS.Win+POINT; [void][VS.Win]::ClientToScreen($hwnd, [ref]$org)
